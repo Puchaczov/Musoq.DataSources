@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.Search",
   "slug": "search",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "projectPath": "Musoq.DataSources.Search/Musoq.DataSources.Search.csproj",
   "entryProject": "Musoq.DataSources.Search/Musoq.DataSources.Search.csproj",
   "ownPackageId": "Musoq.DataSources.Search",
@@ -25,7 +25,7 @@
     },
     {
       "path": "Directory.Build.props",
-      "sha256": "71f3bebdb7da7b65ef5d59057b6316415ecc630de7c10257d03bc3ec604cea3b"
+      "sha256": "2cc99c88a765746ea8e6dfc8c1731da7a8b645f80f03ecb68d78a3290ca3b7d6"
     },
     {
       "path": "Directory.Build.targets",
@@ -61,11 +61,11 @@
     },
     {
       "path": "Musoq.DataSources.Search/Musoq.DataSources.Search.csproj",
-      "sha256": "b04d18ed48425d3a01872ee62d66b7f7105af6461c0562abfa13f1290136a126"
+      "sha256": "27bdc40cb88c96947cf1ba78f1c07c76bf82701fc771f01bf085cbae20c5bac9"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "9a8535b4683ccab06b5f34be7c1e48f88124de162fec877dbbda414009b08576"
+      "sha256": "adb15caee19073ec709908c9deab28f98b9dd4f8ff8cc932246f418229e20f0c"
     }
   ],
   "packageGraph": [
@@ -106,17 +106,17 @@
     },
     {
       "id": "Musoq.Parser",
-      "version": "17.0.23",
+      "version": "17.0.24",
       "direct": false
     },
     {
       "id": "Musoq.Plugins",
-      "version": "17.0.23",
+      "version": "17.0.24",
       "direct": true
     },
     {
       "id": "Musoq.Schema",
-      "version": "17.0.23",
+      "version": "17.0.24",
       "direct": true
     },
     {
@@ -183,8 +183,8 @@
     },
     {
       "path": "third-party-notices/report.json",
-      "size": 1285,
-      "sha256": "53a2f316f294bc1af3ba53ece9f5d45f674723ce9ecb3d52653e17e12a2f547e"
+      "size": 1286,
+      "sha256": "b3c2132400e7fbfb216fc45b4199dce7c561ede65d2aa708cbb75694f95489a2"
     },
     {
       "path": "third-party-notices/System.IO.Hashing/license.txt",

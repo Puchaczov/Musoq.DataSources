@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.OpenAI",
   "slug": "openai",
-  "version": "6.0.12",
+  "version": "6.0.13",
   "projectPath": "Musoq.DataSources.OpenAI/Musoq.DataSources.OpenAI.csproj",
   "entryProject": "Musoq.DataSources.OpenAI/Musoq.DataSources.OpenAI.csproj",
   "ownPackageId": "Musoq.DataSources.OpenAI",
@@ -25,7 +25,7 @@
     },
     {
       "path": "Directory.Build.props",
-      "sha256": "71f3bebdb7da7b65ef5d59057b6316415ecc630de7c10257d03bc3ec604cea3b"
+      "sha256": "2cc99c88a765746ea8e6dfc8c1731da7a8b645f80f03ecb68d78a3290ca3b7d6"
     },
     {
       "path": "Directory.Build.targets",
@@ -65,11 +65,11 @@
     },
     {
       "path": "Musoq.DataSources.OpenAI/Musoq.DataSources.OpenAI.csproj",
-      "sha256": "5561afdaff353f9dca9ea646153f2245320cdba44f0eb7a62ac6a08bdcf61748"
+      "sha256": "757ab98617284b03d4c99531f0c8a8bfbdc22a955d528df5802f4d609cd5e737"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "9a8535b4683ccab06b5f34be7c1e48f88124de162fec877dbbda414009b08576"
+      "sha256": "adb15caee19073ec709908c9deab28f98b9dd4f8ff8cc932246f418229e20f0c"
     }
   ],
   "packageGraph": [
@@ -110,17 +110,17 @@
     },
     {
       "id": "Musoq.Parser",
-      "version": "17.0.23",
+      "version": "17.0.24",
       "direct": false
     },
     {
       "id": "Musoq.Plugins",
-      "version": "17.0.23",
+      "version": "17.0.24",
       "direct": true
     },
     {
       "id": "Musoq.Schema",
-      "version": "17.0.23",
+      "version": "17.0.24",
       "direct": true
     },
     {
@@ -213,7 +213,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 1666,
-      "sha256": "928767d6dd40c9d1a99aa445b780fa8e687808142c2de8c8de0837ff98e14221"
+      "sha256": "bad2ba535f9e98d71b41d6c558d07ce33b53d24bc03c6f7af10edcd533ac7cdd"
     },
     {
       "path": "third-party-notices/SharpToken/license.txt",

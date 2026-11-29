@@ -1,11 +1,9 @@
-# Stable datasource patch releases for Musoq Core 17.0.23
+# Stable datasource patch releases for Musoq Core 17.0.24
 
-Requires Musoq Core **17.0.23** and .NET 10 for runtime plugin archives.
+Requires Musoq Core **17.0.24** and .NET 10 for runtime plugin archives.
 Upgrade the host Core packages together before installing the new datasource versions.
 
-Git and Roslyn can process records from lazy nested collections one at a time
-during `CROSS APPLY` and `OUTER APPLY`. Git queries that read only the paths and
-modes of patch changes can do so without loading the patch text.
+This batch rebuilds each provider against the Core 17.0.24 patch release.
 
 Each registered datasource is available on NuGet and as a runtime plugin
 archive for Windows x64, Linux x64, macOS ARM64, and Alpine x64.
@@ -14,19 +12,19 @@ archive for Windows x64, Linux x64, macOS ARM64, and Alpine x64.
 
 | Datasource | Version |
 | --- | --- |
-| Archives | 6.0.13 |
-| CANBus | 4.0.12 |
-| Docker | 5.0.12 |
-| FlatFile | 8.0.12 |
-| Git | 4.0.5 |
-| GitHub | 2.0.12 |
-| Jira | 2.0.12 |
-| Json | 10.0.12 |
-| Ollama | 5.0.12 |
-| OpenAI | 6.0.12 |
-| Os | 9.0.12 |
-| Roslyn | 3.0.13 |
-| Search | 1.0.9 |
-| SeparatedValues | 11.0.9 |
-| System | 8.0.12 |
-| Time | 8.0.12 |
+| Archives | 6.0.14 |
+| CANBus | 4.0.13 |
+| Docker | 5.0.13 |
+| FlatFile | 8.0.13 |
+| Git | 4.0.6 |
+| GitHub | 2.0.13 |
+| Jira | 2.0.13 |
+| Json | 10.0.13 |
+| Ollama | 5.0.13 |
+| OpenAI | 6.0.13 |
+| Os | 9.0.13 |
+| Roslyn | 3.0.14 |
+| Search | 1.0.10 |
+| SeparatedValues | 11.0.10 |
+| System | 8.0.13 |
+| Time | 8.0.13 |
