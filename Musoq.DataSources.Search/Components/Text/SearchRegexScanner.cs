@@ -166,6 +166,8 @@ internal static class SearchRegexScanner
                             ? readCoordinates[index]
                             : default);
                     }
+
+                    sink.CompleteBlock();
                 }
 
                 if (line.Length > 0)
@@ -435,6 +437,8 @@ internal static class SearchRegexScanner
                             return;
                         }
                     }
+
+                    sink.CompleteBlock();
                 }
 
                 framer.Complete();

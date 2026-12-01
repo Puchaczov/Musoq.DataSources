@@ -141,12 +141,10 @@ public sealed class SearchTerminalOutcomeTests
             Assert.IsTrue(summary.QuerySatisfied);
             Assert.IsFalse(summary.ScopeExhausted);
             Assert.IsFalse(summary.CountsExact);
-            // The coordinator may discover the next candidate before draining
-            // the first completed file. It must not open that candidate after
-            // the accepted TAKE is satisfied.
-            Assert.AreEqual(2L, summary.EligibleFiles);
+            // With a single in-flight slot, the first row satisfies the
+            // window before the enumerator requests another candidate.
+            Assert.AreEqual(1L, summary.EligibleFiles);
             Assert.AreEqual(1L, summary.FilesOpened);
-            Assert.AreEqual(1L, summary.FilesCompleted);
             Assert.AreEqual(1L, summary.ObservedRows);
             Assert.AreEqual(1, opened.Count);
         }

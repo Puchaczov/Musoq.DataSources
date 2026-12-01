@@ -33,8 +33,9 @@ internal sealed class SearchMatchesSource : SearchTextSourceBase<SearchMatch>
         SearchRequest request,
         SourceExecutionContext executionContext,
         Func<string, TextReader>? readerFactory = null,
-        SearchScopeCounters? scopeCounters = null)
-        : base(request, executionContext, readerFactory, scopeCounters)
+        SearchScopeCounters? scopeCounters = null,
+        SearchFileParallelOptions? parallelOptions = null)
+        : base(request, executionContext, readerFactory, scopeCounters, parallelOptions)
     {
     }
 

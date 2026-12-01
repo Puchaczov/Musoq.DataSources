@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,6 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.Schema.DataSources;
 
 using Musoq.DataSources.Search.Components.Testing;
+using Musoq.DataSources.Search.Components.Text;
 using Musoq.DataSources.Search.Components.Traversal;
 
 namespace Musoq.DataSources.Search.Tests.Components.Traversal;
@@ -207,6 +209,167 @@ public sealed class SearchFileParallelCoordinatorTests
         }
 
         Assert.AreEqual(32L, run.GetAwaiter().GetResult());
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AcceptedTake_ShouldCancelProducerWithoutWaitingForEof(bool completionOrder)
+    {
+        var writer = new RecordingChunkWriter<int>();
+        var stopped = false;
+        var emitted = SearchFileParallelCoordinator.Run(
+            _ => ["one"],
+            writer,
+            (_, fileWriter, token) =>
+            {
+                fileWriter.Write([0, 1, 2]);
+                stopped = token.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+                Assert.IsTrue(stopped, "The coordinator waited for the rest of the file.");
+            },
+            SearchSliceWindow.Create(skip: 1, take: 1),
+            reportRowsRead: null,
+            cancellationToken: default,
+            options: new SearchFileParallelOptions(1, 1,
+                outputOrder: completionOrder ? SearchFileOutputOrder.CompletionOrder : SearchFileOutputOrder.FileEnumerationOrder,
+                bufferedOutputBytes: 64 * 1024));
+
+        Assert.IsTrue(stopped);
+        Assert.AreEqual(1L, emitted);
+        CollectionAssert.AreEqual(new[] { 1 }, writer.Rows);
+    }
+
+    [TestMethod]
+    public void AcceptedSkipAndTake_ShouldShareOneWindowAcrossParallelFiles()
+    {
+        var writer = new RecordingChunkWriter<int>();
+        using var lastFileReady = new ManualResetEventSlim();
+        var emitted = SearchFileParallelCoordinator.Run(
+            _ => ["first", "last"],
+            writer,
+            (file, fileWriter, token) =>
+            {
+                if (file == "first")
+                {
+                    Assert.IsTrue(lastFileReady.Wait(TimeSpan.FromSeconds(10), token));
+                    fileWriter.Write(Enumerable.Range(0, 60).ToArray());
+                }
+                else
+                {
+                    fileWriter.Write(Enumerable.Range(60, 60).ToArray());
+                    lastFileReady.Set();
+                }
+            },
+            SearchSliceWindow.Create(skip: 100, take: 1),
+            reportRowsRead: null,
+            cancellationToken: default,
+            options: new SearchFileParallelOptions(2, 2));
+
+        Assert.AreEqual(1L, emitted);
+        CollectionAssert.AreEqual(new[] { 100 }, writer.Rows);
+    }
+
+    [TestMethod]
+    public void AcceptedTake_ShouldCancelTraversalDuringMoveNext()
+    {
+        using var traversing = new ManualResetEventSlim();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var candidates = 0;
+        var opened = 0;
+        var enumeratorDisposed = false;
+        var writer = new RecordingChunkWriter<int>();
+
+        var emitted = SearchFileParallelCoordinator.Run(
+            Enumerate,
+            writer,
+            (_, fileWriter, token) =>
+            {
+                Interlocked.Increment(ref opened);
+                traversing.Wait(token);
+                fileWriter.Write([42]);
+            },
+            SearchSliceWindow.Create(skip: null, take: 1),
+            reportRowsRead: null,
+            cancellationToken: deadline.Token,
+            options: new SearchFileParallelOptions(2, 2, bufferedOutputBytes: 64 * 1024,
+                outputOrder: SearchFileOutputOrder.CompletionOrder));
+
+        Assert.AreEqual(1L, emitted);
+        CollectionAssert.AreEqual(new[] { 42 }, writer.Rows);
+        Assert.AreEqual(1, candidates);
+        Assert.AreEqual(1, opened);
+        Assert.IsTrue(enumeratorDisposed);
+
+        SearchMemoryCreditGate.Acquire(SearchMemoryCreditGate.ProcessWideBytes, deadline.Token);
+        SearchMemoryCreditGate.Release(SearchMemoryCreditGate.ProcessWideBytes);
+
+        IEnumerable<string> Enumerate(CancellationToken token)
+        {
+            try
+            {
+                candidates++;
+                yield return "first";
+                traversing.Set();
+                token.WaitHandle.WaitOne();
+                token.ThrowIfCancellationRequested();
+                candidates++;
+                yield return "second";
+            }
+            finally
+            {
+                enumeratorDisposed = true;
+            }
+        }
+    }
+
+    [TestMethod]
+    public void AcceptedTake_ShouldPreserveTraversalFailureAndJoinWorkers()
+    {
+        using var workerStarted = new ManualResetEventSlim();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var failure = new IOException("traversal failed");
+        var workerExited = false;
+
+        var caught = Assert.ThrowsException<IOException>(() => SearchFileParallelCoordinator.Run(
+            Enumerate,
+            new RecordingChunkWriter<int>(),
+            (_, _, token) =>
+            {
+                workerStarted.Set();
+                token.WaitHandle.WaitOne();
+                workerExited = true;
+                token.ThrowIfCancellationRequested();
+            },
+            SearchSliceWindow.Create(skip: null, take: 1),
+            reportRowsRead: null,
+            cancellationToken: deadline.Token,
+            options: new SearchFileParallelOptions(1, 2, outputOrder: SearchFileOutputOrder.CompletionOrder)));
+
+        Assert.AreSame(failure, caught);
+        Assert.IsTrue(workerExited);
+
+        IEnumerable<string> Enumerate(CancellationToken token)
+        {
+            yield return "first";
+            workerStarted.Wait(token);
+            throw failure;
+        }
+    }
+
+    [TestMethod]
+    public void AcceptedTake_ShouldHonorCallerCancellationDuringFinalWrite()
+    {
+        using var caller = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var writer = new RecordingChunkWriter<int>(caller.Token, afterWrite: caller.Cancel);
+
+        Assert.ThrowsException<OperationCanceledException>(() => SearchFileParallelCoordinator.Run(
+            _ => ["one"],
+            writer,
+            (_, fileWriter, _) => fileWriter.Write([1]),
+            SearchSliceWindow.Create(skip: null, take: 1),
+            reportRowsRead: null,
+            cancellationToken: caller.Token,
+            options: SearchFileParallelOptions.Sequential));
     }
 
     [TestMethod]

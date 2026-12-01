@@ -39,7 +39,8 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
         SearchRequest request,
         SourceExecutionContext executionContext,
         Func<string, TextReader>? readerFactory = null,
-        SearchScopeCounters? scopeCounters = null)
+        SearchScopeCounters? scopeCounters = null,
+        SearchFileParallelOptions? parallelOptions = null)
     {
         _request = request ?? throw new ArgumentNullException(nameof(request));
         _executionContext = executionContext ?? throw new ArgumentNullException(nameof(executionContext));
@@ -50,9 +51,9 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
         if (_sharedPrefix && request.RecordMode != SearchRecordMode.PhysicalLine)
             throw new SearchRequestException(SearchDiagnosticCatalog.InvalidArgument(SearchSharedTextPrefix.SettingName));
         _scopeCounters = scopeCounters;
-        _parallelOptions = readerFactory is null
+        _parallelOptions = parallelOptions ?? (readerFactory is null
             ? SearchFileParallelOptions.FromRuntimeSettings(executionContext.SourceRuntimeSettings)
-            : SearchFileParallelOptions.Sequential;
+            : SearchFileParallelOptions.Sequential);
     }
 
     protected abstract SearchTextRowSink<TRow> CreateSink(
@@ -128,6 +129,8 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
             var acceptedWindow = SearchSliceWindow.Create(
                 _executionContext.Plan.AcceptedSkip,
                 _executionContext.Plan.AcceptedTake);
+            var completeScan = typeof(TRow) == typeof(Musoq.DataSources.Search.Entities.SearchCount);
+            var earlyDelivery = !_sharedPrefix && !completeScan && acceptedWindow?.HasTake == true;
 
             void ProcessFile(
                 string file,
@@ -236,6 +239,8 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                         acceptedRow,
                         static _ => { },
                         resourceBudget);
+                    if (earlyDelivery)
+                        sink.ConfigureEarlyDelivery(acceptedWindow!.EarlyChunkSize, VerifySource);
 
                     if (_request.PatternMode == SearchPatternMode.Literal)
                     {
@@ -328,7 +333,8 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                     cancellationToken,
                     _parallelOptions,
                     estimateChunkBytes: SearchRowSizeEstimator.EstimateChunk,
-                    completeScan: typeof(TRow) == typeof(Musoq.DataSources.Search.Entities.SearchCount));
+                    completeScan: completeScan,
+                    stopWhenSliceSatisfied: !_sharedPrefix);
 
                 IEnumerable<string> EnumerateEligibleFiles(
                     string searchRoot,

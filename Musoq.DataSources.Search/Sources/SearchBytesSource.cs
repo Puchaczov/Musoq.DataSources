@@ -129,6 +129,8 @@ internal sealed class SearchBytesSource : RowSourceBase<SearchByteMatch>
             var acceptedWindow = SearchSliceWindow.Create(
                 _executionContext.Plan.AcceptedSkip,
                 _executionContext.Plan.AcceptedTake);
+            var earlyDelivery = acceptedWindow?.HasTake == true;
+            var earlyChunkSize = acceptedWindow?.EarlyChunkSize;
 
             void ProcessFile(
                 string file,
@@ -175,6 +177,16 @@ internal sealed class SearchBytesSource : RowSourceBase<SearchByteMatch>
                     var sourceObservation = SearchSourceObservation.Capture(
                         file,
                         fileCancellationToken);
+                    void FlushEarlyRows()
+                    {
+                        if (rows is not { Count: > 0 })
+                            return;
+
+                        if (earlyDelivery)
+                            sourceObservation.EnsureCurrent(fileCancellationToken);
+                        FlushRows();
+                    }
+
                     SearchTestHooks.AfterObservation(file);
                     var fileBudget = resourceBudget.BeginFile(file, pathPatterns.Enabled);
                     fileBudget.ReserveBytes(sourceObservation.Length);
@@ -216,11 +228,12 @@ internal sealed class SearchBytesSource : RowSourceBase<SearchByteMatch>
                             stagedOutputBytes = checked(stagedOutputBytes + rowBytes);
                             (rows ??= []).Add(row);
 
-                            if (rows.Count >= RowChunking.DefaultChunkSize)
-                                FlushRows();
+                            if (rows.Count >= (earlyChunkSize ?? RowChunking.DefaultChunkSize))
+                                FlushEarlyRows();
                         },
                         accounting.RecordFileRead,
-                        fileCancellationToken);
+                        fileCancellationToken,
+                        blockCompleted: earlyChunkSize.HasValue ? FlushEarlyRows : null);
 
                     sourceObservation.EnsureCurrent(fileCancellationToken);
                     fileCancellationToken.ThrowIfCancellationRequested();

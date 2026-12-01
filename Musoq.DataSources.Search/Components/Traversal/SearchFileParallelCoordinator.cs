@@ -160,7 +160,8 @@ internal static class SearchFileParallelCoordinator
         CancellationToken cancellationToken,
         SearchFileParallelOptions? options = null,
         Func<IReadOnlyList<T>, long>? estimateChunkBytes = null,
-        bool completeScan = false)
+        bool completeScan = false,
+        bool stopWhenSliceSatisfied = true)
     {
         ArgumentNullException.ThrowIfNull(enumerateFiles);
         ArgumentNullException.ThrowIfNull(destination);
@@ -172,6 +173,7 @@ internal static class SearchFileParallelCoordinator
         if (!completeScan && acceptedWindow?.IsSatisfied == true)
             return 0;
 
+        var stopDuringDrain = stopWhenSliceSatisfied && !completeScan && acceptedWindow?.HasTake == true;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var work = Channel.CreateBounded<WorkItem<T>>(new BoundedChannelOptions(
             options.MaxInFlightFiles)
@@ -204,41 +206,71 @@ internal static class SearchFileParallelCoordinator
         }
 
         long emittedRows = 0;
+        void ScheduleFile(string file, Action? notify = null)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(file);
+            var item = new WorkItem<T>(
+                file,
+                options.BufferedChunksPerFile,
+                outputCredits,
+                estimateChunkBytes,
+                notify);
+            active.Add(item);
+            work.Writer.WriteAsync(item, stop.Token).AsTask().GetAwaiter().GetResult();
+        }
+
+        long FinishSatisfied()
+        {
+            StopWork(stop, work, active, workers, progress);
+            progress?.Flush();
+            cancellationToken.ThrowIfCancellationRequested();
+            firstFailure?.Throw();
+            return emittedRows;
+        }
+
         try
         {
-            var files = enumerateFiles(stop.Token) ?? throw new InvalidOperationException(
-                "The Search file enumerator returned null.");
-            foreach (var file in files)
+            if (stopDuringDrain)
             {
-                stop.Token.ThrowIfCancellationRequested();
-                ArgumentException.ThrowIfNullOrEmpty(file);
+                emittedRows = RunWithConcurrentTraversal(
+                    enumerateFiles,
+                    ScheduleFile,
+                    exception => RecordFailure(exception, cancellationToken, stop.Token, ref firstFailure),
+                    active,
+                    destination,
+                    acceptedWindow!,
+                    progress,
+                    options,
+                    stop);
 
-                while (active.Count >= options.MaxInFlightFiles)
+                if (acceptedWindow!.IsSatisfied)
+                    return FinishSatisfied();
+            }
+            else
+            {
+                var files = enumerateFiles(stop.Token) ?? throw new InvalidOperationException(
+                    "The Search file enumerator returned null.");
+                foreach (var file in files)
                 {
-                    emittedRows = checked(emittedRows + DrainNext(
-                        active,
-                        destination,
-                        acceptedWindow,
-                        progress,
-                        options.OutputOrder,
-                        stop.Token));
+                    stop.Token.ThrowIfCancellationRequested();
+                    ArgumentException.ThrowIfNullOrEmpty(file);
 
-                    if (!completeScan && acceptedWindow?.IsSatisfied == true)
+                    while (active.Count >= options.MaxInFlightFiles)
                     {
-                        FinishQuerySatisfied(stop, work, active, workers, progress);
-                        progress?.Flush();
-                        firstFailure?.Throw();
-                        return emittedRows;
-                    }
-                }
+                        emittedRows = checked(emittedRows + DrainNext(
+                            active,
+                            destination,
+                            acceptedWindow,
+                            progress,
+                            options.OutputOrder,
+                            stop.Token));
 
-                var item = new WorkItem<T>(
-                    file,
-                    options.BufferedChunksPerFile,
-                    outputCredits,
-                    estimateChunkBytes);
-                active.Add(item);
-                work.Writer.WriteAsync(item, stop.Token).AsTask().GetAwaiter().GetResult();
+                        if (!completeScan && acceptedWindow?.IsSatisfied == true)
+                            return FinishSatisfied();
+                    }
+
+                    ScheduleFile(file);
+                }
             }
 
             work.Writer.TryComplete();
@@ -253,12 +285,7 @@ internal static class SearchFileParallelCoordinator
                     stop.Token));
 
                 if (!completeScan && acceptedWindow?.IsSatisfied == true)
-                {
-                    FinishQuerySatisfied(stop, work, active, workers, progress);
-                    progress?.Flush();
-                    firstFailure?.Throw();
-                    return emittedRows;
-                }
+                    return FinishSatisfied();
             }
 
             progress?.Flush();
@@ -273,18 +300,116 @@ internal static class SearchFileParallelCoordinator
                 cancellationToken,
                 stop.Token,
                 ref firstFailure);
-            stop.Cancel();
-            work.Writer.TryComplete();
-            AddPendingProgress(active, progress);
+            StopWork(stop, work, active, workers, progress);
             progress?.Flush();
-            CompleteOutstanding(work, active);
-            WaitForWorkers(workers);
 
             if (cancellationToken.IsCancellationRequested)
                 throw new OperationCanceledException(cancellationToken);
 
             firstFailure?.Throw();
             throw;
+        }
+    }
+
+    private static long RunWithConcurrentTraversal<T>(
+        Func<CancellationToken, IEnumerable<string>> enumerateFiles,
+        Action<string, Action?> scheduleFile,
+        Action<Exception> recordFailure,
+        List<WorkItem<T>> active,
+        IChunkWriter<T> destination,
+        SearchSliceWindow acceptedWindow,
+        RowProgressAccumulator? progress,
+        SearchFileParallelOptions options,
+        CancellationTokenSource stop)
+    {
+        var token = stop.Token;
+        using var slots = new SemaphoreSlim(options.MaxInFlightFiles, options.MaxInFlightFiles);
+        var candidates = Channel.CreateBounded<string>(new BoundedChannelOptions(1)
+        {
+            SingleWriter = true,
+            SingleReader = true
+        });
+        var wakeups = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
+        {
+            SingleReader = true,
+            FullMode = BoundedChannelFullMode.DropWrite
+        });
+        void Notify() => wakeups.Writer.TryWrite(true);
+
+        var traversal = Task.Run(async () =>
+        {
+            try
+            {
+                using var files = (enumerateFiles(token) ?? throw new InvalidOperationException(
+                    "The Search file enumerator returned null.")).GetEnumerator();
+                while (await candidates.Writer.WaitToWriteAsync(token).ConfigureAwait(false))
+                {
+                    // This permit covers MoveNext, the pending path, and the active work item.
+                    await slots.WaitAsync(token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    if (!files.MoveNext())
+                    {
+                        slots.Release();
+                        break;
+                    }
+
+                    var file = files.Current;
+                    ArgumentException.ThrowIfNullOrEmpty(file);
+                    await candidates.Writer.WriteAsync(file, token).ConfigureAwait(false);
+                    Notify();
+                }
+            }
+            catch (Exception exception)
+            {
+                recordFailure(exception);
+                stop.Cancel();
+            }
+            finally
+            {
+                candidates.Writer.TryComplete();
+                Notify();
+            }
+        }, CancellationToken.None);
+
+        var scopeExhausted = false;
+        long emittedRows = 0;
+        try
+        {
+            while (!acceptedWindow.IsSatisfied)
+            {
+                token.ThrowIfCancellationRequested();
+                var previousCount = active.Count;
+                if (TryDrainReadyFile(active, destination, acceptedWindow, progress, options.OutputOrder,
+                        stopDuringDrain: true, token, out var drainedRows))
+                {
+                    emittedRows = checked(emittedRows + drainedRows);
+                    if (active.Count < previousCount)
+                        slots.Release();
+                    continue;
+                }
+
+                if (candidates.Reader.TryRead(out var file))
+                {
+                    scheduleFile(file, Notify);
+                    continue;
+                }
+
+                if (active.Count == 0 && candidates.Reader.Completion.IsCompleted)
+                {
+                    scopeExhausted = true;
+                    break;
+                }
+
+                wakeups.Reader.ReadAsync(token).AsTask().GetAwaiter().GetResult();
+            }
+
+            return emittedRows;
+        }
+        finally
+        {
+            if (!scopeExhausted)
+                stop.Cancel();
+            traversal.GetAwaiter().GetResult();
         }
     }
 
@@ -309,9 +434,7 @@ internal static class SearchFileParallelCoordinator
                 cancellationToken);
         }
 
-        var item = active[0];
-        active.RemoveAt(0);
-        return Drain(item, destination, acceptedWindow, progress, cancellationToken);
+        return DrainFile(active, 0, destination, acceptedWindow, progress, stopDuringDrain: false, cancellationToken);
     }
 
     /// <summary>
@@ -328,25 +451,9 @@ internal static class SearchFileParallelCoordinator
     {
         while (true)
         {
-            for (var index = 0; index < active.Count; index++)
-            {
-                var item = active[index];
-                if (item.Output.Reader.TryPeek(out _))
-                {
-                    return DrainReady(
-                        item,
-                        destination,
-                        acceptedWindow,
-                        progress,
-                        cancellationToken);
-                }
-
-                if (item.CompletionTask.IsCompleted)
-                {
-                    active.RemoveAt(index);
-                    return Drain(item, destination, acceptedWindow, progress, cancellationToken);
-                }
-            }
+            if (TryDrainReadyFile(active, destination, acceptedWindow, progress, SearchFileOutputOrder.CompletionOrder,
+                    stopDuringDrain: false, cancellationToken, out var drainedRows))
+                return drainedRows;
 
             var waiters = new Task[active.Count * 2];
             var waiterIndex = 0;
@@ -364,43 +471,57 @@ internal static class SearchFileParallelCoordinator
         }
     }
 
+    private static bool TryDrainReadyFile<T>(
+        List<WorkItem<T>> active,
+        IChunkWriter<T> destination,
+        SearchSliceWindow? acceptedWindow,
+        RowProgressAccumulator? progress,
+        SearchFileOutputOrder outputOrder,
+        bool stopDuringDrain,
+        CancellationToken cancellationToken,
+        out long drainedRows)
+    {
+        var count = outputOrder == SearchFileOutputOrder.FileEnumerationOrder
+            ? Math.Min(active.Count, 1)
+            : active.Count;
+        for (var index = 0; index < count; index++)
+        {
+            var item = active[index];
+            if (item.Output.Reader.TryPeek(out _))
+            {
+                drainedRows = DrainReady(item, destination, acceptedWindow, stopDuringDrain, cancellationToken);
+                return true;
+            }
+
+            if (item.CompletionTask.IsCompleted)
+            {
+                drainedRows = DrainFile(
+                    active, index, destination, acceptedWindow, progress, stopDuringDrain, cancellationToken);
+                return true;
+            }
+        }
+
+        drainedRows = 0;
+        return false;
+    }
+
     private static long DrainReady<T>(
         WorkItem<T> item,
         IChunkWriter<T> destination,
         SearchSliceWindow? acceptedWindow,
-        RowProgressAccumulator? progress,
+        bool stopDuringDrain,
         CancellationToken cancellationToken)
     {
-        var stagedRows = new List<T>(RowChunking.DefaultChunkSize);
+        var stagedRows = new List<T>(
+            stopDuringDrain ? acceptedWindow!.EarlyChunkSize ?? RowChunking.DefaultChunkSize : RowChunking.DefaultChunkSize);
         long emittedRows = 0;
 
         while (item.Output.Reader.TryRead(out var queued))
         {
-            var chunk = queued.Rows;
-            ArgumentNullException.ThrowIfNull(chunk);
-            try
-            {
-                foreach (var row in chunk)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (acceptedWindow is not null && !acceptedWindow.TryAccept())
-                        continue;
-
-                    stagedRows.Add(row);
-                    if (stagedRows.Count >= RowChunking.DefaultChunkSize)
-                    {
-                        WriteDestination(
-                            destination,
-                            stagedRows,
-                            cancellationToken,
-                            ref emittedRows);
-                    }
-                }
-            }
-            finally
-            {
-                item.ReleaseCredit(queued.CreditBytes);
-            }
+            DrainChunk(item, queued, destination, acceptedWindow, stopDuringDrain, stagedRows,
+                cancellationToken, ref emittedRows);
+            if (stopDuringDrain)
+                break;
         }
 
         WriteDestination(
@@ -412,7 +533,7 @@ internal static class SearchFileParallelCoordinator
         return emittedRows;
     }
 
-    private static void FinishQuerySatisfied<T>(
+    private static void StopWork<T>(
         CancellationTokenSource stop,
         Channel<WorkItem<T>> work,
         List<WorkItem<T>> active,
@@ -455,6 +576,7 @@ internal static class SearchFileParallelCoordinator
                 {
                     try
                     {
+                        stop.Token.ThrowIfCancellationRequested();
                         var writer = new ChannelChunkWriter<T>(item, stop.Token);
                         processFile(item.FilePath, writer, stop.Token);
                         item.Complete();
@@ -489,65 +611,72 @@ internal static class SearchFileParallelCoordinator
         }
     }
 
-    private static long Drain<T>(
-        WorkItem<T> item,
+    private static long DrainFile<T>(
+        List<WorkItem<T>> active,
+        int index,
         IChunkWriter<T> destination,
         SearchSliceWindow? acceptedWindow,
         RowProgressAccumulator? progress,
+        bool stopDuringDrain,
         CancellationToken cancellationToken)
     {
-        var stagedRows = new List<T>(RowChunking.DefaultChunkSize);
+        var item = active[index];
+        var stagedRows = new List<T>(
+            stopDuringDrain ? acceptedWindow!.EarlyChunkSize ?? RowChunking.DefaultChunkSize : RowChunking.DefaultChunkSize);
         long emittedRows = 0;
+        var reader = item.Output.Reader;
 
+        while (!(stopDuringDrain && acceptedWindow!.IsSatisfied) &&
+               reader.WaitToReadAsync(cancellationToken).AsTask().GetAwaiter().GetResult())
+        {
+            while (reader.TryRead(out var queued))
+            {
+                DrainChunk(item, queued, destination, acceptedWindow, stopDuringDrain, stagedRows,
+                    cancellationToken, ref emittedRows);
+                if (stopDuringDrain && acceptedWindow!.IsSatisfied)
+                    break;
+            }
+        }
+
+        WriteDestination(destination, stagedRows, cancellationToken, ref emittedRows);
+        item.RecordDrainedRows(emittedRows);
+        progress?.Add(item.TakeDrainedRows());
+        if (!(stopDuringDrain && acceptedWindow!.IsSatisfied))
+        {
+            active.RemoveAt(index);
+            item.Dispose();
+        }
+        return emittedRows;
+    }
+
+    private static void DrainChunk<T>(
+        WorkItem<T> item,
+        QueuedChunk<T> queued,
+        IChunkWriter<T> destination,
+        SearchSliceWindow? acceptedWindow,
+        bool stopDuringDrain,
+        List<T> stagedRows,
+        CancellationToken cancellationToken,
+        ref long emittedRows)
+    {
         try
         {
-            var reader = item.Output.Reader;
-            while (reader.WaitToReadAsync(cancellationToken).AsTask().GetAwaiter().GetResult())
+            foreach (var row in queued.Rows)
             {
-                while (reader.TryRead(out var queued))
-                {
-                    var chunk = queued.Rows;
-                    ArgumentNullException.ThrowIfNull(chunk);
-                    try
-                    {
-                        foreach (var row in chunk)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            if (acceptedWindow is not null && !acceptedWindow.TryAccept())
-                                continue;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (acceptedWindow is not null && !acceptedWindow.TryAccept())
+                    continue;
 
-                            stagedRows.Add(row);
-                            if (stagedRows.Count >= RowChunking.DefaultChunkSize)
-                            {
-                                WriteDestination(
-                                    destination,
-                                    stagedRows,
-                                    cancellationToken,
-                                    ref emittedRows);
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        item.ReleaseCredit(queued.CreditBytes);
-                    }
-                }
+                stagedRows.Add(row);
+                if (stagedRows.Count >= RowChunking.DefaultChunkSize)
+                    WriteDestination(destination, stagedRows, cancellationToken, ref emittedRows);
+                if (stopDuringDrain && acceptedWindow!.IsSatisfied)
+                    break;
             }
-
-            WriteDestination(
-                destination,
-                stagedRows,
-                cancellationToken,
-                ref emittedRows);
-            item.RecordDrainedRows(emittedRows);
-            progress?.Add(item.TakeDrainedRows());
-            return emittedRows;
         }
         finally
         {
-            // Cleanup is deliberately idempotent because the normal drain and
-            // the failure path can both release the same work item.
-            item.Dispose();
+            item.ReleaseCredit(queued.CreditBytes);
         }
     }
 
@@ -739,11 +868,13 @@ internal static class SearchFileParallelCoordinator
             string filePath,
             int bufferedChunksPerFile,
             SearchOutputCreditPool outputCredits,
-            Func<IReadOnlyList<T>, long> estimateChunkBytes)
+            Func<IReadOnlyList<T>, long> estimateChunkBytes,
+            Action? notify)
         {
             FilePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
             _outputCredits = outputCredits ?? throw new ArgumentNullException(nameof(outputCredits));
             _estimateChunkBytes = estimateChunkBytes ?? throw new ArgumentNullException(nameof(estimateChunkBytes));
+            _notify = notify;
             Output = Channel.CreateBounded<QueuedChunk<T>>(new BoundedChannelOptions(
                 bufferedChunksPerFile)
             {
@@ -780,8 +911,11 @@ internal static class SearchFileParallelCoordinator
         public void Complete(Exception? exception = null)
         {
             Output.Writer.TryComplete(exception);
-            _completion.TrySetResult(true);
+            if (_completion.TrySetResult(true))
+                Notify();
         }
+
+        public void Notify() => _notify?.Invoke();
 
         public void Dispose()
         {
@@ -810,6 +944,7 @@ internal static class SearchFileParallelCoordinator
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly SearchOutputCreditPool _outputCredits;
         private readonly Func<IReadOnlyList<T>, long> _estimateChunkBytes;
+        private readonly Action? _notify;
         private long _drainedRows;
         private bool _disposed;
     }
@@ -851,6 +986,7 @@ internal static class SearchFileParallelCoordinator
                     throw;
                 }
 
+                item.Notify();
                 offset = checked(offset + count);
             }
         }

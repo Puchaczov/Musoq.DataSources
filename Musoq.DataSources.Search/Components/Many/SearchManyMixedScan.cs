@@ -68,7 +68,8 @@ internal static class SearchManyMixedScan
         Func<string, TextReader> readerFactory,
         SearchCharBuffer buffer,
         SearchContextOptions? context,
-        bool retainContext)
+        bool retainContext,
+        Action? blockCompleted = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(filePath);
         ArgumentNullException.ThrowIfNull(plan);
@@ -83,7 +84,8 @@ internal static class SearchManyMixedScan
         var sink = new CallbackSink(
             matchBatchFound,
             retainContext && context is { IsEnabled: true },
-            context ?? SearchContextOptions.Disabled);
+            context ?? SearchContextOptions.Disabled,
+            blockCompleted);
         SearchTextScanner.ScanFile(
             matcher,
             filePath,
@@ -104,7 +106,8 @@ internal static class SearchManyMixedScan
     private sealed class CallbackSink(
         Action<IReadOnlyList<MatchSpan>> callback,
         bool retainContext,
-        SearchContextOptions context) : ISearchTextScanSink
+        SearchContextOptions context,
+        Action? blockCompleted) : ISearchTextScanSink
     {
         private readonly Dictionary<long, List<MatchSpan>> _matchesByLine = [];
         private readonly Queue<PendingMatch> _pendingMatches = [];
@@ -123,6 +126,8 @@ internal static class SearchManyMixedScan
         public int MaxLineTextLength => retainContext ? context.MaxBytesPerLine : int.MaxValue;
 
         public long RowsEmitted { get; private set; }
+
+        public void CompleteBlock() => blockCompleted?.Invoke();
 
         public bool AcceptMatch(MatchSpan span)
         {

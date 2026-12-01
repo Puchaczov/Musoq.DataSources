@@ -90,6 +90,10 @@ internal interface ISearchTextScanSink
     bool HasMatchesOnLine(long lineNumber);
 
     void CompleteLine(long lineNumber, string? lineText, long? byteOffset);
+
+    void CompleteBlock()
+    {
+    }
 }
 
 internal abstract class SearchTextRowSink<TRow> : ISearchTextScanSink, IDisposable
@@ -102,6 +106,8 @@ internal abstract class SearchTextRowSink<TRow> : ISearchTextScanSink, IDisposab
     private readonly SearchOutputStagingBudget? _outputBudget;
     private List<TRow>? _rows;
     private long _stagedBytes;
+    private int? _earlyChunkSize;
+    private Action? _verifyBeforeWrite;
 
     protected SearchTextRowSink(
         IChunkWriter<TRow> writer,
@@ -163,6 +169,18 @@ internal abstract class SearchTextRowSink<TRow> : ISearchTextScanSink, IDisposab
     {
     }
 
+    internal void ConfigureEarlyDelivery(int? earlyChunkSize, Action verifyBeforeWrite)
+    {
+        _earlyChunkSize = earlyChunkSize;
+        _verifyBeforeWrite = verifyBeforeWrite;
+    }
+
+    public void CompleteBlock()
+    {
+        if (_earlyChunkSize.HasValue)
+            FlushBeforeCompletion();
+    }
+
     protected void Emit(TRow row)
     {
         _resourceBudget.Patterns?.Constructed();
@@ -188,8 +206,17 @@ internal abstract class SearchTextRowSink<TRow> : ISearchTextScanSink, IDisposab
             throw;
         }
 
-        if (rows.Count >= RowChunking.DefaultChunkSize)
-            Flush();
+        if (rows.Count >= (_earlyChunkSize ?? RowChunking.DefaultChunkSize))
+            FlushBeforeCompletion();
+    }
+
+    private void FlushBeforeCompletion()
+    {
+        if (_rows is not { Count: > 0 })
+            return;
+
+        _verifyBeforeWrite?.Invoke();
+        Flush();
     }
 
     public void Flush()
@@ -402,6 +429,8 @@ internal static class SearchTextScanner
                             ref hasTextOnLine,
                             sink);
                     }
+
+                    sink.CompleteBlock();
                 }
 
                 spans.Clear();

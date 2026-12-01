@@ -45,7 +45,8 @@ internal static class SearchByteScanner
         Action<long, byte[]?, SearchByteWindow?> match,
         Action? readerOpened,
         CancellationToken cancellationToken,
-        int blockSize = DefaultBlockSize)
+        int blockSize = DefaultBlockSize,
+        Action? blockCompleted = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(filePath);
         ArgumentNullException.ThrowIfNull(pattern);
@@ -65,7 +66,8 @@ internal static class SearchByteScanner
                     match,
                     readerOpened,
                     cancellationToken,
-                    blockSize);
+                    blockSize,
+                    blockCompleted);
             }
             else
             {
@@ -76,7 +78,8 @@ internal static class SearchByteScanner
                     match,
                     readerOpened,
                     cancellationToken,
-                    blockSize);
+                    blockSize,
+                    blockCompleted);
             }
         }
         catch (OperationCanceledException)
@@ -102,7 +105,8 @@ internal static class SearchByteScanner
         Action<long, byte[]?, SearchByteWindow?> match,
         Action? readerOpened,
         CancellationToken cancellationToken,
-        int blockSize)
+        int blockSize,
+        Action? blockCompleted)
     {
         var patternBytes = pattern.Bytes.Span;
         var masks = pattern.Masks.Span;
@@ -160,6 +164,8 @@ internal static class SearchByteScanner
                     0,
                     carryCount);
             }
+
+            blockCompleted?.Invoke();
         }
     }
 
@@ -171,7 +177,8 @@ internal static class SearchByteScanner
         Action<long, byte[]?, SearchByteWindow?> match,
         Action? readerOpened,
         CancellationToken cancellationToken,
-        int blockSize)
+        int blockSize,
+        Action? blockCompleted)
     {
         var patternBytes = pattern.Bytes;
         var masks = pattern.Masks;
@@ -248,6 +255,7 @@ internal static class SearchByteScanner
             rolling.Append(readBuffer.AsSpan(0, bytesRead));
             totalRead = checked(totalRead + bytesRead);
             ProcessAvailable(endOfFile: false);
+            blockCompleted?.Invoke();
         }
     }
 

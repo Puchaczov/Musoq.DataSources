@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using Musoq.Schema.DataSources;
 
 namespace Musoq.DataSources.Search.Components.Text;
 
@@ -15,6 +16,11 @@ internal sealed class SearchSliceWindow
 
         _remainingSkip = skip;
         _remainingTake = take;
+        if (take is > 0 and <= RowChunking.DefaultChunkSize &&
+            skip <= RowChunking.DefaultChunkSize - take.Value)
+        {
+            EarlyChunkSize = (int)(skip + take.Value);
+        }
     }
 
     private long _remainingSkip;
@@ -23,6 +29,8 @@ internal sealed class SearchSliceWindow
     public bool IsSatisfied => _remainingTake == 0;
 
     public bool HasTake => _remainingTake.HasValue;
+
+    public int? EarlyChunkSize { get; }
 
     public static SearchSliceWindow? Create(long? skip, long? take)
     {

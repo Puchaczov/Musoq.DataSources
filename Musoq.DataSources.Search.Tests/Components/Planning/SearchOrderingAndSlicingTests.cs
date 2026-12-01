@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Evaluator;
@@ -12,6 +14,9 @@ using Musoq.Schema.Optimization;
 using Musoq.DataSources.Search.Sources;
 
 using Musoq.DataSources.Search.Components.Contracts;
+using Musoq.DataSources.Search.Components.Diagnostics;
+using Musoq.DataSources.Search.Components.Testing;
+using Musoq.DataSources.Search.Components.Traversal;
 
 using Musoq.DataSources.Search.Tests.Infrastructure;
 
@@ -138,6 +143,125 @@ public sealed class SearchOrderingAndSlicingTests
         finally
         {
             DeleteTemporaryRoot(root);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(1, 1, 1)]
+    [DataRow(10, 2, 5)]
+    public async Task AcceptedTake_ShouldDeliverSparseBlocksBeforeEof(int take, int fileCount, int matchesPerFile)
+    {
+        var root = CreateTemporaryRoot();
+        using var releaseTail = new ManualResetEventSlim();
+        var readers = new Dictionary<string, GatedTailReader>(StringComparer.Ordinal);
+        var firstRows = new TaskCompletionSource<long[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            Directory.CreateDirectory(root);
+            for (var index = 0; index < fileCount; index++)
+            {
+                var name = $"file-{index}.txt";
+                File.WriteAllText(Path.Combine(root, name), "fixture");
+                readers.Add(name, new GatedTailReader(
+                    string.Concat(Enumerable.Repeat("TODO\n", matchesPerFile)), releaseTail));
+            }
+
+            var plan = new SourceExecutionPlan { Identity = Identity(), AcceptedTake = take };
+            var source = new SearchMatchesSource(
+                SearchRequest.Create(root, "TODO"),
+                RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan),
+                path => readers[Path.GetFileName(path)],
+                parallelOptions: new SearchFileParallelOptions(
+                    fileCount, fileCount * 2, outputOrder: SearchFileOutputOrder.CompletionOrder));
+            var query = Task.Run(() =>
+            {
+                var lines = new List<long>();
+                foreach (var chunk in source.Chunks)
+                {
+                    lines.AddRange(chunk.Select(static row => row.LineNumber));
+                    if (lines.Count >= take)
+                        firstRows.TrySetResult(lines.ToArray());
+                }
+
+                firstRows.TrySetResult(lines.ToArray());
+            });
+
+            try
+            {
+                var lines = await firstRows.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                CollectionAssert.AreEqual(
+                    Enumerable.Range(1, matchesPerFile).SelectMany(line => Enumerable.Repeat((long)line, fileCount)).ToArray(),
+                    lines.OrderBy(static line => line).ToArray());
+                Assert.IsTrue(readers.Values.All(static reader => !reader.ReachedEof));
+            }
+            finally
+            {
+                releaseTail.Set();
+                await query.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+
+            Assert.IsTrue(readers.Values.All(static reader => reader.Disposed));
+            Assert.AreEqual(SearchOutcome.QuerySatisfied, source.LastExecution!.Outcome);
+            Assert.IsFalse(source.LastExecution.CountsExact);
+        }
+        finally
+        {
+            DeleteTemporaryRoot(root);
+        }
+    }
+
+    [TestMethod]
+    public void AcceptedTake_ShouldRejectMutationBeforePublishingAnEarlyChunk()
+    {
+        var root = CreateTemporaryRoot();
+        try
+        {
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(root, "fixture.txt"), "TODO\n");
+            using var hooks = SearchTestHooks.Install(new()
+            {
+                AfterObservation = path => File.AppendAllText(path, "changed")
+            });
+            var plan = new SourceExecutionPlan { Identity = Identity(), AcceptedTake = 1 };
+            var source = new SearchMatchesSource(
+                root, "TODO", RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan),
+                _ => new StringReader("TODO\n"));
+            using var rows = source.Chunks.GetEnumerator();
+
+            Assert.ThrowsException<SearchSourceChangedException>(() => rows.MoveNext());
+        }
+        finally
+        {
+            DeleteTemporaryRoot(root);
+        }
+    }
+
+    private sealed class GatedTailReader(string head, ManualResetEventSlim releaseTail) : TextReader
+    {
+        private bool _deliveredHead;
+
+        public bool ReachedEof { get; private set; }
+
+        public bool Disposed { get; private set; }
+
+        public override int Read(char[] buffer, int index, int count)
+        {
+            if (!_deliveredHead)
+            {
+                _deliveredHead = true;
+                head.CopyTo(0, buffer, index, head.Length);
+                return head.Length;
+            }
+
+            releaseTail.Wait();
+            ReachedEof = true;
+            return 0;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            Disposed = true;
+            base.Dispose(disposing);
         }
     }
 

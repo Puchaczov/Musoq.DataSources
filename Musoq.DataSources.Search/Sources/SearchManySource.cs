@@ -85,6 +85,8 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                             (path => SearchTextReader.Open(path, _request.Options.EncodingMode, _executionContext.WarningReporter));
         var classifyBinaryFiles = _readerFactory is null;
         var sharedPrefix = SearchSharedTextPrefix.IsEnabled(_executionContext.SourceRuntimeSettings);
+        var earlyDelivery = !sharedPrefix && acceptedWindow?.HasTake == true;
+        var earlyChunkSize = earlyDelivery ? acceptedWindow!.EarlyChunkSize : null;
         var workerBuffers = new ThreadLocal<SearchCharBuffer>(
             SearchCharBuffer.Rent,
             trackAllValues: true);
@@ -195,6 +197,16 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                     stagedOutputBytes = 0;
                 }
 
+                void FlushEarlyRows()
+                {
+                    if (rows.Count == 0)
+                        return;
+
+                    if (earlyDelivery)
+                        VerifySource();
+                    FlushRows();
+                }
+
                 try
                 {
                     if (classifyBinaryFiles)
@@ -286,8 +298,8 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                                 outputBudget?.Reserve(rowBytes);
                                 stagedOutputBytes = checked(stagedOutputBytes + rowBytes);
                                 rows.Add(row);
-                                if (rows.Count >= RowChunking.DefaultChunkSize)
-                                    FlushRows();
+                                if (rows.Count >= (earlyChunkSize ?? RowChunking.DefaultChunkSize))
+                                    FlushEarlyRows();
                             }
                         },
                         projection.RetainMatchText,
@@ -295,7 +307,8 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                         scanReaderFactory,
                         buffer,
                         _request.Options.Context,
-                        projection.RetainContext);
+                        projection.RetainContext,
+                        earlyChunkSize.HasValue ? FlushEarlyRows : null);
 
                     VerifySource();
                     fileCancellationToken.ThrowIfCancellationRequested();
@@ -320,7 +333,8 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                 },
                 cancellationToken,
                 _parallelOptions,
-                estimateChunkBytes: SearchRowSizeEstimator.EstimateChunk);
+                estimateChunkBytes: SearchRowSizeEstimator.EstimateChunk,
+                stopWhenSliceSatisfied: !sharedPrefix);
         }
         catch (OperationCanceledException)
         {
