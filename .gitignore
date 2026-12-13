@@ -282,3 +282,16 @@ LinksCache.json
 
 .codex/
 /NuGet.Config
+
+# Local .NET diagnostic evidence
+*.nettrace
+*.etlx
+*.midx
+*.midx-*
+*.dmp
+*.gcdump
+*.dump
+*.core
+core.[0-9]*
+*.nettrace.zip
+*.dmp.gz

@@ -1,0 +1,6 @@
+MemoryRetention 8
+EventHandlerLeak 8
+UnboundedCache 60
+DynamicAssemblyRetention 1
+SharedGraph 1
+CyclicReferences 2

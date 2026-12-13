@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Diagnostics.props" />
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <Authors>Jakub Puchaa</Authors>
+    <Description>Query .NET EventPipe traces and managed heap dumps with Musoq SQL.</Description>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageProjectUrl>https://github.com/Puchaczov/Musoq.DataSources</PackageProjectUrl>
+    <PackageTags>musoq diagnostics dotnet eventpipe profiling</PackageTags>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../LICENSE" Pack="true" PackagePath=""/>
+    <Compile Include="../Shared/FileSystemPathValidator.cs" Link="Shared/FileSystemPathValidator.cs"/>
+    <Compile Include="../Shared/ProviderRegex.cs" Link="Shared/ProviderRegex.cs"/>
+    <Compile Include="../Shared/DataSourceProgressReporter.cs" Link="Shared/DataSourceProgressReporter.cs"/>
+    <PackageReference Include="Musoq.Schema" Version="$(MusoqSchemaVersion)" ExcludeAssets="runtime"/>
+    <PackageReference Include="Musoq.Plugins" Version="$(MusoqPluginsVersion)" ExcludeAssets="runtime"/>
+    <InternalsVisibleTo Include="Musoq.DataSources.DotNetDiagnostics.Tests"/>
+    <InternalsVisibleTo Include="Musoq.DataSources.DotNetDiagnostics.Benchmarks"/>
+  </ItemGroup>
+</Project>

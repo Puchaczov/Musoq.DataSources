@@ -3,6 +3,7 @@ param()
 $ErrorActionPreference = "Stop"
 
 . "$PSScriptRoot/common/Plugin-Config.ps1"
+. "$PSScriptRoot/common/DiagnosticArtifacts.ps1"
 . "$PSScriptRoot/common/Plugin-Compatibility.ps1"
 . "$PSScriptRoot/common/Plugin-ArtifactIntegrity.ps1"
 . "$PSScriptRoot/common/Plugin-LicensePackaging.ps1"
@@ -45,6 +46,15 @@ function Assert-Throws {
     }
 
     throw $Message
+}
+
+function Test-DiagnosticArtifacts {
+    Assert-NoDiagnosticArtifacts -Paths @('src/Core.cs', 'examples/capture.sql', 'plugin.dll')
+    foreach ($path in @('input.NETTRACE', 'dir/capture.midx-wal', 'x.midx-journal',
+        'dir/file.midx-1.tmp', 'dump.DMP.gz', 'dir/core', 'core.123', 'a.gcdump',
+        'foo.etlx', 'x.dump', 'x.nettrace.zip', 'sample.midx')) {
+        Assert-Throws { Assert-NoDiagnosticArtifacts -Paths @('file.cs', $path) } "Accepted $path"
+    }
 }
 
 function Test-SemVerValidation {
@@ -279,8 +289,8 @@ function Test-PluginCompatibilityManifestGeneration {
 
     $systemProject = Join-Path $PSScriptRoot "../Musoq.DataSources.System/Musoq.DataSources.System.csproj"
     $evaluated = Get-MusoqPluginCompatibility -ProjectPath $systemProject
-    Assert-Equal "17.0.25" $evaluated.hostPackages.'Musoq.Schema'.minimumVersionInclusive "Evaluated Schema version should be used."
-    Assert-Equal "17.0.25" $evaluated.hostPackages.'Musoq.Plugins'.minimumVersionInclusive "Evaluated Plugins version should be used."
+    Assert-Equal "17.1.0" $evaluated.hostPackages.'Musoq.Schema'.minimumVersionInclusive "Evaluated Schema version should be used."
+    Assert-Equal "17.1.0" $evaluated.hostPackages.'Musoq.Plugins'.minimumVersionInclusive "Evaluated Plugins version should be used."
 }
 
 function Test-PluginDirectAssemblyReferenceGuard {
@@ -526,12 +536,13 @@ function Test-RuntimeV2ReleaseTrain {
     $registryPath = Join-Path $PSScriptRoot "release/packages.json"
     $registry = Get-Content -LiteralPath $registryPath -Raw | ConvertFrom-Json
     $packages = @($registry.packages)
-    Assert-Equal 16 $packages.Count "Runtime-v2 release train should contain all 16 datasource packages."
+    Assert-Equal 17 $packages.Count "Runtime-v2 release train should contain all 17 datasource packages."
 
     $expectedVersions = @{
         'Musoq.DataSources.Archives' = '6.0.15'
         'Musoq.DataSources.CANBus' = '4.0.14'
         'Musoq.DataSources.Docker' = '5.0.14'
+        'Musoq.DataSources.DotNetDiagnostics' = '1.0.0'
         'Musoq.DataSources.FlatFile' = '8.0.14'
         'Musoq.DataSources.Git' = '4.0.7'
         'Musoq.DataSources.GitHub' = '2.0.14'
@@ -580,7 +591,7 @@ function Test-OptionalNuGetPublicationPolicy {
     $registry = Get-Content -LiteralPath $registryPath -Raw | ConvertFrom-Json
     $packages = @($registry.packages)
 
-    Assert-Equal 16 $packages.Count "Publication policy should cover all datasource packages."
+    Assert-Equal 17 $packages.Count "Publication policy should cover all datasource packages."
 
     $invalidPolicyEntries = @($packages | Where-Object {
         $property = $_.PSObject.Properties['publishToNuGet']
@@ -595,7 +606,7 @@ function Test-OptionalNuGetPublicationPolicy {
     $registryOnly = @($packages | Where-Object { -not $_.publishToNuGet })
     $nugetEnabled = @($packages | Where-Object { $_.publishToNuGet })
     Assert-Equal 0 $registryOnly.Count "All datasource packages should be NuGet-enabled."
-    Assert-Equal 16 $nugetEnabled.Count "All datasource packages should publish to NuGet."
+    Assert-Equal 17 $nugetEnabled.Count "All datasource packages should publish to NuGet."
 
     $definitions = @(Get-ReleasePackages)
     $searchDefinition = @($definitions | Where-Object PackageId -eq 'Musoq.DataSources.Search')[0]
@@ -903,6 +914,7 @@ function Test-CommandLineModuleManifestContract {
     }
 }
 
+Test-DiagnosticArtifacts
 Test-SemVerValidation
 Test-SemVerOrdering
 Test-ReleaseTagParsing

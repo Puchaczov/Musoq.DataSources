@@ -6,6 +6,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot "Release.Common.ps1")
+. (Join-Path $PSScriptRoot "../common/DiagnosticArtifacts.ps1")
 . (Join-Path $PSScriptRoot "../common/Plugin-Compatibility.ps1")
 . (Join-Path $PSScriptRoot "../common/Plugin-ArtifactIntegrity.ps1")
 . (Join-Path $PSScriptRoot "../common/CommandLineModule-Packaging.ps1")
@@ -44,6 +45,9 @@ function Test-NuGetPackage {
     try {
         New-Item -ItemType Directory -Force -Path $tempDirectory | Out-Null
         Expand-Archive -LiteralPath $PackagePath -DestinationPath $tempDirectory -Force
+        if ($release.PackageId -eq 'Musoq.DataSources.DotNetDiagnostics') {
+            Assert-NoDiagnosticArtifacts -Paths (Get-ChildItem -LiteralPath $tempDirectory -Recurse -Force -File).FullName
+        }
         $nuspec = Get-ChildItem -LiteralPath $tempDirectory -Filter "*.nuspec" | Select-Object -First 1
         if (-not $nuspec) {
             throw "NuGet package is missing nuspec: $PackagePath"
@@ -107,6 +111,9 @@ function Test-PluginPackage {
         New-Item -ItemType Directory -Force -Path $outerDirectory | Out-Null
         New-Item -ItemType Directory -Force -Path $pluginDirectory | Out-Null
         Expand-Archive -LiteralPath $PackagePath -DestinationPath $outerDirectory -Force
+        if ($release.PackageId -eq 'Musoq.DataSources.DotNetDiagnostics') {
+            Assert-NoDiagnosticArtifacts -Paths (Get-ChildItem -LiteralPath $outerDirectory -Recurse -Force -File).FullName
+        }
 
         $entryPointFile = Join-Path $outerDirectory "EntryPoint.txt"
         $libraryNameFile = Join-Path $outerDirectory "LibraryName.txt"
@@ -136,6 +143,9 @@ function Test-PluginPackage {
         }
 
         Expand-Archive -LiteralPath $pluginZipFile -DestinationPath $pluginDirectory -Force
+        if ($release.PackageId -eq 'Musoq.DataSources.DotNetDiagnostics') {
+            Assert-NoDiagnosticArtifacts -Paths (Get-ChildItem -LiteralPath $pluginDirectory -Recurse -Force -File).FullName
+        }
         Assert-MusoqPluginLicenseNotices -PluginDirectory $pluginDirectory -Context $PackagePath | Out-Null
 
         $entryPointPath = Join-Path $pluginDirectory $entryPoint
@@ -185,12 +195,29 @@ function Test-PluginPackage {
             }
         }
 
+        if ($release.PackageId -eq 'Musoq.DataSources.DotNetDiagnostics') {
+            $module = Join-Path $outerDirectory "$script:MusoqCommandLineModulesDirectoryName/musoq.datasource.dotnet"
+            $manifest = Read-MusoqCommandLineModuleManifest -ModuleDirectory $module
+            if ($manifest.entryAssembly -ne 'Musoq.DataSources.DotNetDiagnostics.CommandLineArguments.dll' -or
+                $manifest.moduleVersion -ne $release.Version -or @($manifest.requiredInvocationItems).Count -ne 0) {
+                throw "Unexpected .NET diagnostics command module contract: $PackagePath"
+            }
+            foreach ($folder in $module, $pluginDirectory) {
+                foreach ($dll in 'Microsoft.Diagnostics.Runtime.dll','Microsoft.Diagnostics.Tracing.TraceEvent.dll','Microsoft.Data.Sqlite.dll') {
+                    if (-not (Test-Path -LiteralPath (Join-Path $folder $dll))) { throw "Missing $dll in $folder" }
+                }
+                $native = @(Get-ChildItem -LiteralPath $folder -File | Where-Object Name -in @(
+                    'e_sqlite3.dll','libe_sqlite3.so','libe_sqlite3.dylib'))
+                if ($native.Count -ne 1) { throw "Expected one platform SQLite library in $folder" }
+            }
+        }
+
         $compatibilityPath = Join-Path $pluginDirectory $script:MusoqPluginCompatibilityFileName
         $compatibility = Read-MusoqPluginCompatibilityManifest -Path $compatibilityPath
         $schemaRange = $compatibility.hostPackages.'Musoq.Schema'
         $pluginsRange = $compatibility.hostPackages.'Musoq.Plugins'
-        if ($schemaRange.minimumVersionInclusive -ne "17.0.25" -or
-            $pluginsRange.minimumVersionInclusive -ne "17.0.25" -or
+        if ($schemaRange.minimumVersionInclusive -ne "17.1.0" -or
+            $pluginsRange.minimumVersionInclusive -ne "17.1.0" -or
             $schemaRange.maximumVersionExclusive -ne "18.0.0" -or
             $pluginsRange.maximumVersionExclusive -ne "18.0.0") {
             throw "Plugin compatibility manifest does not match the supported runtime-v2 ABI: $PackagePath"

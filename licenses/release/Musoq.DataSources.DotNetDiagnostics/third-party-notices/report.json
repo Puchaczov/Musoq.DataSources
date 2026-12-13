@@ -1,0 +1,172 @@
+[
+  {
+    "PackageId": "Azure.Core",
+    "PackageVersion": "1.53.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Azure.Identity",
+    "PackageVersion": "1.21.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "DiffPlex",
+    "PackageVersion": "1.9.0",
+    "License": "Apache-2.0"
+  },
+  {
+    "PackageId": "Fastenshtein",
+    "PackageVersion": "1.0.12",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Bcl.AsyncInterfaces",
+    "PackageVersion": "10.0.3",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Data.Sqlite",
+    "PackageVersion": "10.0.11",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Data.Sqlite.Core",
+    "PackageVersion": "10.0.11",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Diagnostics.NETCore.Client",
+    "PackageVersion": "0.2.661903",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Diagnostics.Runtime",
+    "PackageVersion": "4.2.751201",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Diagnostics.Tracing.TraceEvent",
+    "PackageVersion": "4.0.2",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Extensions.Configuration.Abstractions",
+    "PackageVersion": "10.0.3",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Extensions.DependencyInjection.Abstractions",
+    "PackageVersion": "10.0.8",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Extensions.Diagnostics.Abstractions",
+    "PackageVersion": "10.0.3",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Extensions.FileProviders.Abstractions",
+    "PackageVersion": "10.0.3",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Extensions.Hosting.Abstractions",
+    "PackageVersion": "10.0.3",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Extensions.Logging.Abstractions",
+    "PackageVersion": "10.0.8",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Extensions.Options",
+    "PackageVersion": "10.0.3",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Extensions.Primitives",
+    "PackageVersion": "10.0.3",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Identity.Client",
+    "PackageVersion": "4.83.1",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Identity.Client.Extensions.Msal",
+    "PackageVersion": "4.83.1",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.IdentityModel.Abstractions",
+    "PackageVersion": "8.14.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Microsoft.Security.AntiSSRF",
+    "PackageVersion": "1.0.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Musoq.Parser",
+    "PackageVersion": "17.1.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Musoq.Plugins",
+    "PackageVersion": "17.1.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Musoq.Schema",
+    "PackageVersion": "17.1.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "SQLitePCLRaw.bundle_e_sqlite3",
+    "PackageVersion": "2.1.12",
+    "License": "Apache-2.0"
+  },
+  {
+    "PackageId": "SQLitePCLRaw.core",
+    "PackageVersion": "2.1.12",
+    "License": "Apache-2.0"
+  },
+  {
+    "PackageId": "SQLitePCLRaw.lib.e_sqlite3",
+    "PackageVersion": "2.1.12",
+    "License": "Apache-2.0"
+  },
+  {
+    "PackageId": "SQLitePCLRaw.provider.e_sqlite3",
+    "PackageVersion": "2.1.12",
+    "License": "Apache-2.0"
+  },
+  {
+    "PackageId": "System.ClientModel",
+    "PackageVersion": "1.10.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "System.Memory.Data",
+    "PackageVersion": "10.0.3",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "System.Reflection.TypeExtensions",
+    "PackageVersion": "4.7.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "System.Security.Cryptography.ProtectedData",
+    "PackageVersion": "4.5.0",
+    "License": "MIT"
+  },
+  {
+    "PackageId": "Musoq.DataSources.DotNetDiagnostics",
+    "PackageVersion": "1.0.0",
+    "License": "MIT"
+  }
+]

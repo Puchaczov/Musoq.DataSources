@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "moduleId": "musoq.datasource.dotnet",
+  "moduleVersion": "1.0.0",
+  "entryAssembly": "Musoq.DataSources.DotNetDiagnostics.CommandLineArguments.dll",
+  "framework": { "packageId": "Musoq.CommandLine", "versionRange": "[0.0.1,0.1.0)" },
+  "requiredInvocationItems": []
+}

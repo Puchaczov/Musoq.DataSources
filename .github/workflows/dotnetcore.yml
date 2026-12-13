@@ -20,5 +20,8 @@ jobs:
     - uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 10.0.x
+    - name: Check tracked diagnostic artifacts
+      shell: pwsh
+      run: ./scripts/Test-DiagnosticArtifacts.ps1
     - name: Build & Run tests
       run: dotnet test --configuration Release

@@ -1,0 +1,107 @@
+# Investigate .NET performance with Musoq
+
+Install the DotNetDiagnostics datasource package in a Musoq host using Core 17.1.0.
+Use the packaged CLI module for local inspection and indexing. SQL reads paths on
+the server, so give the server access to the files or use a local server.
+
+## Choose an input
+
+Use an existing EventPipe `.nettrace` to investigate time, allocations and runtime
+events. For object retention, use a heap-capable .NET process dump from a trusted source.
+The reader needs a matching runtime diagnostic component (DAC), operating system and
+process architecture. An index created on a compatible machine is portable.
+
+Treat traces, dumps and indexes as private. Even a synthetic application can expose
+host information. Keep files outside source control and use a private temporary directory.
+Collect only in a disposable test environment with synthetic data when possible.
+A heap dump can pause the target and contain credentials and application data.
+
+If a trace is missing, use [dotnet-trace](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-trace)
+in the test environment. For example, launch an isolated workload with the runtime,
+sampling, contention, exception and counter providers enabled.
+
+```powershell
+dotnet-trace collect --profile dotnet-sampled-thread-time --providers 'Microsoft-Windows-DotNETRuntime:0x4004001C019:5,System.Runtime:0:4:EventCounterIntervalSec=1,System.Threading.Tasks.TplEventSource:0xC3:5' -o capture.nettrace -- dotnet Example.dll
+```
+
+Append your own EventSource provider to the comma-separated list to capture application
+operations. Use paired Start/Stop events with activity IDs. Missing providers cannot
+be reconstructed. A normal thread profile estimates sampled thread time, including
+blocked threads. Use a CPU profiler when you need actual CPU usage.
+
+For an existing, authorized dump, see [dotnet-dump collection formats](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-dump).
+Use Heap or Full. A `.gcdump` is a different format.
+
+## Inspect and query
+
+```powershell
+musoq dotnet inspect capture.nettrace
+musoq run "select * from #dotnet.providers('capture.nettrace')"
+musoq run "select * from #dotnet.diagnostics('capture.nettrace')"
+```
+
+Direct reads decode the capture into temporary storage for each source and discard
+that storage after enumeration. For repeated queries and joins, create an index
+once. Allow extra disk space for the temporary conversion, index and stack tables.
+
+```powershell
+musoq dotnet index capture.nettrace --output capture.midx
+musoq dotnet inspect capture.midx
+musoq run --from-file hot-leaves.sql
+```
+
+Run the examples from this directory with the index files accessible at the indicated
+paths, or replace the literals with absolute paths such as `r'C:\lab\capture.midx'`.
+Use `--overwrite` to replace an existing index after a successful build. Compare
+the source SHA-256 with the fingerprint returned by inspect. Rebuild stale or
+incompatible indexes from the original capture.
+
+Generic event metadata omits payload values. To access one event field, specify
+the provider, event and field with exact casing. To retain that field in an index,
+include `--payload Diagnostics-Workload:Operation/Start:iteration` at creation.
+An index cannot supply fields omitted during indexing.
+
+```sql
+select e.EventIndex, e.FieldValue
+from #dotnet.eventPayloads('capture.nettrace', 'Diagnostics-Workload', 'Operation/Start', 'iteration') e
+take 10
+```
+
+## Choose a query
+
+| Question | Query | Interpretation |
+|---|---|---|
+| Which methods appear at sample leaves? | [Hot leaves](hot-leaves.sql) | Compare matched capture durations and sample rates. |
+| Which callers appear in stacks? | [Inclusive frames](inclusive-frames.sql) | Recursive frames can occur multiple times per sample. |
+| Where does Musoq spend sampled time? | [Musoq and Roslyn stacks](musoq-stacks.sql) | Inspect methods in the captured modules. Internal query phases are not inferred. |
+| Which calls took longest? | [Slow operations](slow-operations.sql) | Use StartUs and EndUs to narrow the investigation to a single interval. |
+| What allocated during those calls? | [Allocation windows](operation-allocations.sql) | Includes all threads of the process. Concurrent calls may include the same tick. |
+| Where did exceptions originate? | [Exception sites](exception-sites.sql) | Includes only throws with a recorded leaf frame. |
+| Which types occupy the heap? | [Type totals](heap-types.sql) | Compare shallow byte totals with retained owners to distinguish volume from ownership. |
+| Which types and sites drive allocation? | [Allocation sites](allocation-sites.sql) | Amounts represent allocation ticks. This join excludes missing stacks. |
+| Which operations coincide with GC pauses? | [GC overlap](gc-overlap.sql) | Temporal overlap alone does not establish cause. Nested spans may count the same pause repeatedly. |
+| Which threads contend? | [Contention](contention.sql) | Summed thread durations may exceed wall time. |
+| Did the worker pool change? | [Worker events](workers.sql) | Look for worker growth near the latency increase. |
+| Which exceptions recur? | [Throws](exceptions.sql) | Includes handled exceptions. |
+| Which modules incurred compilation work? | [JIT](jit.sql) | Compare cold runs separately from warm runs. |
+| Are assembly load events accumulating? | [Assemblies](assemblies.sql) | Confirm retention with a heap graph. |
+| Did an operation get slower? | [Comparison](compare.sql) | Use matched workloads in baseline.midx and capture.midx. Only common operation names appear. |
+| What retains memory? | [Heap owners](heap-owners.sql) | Create heap.midx from a dump. Retained bytes include the owner and shared objects can belong to a higher dominator. |
+| How is an object reachable? | [Root path](heap-path.sql) | Replace 4 with the object's decimal address from the same dump. |
+
+## Interpret the results
+
+Use TraceId, ProcessId and where relevant RuntimeId for joins. Match points with
+`TimestampUs >= StartUs and TimestampUs < EndUs`. Intervals are half-open and
+relative to one capture. Never join relative clocks from different captures.
+Use ActivityId for cross-thread operations. Endpoint threads do not prove
+continuous execution on that thread.
+
+Check diagnostics and eventTypes before interpreting an empty result. Missing
+samples and incomplete spans may reflect the capture configuration or event loss.
+An unresolved frame has no reliable method name. Retention analysis uses strong
+roots and dependent references, omits unreachable objects and excludes incomplete
+graphs when detected. DominatedObjectCount includes the owner. The path query
+returns up to 1,024 nodes closest to the target on a shortest path. A first depth
+above zero indicates truncation. Group by RuntimeId when a dump contains multiple
+runtimes. Object addresses must never be compared across dumps.

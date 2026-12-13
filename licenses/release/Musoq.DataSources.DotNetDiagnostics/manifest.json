@@ -1,0 +1,419 @@
+{
+  "schemaVersion": 2,
+  "packageId": "Musoq.DataSources.DotNetDiagnostics",
+  "slug": "dotnet",
+  "version": "1.0.0",
+  "projectPath": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
+  "entryProject": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
+  "ownPackageId": "Musoq.DataSources.DotNetDiagnostics",
+  "licenseTool": {
+    "package": "nuget-license",
+    "version": "4.0.16"
+  },
+  "licenseGatherer": {
+    "path": "tools/dotnet/LicenseGatherer/Musoq.LicensesGatherer.exe",
+    "sha256": "24de0776f2aa761bb61928bc6ce164db3262ab0861879bc4962b391243d948b7"
+  },
+  "dependencyInputs": [
+    {
+      "path": ".config/dotnet-tools.json",
+      "sha256": "f31564ec1d73f56499ca00eb3dab500d1e20610176fac3ae3f497f7f93527834"
+    },
+    {
+      "path": ".gitattributes",
+      "sha256": "7db0890e048278b814e159bd5671bd6b038b6fc0d1bafd3f1916a88cdc6327f7"
+    },
+    {
+      "path": "Directory.Build.props",
+      "sha256": "00520cd75d7bb4ba8b2bf64a34f6958e67c2166b561cbc251c0623947ee53f07"
+    },
+    {
+      "path": "Directory.Build.targets",
+      "sha256": "01fd75a54d4021bb73bed81c0bac3a87066dd95325c1002136703c7fb30a2a79"
+    },
+    {
+      "path": "global.json",
+      "sha256": "bcead32f2fb187a53e01ffc96128e09798dbdc8a981b17adb4276b0e8da840d7"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "d51d4a617c5ba2207998dd6a09da4d9aee70a393682c7964ea3366fd11c776f1"
+    },
+    {
+      "path": "licenses/Musoq.Parser.txt",
+      "sha256": "d51d4a617c5ba2207998dd6a09da4d9aee70a393682c7964ea3366fd11c776f1"
+    },
+    {
+      "path": "licenses/Musoq.Plugins.txt",
+      "sha256": "d51d4a617c5ba2207998dd6a09da4d9aee70a393682c7964ea3366fd11c776f1"
+    },
+    {
+      "path": "licenses/Musoq.Schema.txt",
+      "sha256": "d51d4a617c5ba2207998dd6a09da4d9aee70a393682c7964ea3366fd11c776f1"
+    },
+    {
+      "path": "licenses/XmpCore.txt",
+      "sha256": "a088bca8f52001b44fa72ffb523e3c2d4f3df4b1b8f3f014692bdfd0d71b3584"
+    },
+    {
+      "path": "LinksManual.json",
+      "sha256": "13ba77cafd6ea4c06dbb191ca86df838b852e7781bf68bf51e50c1e659ba10f4"
+    },
+    {
+      "path": "Musoq.DataSources.DotNetDiagnostics/Diagnostics.props",
+      "sha256": "3116f53cd603aa28de2c78d28dd2cbbd56fc598c98bd103e9d33a2450176205f"
+    },
+    {
+      "path": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
+      "sha256": "dcdd4648a594b271aac62de0232f5bc8a39898e4814cc64dd74cbfeb84f11049"
+    },
+    {
+      "path": "scripts/release/packages.json",
+      "sha256": "de5f45c1b1750f15ca618b8a760d5e55eeae1394730df004000df7a68689923f"
+    }
+  ],
+  "packageGraph": [
+    {
+      "id": "Azure.Core",
+      "version": "1.53.0",
+      "direct": false
+    },
+    {
+      "id": "Azure.Identity",
+      "version": "1.21.0",
+      "direct": false
+    },
+    {
+      "id": "DiffPlex",
+      "version": "1.9.0",
+      "direct": false
+    },
+    {
+      "id": "Fastenshtein",
+      "version": "1.0.12",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Bcl.AsyncInterfaces",
+      "version": "10.0.3",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Data.Sqlite",
+      "version": "10.0.11",
+      "direct": true
+    },
+    {
+      "id": "Microsoft.Data.Sqlite.Core",
+      "version": "10.0.11",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Diagnostics.NETCore.Client",
+      "version": "0.2.661903",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Diagnostics.Runtime",
+      "version": "4.2.751201",
+      "direct": true
+    },
+    {
+      "id": "Microsoft.Diagnostics.Tracing.TraceEvent",
+      "version": "4.0.2",
+      "direct": true
+    },
+    {
+      "id": "Microsoft.Extensions.Configuration.Abstractions",
+      "version": "10.0.3",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Extensions.DependencyInjection.Abstractions",
+      "version": "10.0.8",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Extensions.Diagnostics.Abstractions",
+      "version": "10.0.3",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Extensions.FileProviders.Abstractions",
+      "version": "10.0.3",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Extensions.Hosting.Abstractions",
+      "version": "10.0.3",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Extensions.Logging.Abstractions",
+      "version": "10.0.8",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Extensions.Options",
+      "version": "10.0.3",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Extensions.Primitives",
+      "version": "10.0.3",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Identity.Client",
+      "version": "4.83.1",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Identity.Client.Extensions.Msal",
+      "version": "4.83.1",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.IdentityModel.Abstractions",
+      "version": "8.14.0",
+      "direct": false
+    },
+    {
+      "id": "Microsoft.Security.AntiSSRF",
+      "version": "1.0.0",
+      "direct": false
+    },
+    {
+      "id": "Musoq.Parser",
+      "version": "17.1.0",
+      "direct": false
+    },
+    {
+      "id": "Musoq.Plugins",
+      "version": "17.1.0",
+      "direct": true
+    },
+    {
+      "id": "Musoq.Schema",
+      "version": "17.1.0",
+      "direct": true
+    },
+    {
+      "id": "SQLitePCLRaw.bundle_e_sqlite3",
+      "version": "2.1.12",
+      "direct": false
+    },
+    {
+      "id": "SQLitePCLRaw.core",
+      "version": "2.1.12",
+      "direct": false
+    },
+    {
+      "id": "SQLitePCLRaw.lib.e_sqlite3",
+      "version": "2.1.12",
+      "direct": false
+    },
+    {
+      "id": "SQLitePCLRaw.provider.e_sqlite3",
+      "version": "2.1.12",
+      "direct": false
+    },
+    {
+      "id": "System.ClientModel",
+      "version": "1.10.0",
+      "direct": false
+    },
+    {
+      "id": "System.Memory.Data",
+      "version": "10.0.3",
+      "direct": false
+    },
+    {
+      "id": "System.Reflection.TypeExtensions",
+      "version": "4.7.0",
+      "direct": false
+    },
+    {
+      "id": "System.Security.Cryptography.ProtectedData",
+      "version": "4.5.0",
+      "direct": false
+    }
+  ],
+  "files": [
+    {
+      "path": "license.txt",
+      "size": 1071,
+      "sha256": "d51d4a617c5ba2207998dd6a09da4d9aee70a393682c7964ea3366fd11c776f1"
+    },
+    {
+      "path": "third-party-notices/Azure.Core/license.txt",
+      "size": 1076,
+      "sha256": "9b45236978bb5cd5de992021769e1eeaa79f0116d3b02cf8ba065a1ed603d5fa"
+    },
+    {
+      "path": "third-party-notices/Azure.Identity/license.txt",
+      "size": 1076,
+      "sha256": "9b45236978bb5cd5de992021769e1eeaa79f0116d3b02cf8ba065a1ed603d5fa"
+    },
+    {
+      "path": "third-party-notices/DiffPlex/license.txt",
+      "size": 9144,
+      "sha256": "becde03a3c8b9b2e3d58c7b65ca7ffd9e18e98162396cc374052983c1faaa47c"
+    },
+    {
+      "path": "third-party-notices/Fastenshtein/license.txt",
+      "size": 1077,
+      "sha256": "77a89e5f163c40944cc4ff134198fe0ea67df1a40b8876a7e34b3af88135c3a5"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Bcl.AsyncInterfaces/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Data.Sqlite.Core/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Data.Sqlite/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Diagnostics.NETCore.Client/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Diagnostics.Runtime/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Diagnostics.Tracing.TraceEvent/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Extensions.Configuration.Abstractions/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Extensions.DependencyInjection.Abstractions/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Extensions.Diagnostics.Abstractions/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Extensions.FileProviders.Abstractions/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Extensions.Hosting.Abstractions/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Extensions.Logging.Abstractions/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Extensions.Options/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Extensions.Primitives/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Identity.Client.Extensions.Msal/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Identity.Client/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/Microsoft.IdentityModel.Abstractions/license.txt",
+      "size": 1083,
+      "sha256": "b5cb7ff7859e7d282d98fc43ab081b0dda5dc659dc3385cf65740c759a7e6a6c"
+    },
+    {
+      "path": "third-party-notices/Microsoft.Security.AntiSSRF/license.txt",
+      "size": 1141,
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "path": "third-party-notices/Musoq.Parser/license.txt",
+      "size": 1071,
+      "sha256": "d51d4a617c5ba2207998dd6a09da4d9aee70a393682c7964ea3366fd11c776f1"
+    },
+    {
+      "path": "third-party-notices/Musoq.Plugins/license.txt",
+      "size": 1071,
+      "sha256": "d51d4a617c5ba2207998dd6a09da4d9aee70a393682c7964ea3366fd11c776f1"
+    },
+    {
+      "path": "third-party-notices/Musoq.Schema/license.txt",
+      "size": 1071,
+      "sha256": "d51d4a617c5ba2207998dd6a09da4d9aee70a393682c7964ea3366fd11c776f1"
+    },
+    {
+      "path": "third-party-notices/report.json",
+      "size": 3836,
+      "sha256": "2a92556d6d8dbfcd1f3991ec3a616e2d9bc13a175223f87f688ecd5c582ad276"
+    },
+    {
+      "path": "third-party-notices/SQLitePCLRaw.bundle_e_sqlite3/license.txt",
+      "size": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "third-party-notices/SQLitePCLRaw.core/license.txt",
+      "size": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "third-party-notices/SQLitePCLRaw.lib.e_sqlite3/license.txt",
+      "size": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "third-party-notices/SQLitePCLRaw.provider.e_sqlite3/license.txt",
+      "size": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "third-party-notices/System.ClientModel/license.txt",
+      "size": 1076,
+      "sha256": "9b45236978bb5cd5de992021769e1eeaa79f0116d3b02cf8ba065a1ed603d5fa"
+    },
+    {
+      "path": "third-party-notices/System.Memory.Data/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/System.Reflection.TypeExtensions/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    },
+    {
+      "path": "third-party-notices/System.Security.Cryptography.ProtectedData/license.txt",
+      "size": 1116,
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
+    }
+  ]
+}

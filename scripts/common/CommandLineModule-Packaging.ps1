@@ -183,6 +183,7 @@ function Publish-MusoqCommandLineModule {
         [string]$ProjectPath,
         [Parameter(Mandatory=$true)]
         [string]$DestinationRoot,
+        [string]$RuntimeIdentifier,
         [Parameter(Mandatory=$true)]
         [string[]]$HostOwnedAssemblyPatterns
     )
@@ -192,7 +193,9 @@ function Publish-MusoqCommandLineModule {
     $publishDirectory = Join-Path $temporary "publish"
     $moduleDirectory = Join-Path $DestinationRoot ([string]$definition.moduleId)
     try {
-        $publishOutput = & dotnet publish $ProjectPath `
+        # A flat module closure must include native assets for the target platform.
+        $runtimeArgs = if ($RuntimeIdentifier) { @('-r', $RuntimeIdentifier) }
+        $publishOutput = & dotnet publish $ProjectPath @runtimeArgs `
             --configuration Release `
             --framework net10.0 `
             --no-self-contained `

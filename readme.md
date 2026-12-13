@@ -17,6 +17,7 @@ Whether you're integrating APIs, databases, files, or any other data source, thi
 - Archives (allows to treat archives as tables)
 - CANBus (allows to treat CAN .dbc files and corresponding .csv files that contains records of a CAN bus as tables)
 - Docker (allows to treat docker containers, images, etc as tables)
+- [DotNetDiagnostics](examples/dotnet/README.md) queries .NET traces, managed heap dumps and reusable diagnostic indexes.
 
 - FlatFile (allows to treat flat files as table)
 - Json (allows to treat json files as tables)

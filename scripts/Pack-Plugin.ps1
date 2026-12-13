@@ -6,6 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 . "$PSScriptRoot/common/Plugin-Compatibility.ps1"
+. "$PSScriptRoot/common/DiagnosticArtifacts.ps1"
 . "$PSScriptRoot/common/Plugin-LicensePackaging.ps1"
 . "$PSScriptRoot/common/CommandLineModule-Packaging.ps1"
 Import-Module "$PSScriptRoot/release/LicenseSnapshot.Common.psm1" -Force
@@ -169,6 +170,9 @@ $BuildScriptBlock = {
 
             $InnerZipPath = Join-Path $PackageDir "Plugin.zip"
             $FilesToCompress = Get-ChildItem -Path $PublishDir -Force | Select-Object -ExpandProperty FullName
+            if ($ProjectBaseName -eq 'Musoq.DataSources.DotNetDiagnostics') {
+                Assert-NoDiagnosticArtifacts -Paths (Get-ChildItem -LiteralPath $PublishDir -Recurse -Force -File).FullName
+            }
             Compress-Archive -Path $FilesToCompress -DestinationPath $InnerZipPath -Force
             
             if (-not (Test-Path $InnerZipPath)) {
@@ -189,12 +193,16 @@ $BuildScriptBlock = {
                 $commandLineModulesRoot = Join-Path $PackageDir $script:MusoqCommandLineModulesDirectoryName
                 Publish-MusoqCommandLineModule `
                     -ProjectPath $CommandLineModuleProjectPath `
+                    -RuntimeIdentifier $Rid `
                     -DestinationRoot $commandLineModulesRoot `
                     -HostOwnedAssemblyPatterns $HostOwnedAssemblyPatterns | Out-Null
             }
 
             $ZipPath = Join-Path $OutputDirectory $ZipName
             $PackageContents = Get-ChildItem -Path $PackageDir -Force | Select-Object -ExpandProperty FullName
+            if ($ProjectBaseName -eq 'Musoq.DataSources.DotNetDiagnostics') {
+                Assert-NoDiagnosticArtifacts -Paths (Get-ChildItem -LiteralPath $PackageDir -Recurse -Force -File).FullName
+            }
             Compress-Archive -Path $PackageContents -DestinationPath $ZipPath -Force
             
             $Results += "    -> Created: $ZipName"

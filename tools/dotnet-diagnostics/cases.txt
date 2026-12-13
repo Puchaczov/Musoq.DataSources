@@ -1,0 +1,10 @@
+Calibration 4 20000
+CpuHotspot 4 4
+AllocationStorm 4 1000000
+LargeObjects 4 1000000
+GcPressure 6 2
+LockContention 4 50000
+ThreadPoolStarvation 1 32
+ExceptionStorm 4 400
+AsyncBottleneck 4 200000
+JitPressure 1 96

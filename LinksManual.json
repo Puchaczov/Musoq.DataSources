@@ -1,4 +1,28 @@
 {
+  "Azure.Core": {
+    "PackageId": "Azure.Core",
+    "Url": "https://raw.githubusercontent.com/Azure/azure-sdk-for-net/c94768fafa4dd93eef9f7c90c92522434fcedb32/LICENSE.txt"
+  },
+  "Azure.Identity": {
+    "PackageId": "Azure.Identity",
+    "Url": "https://raw.githubusercontent.com/Azure/azure-sdk-for-net/f7400e4471111bf7f2154834022786119acbdd77/LICENSE.txt"
+  },
+  "SQLitePCLRaw.bundle_e_sqlite3": {
+    "PackageId": "SQLitePCLRaw.bundle_e_sqlite3",
+    "Url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+  },
+  "SQLitePCLRaw.provider.e_sqlite3": {
+    "PackageId": "SQLitePCLRaw.provider.e_sqlite3",
+    "Url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+  },
+  "SQLitePCLRaw.lib.e_sqlite3": {
+    "PackageId": "SQLitePCLRaw.lib.e_sqlite3",
+    "Url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+  },
+  "SQLitePCLRaw.core": {
+    "PackageId": "SQLitePCLRaw.core",
+    "Url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+  },
   "CsvHelper": {
     "PackageId": "CsvHelper",
     "Url": "https://www.apache.org/licenses/LICENSE-2.0.txt"

@@ -30,6 +30,7 @@
         <ProjectReference Include="..\Musoq.DataSources.Archives\Musoq.DataSources.Archives.csproj"/>
         <ProjectReference Include="..\Musoq.DataSources.CANBus\Musoq.DataSources.CANBus.csproj"/>
         <ProjectReference Include="..\Musoq.DataSources.Docker\Musoq.DataSources.Docker.csproj"/>
+        <ProjectReference Include="..\Musoq.DataSources.DotNetDiagnostics\Musoq.DataSources.DotNetDiagnostics.csproj"/>
         <ProjectReference Include="..\Musoq.DataSources.FlatFile\Musoq.DataSources.FlatFile.csproj"/>
         <ProjectReference Include="..\Musoq.DataSources.Json\Musoq.DataSources.Json.csproj"/>
         <ProjectReference Include="..\Musoq.DataSources.Git\Musoq.DataSources.Git.csproj"/>

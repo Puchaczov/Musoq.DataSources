@@ -40,6 +40,43 @@ public sealed class ConcreteDatasourceConformanceTests
         Concrete("docker", "networks", []),
         Concrete("docker", "volumes", []),
 
+        Concrete("dotnet", "processes", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "threads", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "providers", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "eventTypes", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "events", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "eventPayloads", ["capture.midx", "P", "E", "F"], typeof(string), typeof(string), typeof(string), typeof(string)),
+        Concrete("dotnet", "stacks", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "stackFrames", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "methods", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "modules", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "assemblies", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "jit", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "cpuSamples", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "gcPauses", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "gcHeapStats", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "finalizers", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "counters", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "activities", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "contentions", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "waits", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "tasks", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "threadPool", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "exceptions", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "segments", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "objects", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "types", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "references", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "roots", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "handles", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "dominators", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "retentionPath", ["capture.midx", 1L], typeof(string), typeof(long)),
+        Concrete("dotnet", "traces", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "diagnostics", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "heaps", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "allocations", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "threadSamples", ["capture.midx"], typeof(string)),
+        Concrete("dotnet", "gcCollections", ["capture.midx"], typeof(string)),
         Concrete("flatfile", "file", ["./Files/example.txt"], typeof(string)),
 
         Concrete("git", "repository", ["./Repositories/Repository5"], typeof(string)),
@@ -149,9 +186,9 @@ public sealed class ConcreteDatasourceConformanceTests
     ];
 
     [TestMethod]
-    public void RegisteredConstructors_HaveExactly75ConcreteAnd15DynamicCases()
+    public void RegisteredConstructors_HaveExactly112ConcreteAnd15DynamicCases()
     {
-        Assert.AreEqual(75, ConcreteCases.Length);
+        Assert.AreEqual(112, ConcreteCases.Length);
         Assert.AreEqual(15, DynamicCases.Length);
         Assert.IsTrue(ConcreteCases.All(item =>
             item.Query.StartsWith("select * from ", StringComparison.OrdinalIgnoreCase)));
@@ -194,7 +231,7 @@ public sealed class ConcreteDatasourceConformanceTests
 
         var actualConcrete = actual.Where(signature => expectedConcrete.Contains(signature, StringComparer.Ordinal)).ToArray();
         var actualDynamic = actual.Where(signature => expectedDynamic.Contains(signature, StringComparer.Ordinal)).ToArray();
-        Assert.AreEqual(75, actualConcrete.Length);
+        Assert.AreEqual(112, actualConcrete.Length);
         Assert.AreEqual(15, actualDynamic.Length);
     }
 
@@ -337,6 +374,7 @@ public sealed class ConcreteDatasourceConformanceTests
             ["archives"] = new ArchivesSchema(),
             ["can"] = new CANBusSchema(),
             ["docker"] = new DockerSchema(),
+            ["dotnet"] = new DotNetDiagnostics.DotNetSchema(),
             ["flatfile"] = new FlatFileSchema(),
             ["git"] = new GitSchema(),
             ["github"] = new GitHubSchema(),
