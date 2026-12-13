@@ -116,7 +116,7 @@
   },
   {
     "PackageId": "Musoq.DataSources.CANBus",
-    "PackageVersion": "4.0.14",
+    "PackageVersion": "4.0.15",
     "License": "MIT"
   }
 ]

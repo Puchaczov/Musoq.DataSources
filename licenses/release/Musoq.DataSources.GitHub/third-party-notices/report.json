@@ -61,7 +61,7 @@
   },
   {
     "PackageId": "Musoq.DataSources.GitHub",
-    "PackageVersion": "2.0.14",
+    "PackageVersion": "2.0.15",
     "License": "MIT"
   }
 ]
