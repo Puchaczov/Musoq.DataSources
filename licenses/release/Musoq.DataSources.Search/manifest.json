@@ -65,7 +65,7 @@
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "de5f45c1b1750f15ca618b8a760d5e55eeae1394730df004000df7a68689923f"
+      "sha256": "493246b75e77744df68b519db9b1a03b2f25aa17d4b38d5087dfaef8a7385739"
     }
   ],
   "packageGraph": [

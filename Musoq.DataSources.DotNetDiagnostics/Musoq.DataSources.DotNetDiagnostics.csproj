@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="Diagnostics.props" />
   <PropertyGroup>
-    <Version>1.0.0</Version>
+    <Version>0.0.1-alpha.1</Version>
     <Authors>Jakub Puchaa</Authors>
     <Description>Query .NET EventPipe traces and managed heap dumps with Musoq SQL.</Description>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>

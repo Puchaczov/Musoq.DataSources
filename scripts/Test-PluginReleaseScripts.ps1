@@ -542,7 +542,7 @@ function Test-RuntimeV2ReleaseTrain {
         'Musoq.DataSources.Archives' = '6.0.15'
         'Musoq.DataSources.CANBus' = '4.0.14'
         'Musoq.DataSources.Docker' = '5.0.14'
-        'Musoq.DataSources.DotNetDiagnostics' = '1.0.0'
+        'Musoq.DataSources.DotNetDiagnostics' = '0.0.1-alpha.1'
         'Musoq.DataSources.FlatFile' = '8.0.14'
         'Musoq.DataSources.Git' = '4.0.7'
         'Musoq.DataSources.GitHub' = '2.0.14'

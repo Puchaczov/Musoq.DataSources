@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.DotNetDiagnostics",
   "slug": "dotnet",
-  "version": "1.0.0",
+  "version": "0.0.1-alpha.1",
   "projectPath": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
   "entryProject": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
   "ownPackageId": "Musoq.DataSources.DotNetDiagnostics",
@@ -65,11 +65,11 @@
     },
     {
       "path": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
-      "sha256": "dcdd4648a594b271aac62de0232f5bc8a39898e4814cc64dd74cbfeb84f11049"
+      "sha256": "512b9fb20fd7ae646dde072308456751563206f161868046a4fd772d7c4cc2df"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "de5f45c1b1750f15ca618b8a760d5e55eeae1394730df004000df7a68689923f"
+      "sha256": "493246b75e77744df68b519db9b1a03b2f25aa17d4b38d5087dfaef8a7385739"
     }
   ],
   "packageGraph": [
@@ -372,8 +372,8 @@
     },
     {
       "path": "third-party-notices/report.json",
-      "size": 3836,
-      "sha256": "2a92556d6d8dbfcd1f3991ec3a616e2d9bc13a175223f87f688ecd5c582ad276"
+      "size": 3844,
+      "sha256": "ba2b07b72400ec14c34a6a9dc785d02b2e3a9e15e91d29ec26f9e2d83e58b43c"
     },
     {
       "path": "third-party-notices/SQLitePCLRaw.bundle_e_sqlite3/license.txt",
