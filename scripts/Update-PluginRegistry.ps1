@@ -387,7 +387,7 @@ function New-RegistryPluginEntry {
         name = $PluginName
         shortName = $metadata.ShortName
         description = $metadata.Description
-        tags = $metadata.Tags
+        tags = @($metadata.Tags)
         latestVersion = $latestVersion
         releaseTag = $latestInfo.releaseTag
         releaseDate = $latestInfo.releaseDate
@@ -594,13 +594,7 @@ try {
         exit 1
     }
 
-    try {
-        [void]($registryJson | ConvertFrom-Json)
-    }
-    catch {
-        Write-Error "Generated registry JSON is invalid: $($_.Exception.Message)"
-        exit 1
-    }
+    Assert-RegistryTagArrays -RegistryJson $registryJson
 
     $registryJson | Set-Content -Path $localRegistryPath -Encoding UTF8
     Write-Host "  Registry updated with $($registry.plugins.Count) total plugin(s) ($([math]::Round($registryBytes / 1KB, 2)) KB)" -ForegroundColor Gray

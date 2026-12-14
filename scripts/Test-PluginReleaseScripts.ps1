@@ -914,6 +914,35 @@ function Test-CommandLineModuleManifestContract {
     }
 }
 
+function Test-RegistryTags {
+    $project = Get-Item "$PSScriptRoot/../Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj"
+    $metadata = Get-ProjectMetadata -Project $project
+    Assert-Equal "diagnostics,dotnet,eventpipe,profiling" ($metadata.Tags -join ",") "Space-separated project tags must remain searchable."
+
+    foreach ($case in @(
+        @{ input = ""; expected = "[]" }
+        @{ input = "musoq dotnet-core"; expected = "[]" }
+        @{ input = "Musoq;SQL"; expected = '["sql"]' }
+        @{ input = "sql, Git; git-hub`tFILES"; expected = '["sql","git","git-hub","files"]' }
+    )) {
+        $tags = @(Get-RegistryTags -PackageTags $case.input)
+        Assert-Equal $case.expected (ConvertTo-Json -InputObject $tags -Compress) "Incorrect registry tag array."
+    }
+
+    $catalog = Get-Content "$PSScriptRoot/release/packages.json" -Raw | ConvertFrom-Json
+    $plugins = foreach ($package in $catalog.packages) {
+        $project = Get-Item "$PSScriptRoot/../$($package.projectPath)"
+        $metadata = Get-ProjectMetadata -Project $project
+        @{ name = $project.BaseName; tags = $metadata.Tags }
+    }
+    Assert-True ($plugins.Count -gt 0) "Project discovery must return plugins."
+    Assert-RegistryTagArrays -RegistryJson (@{ plugins = @($plugins) } | ConvertTo-Json -Depth 6)
+    foreach ($invalid in @('"sql"', 'null', '[1]', '[""]', '[null]', '{}')) {
+        Assert-Throws { Assert-RegistryTagArrays -RegistryJson ('{"plugins":[{"name":"broken","tags":' + $invalid + '}]}') } "Reject malformed tags $invalid."
+    }
+}
+
+Test-RegistryTags
 Test-DiagnosticArtifacts
 Test-SemVerValidation
 Test-SemVerOrdering

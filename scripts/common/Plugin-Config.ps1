@@ -233,6 +233,35 @@ function Get-ShortName {
     return $shortName
 }
 
+function Get-RegistryTags {
+    param([string]$PackageTags)
+
+    $PackageTags -split '[,;\s]+' | ForEach-Object {
+        $_.ToLowerInvariant() -replace '[^a-z0-9\-]', ''
+    } | Where-Object {
+        $_ -and $_ -ne "dotnet-core" -and $_ -ne "musoq"
+    } | Select-Object -First $script:MaxTagCount
+}
+
+function Assert-RegistryTagArrays {
+    param([Parameter(Mandatory)][string]$RegistryJson)
+
+    $registry = $RegistryJson | ConvertFrom-Json -AsHashtable
+    if ($registry.plugins -isnot [array] -or $registry.plugins.Count -eq 0) {
+        throw "Expected a nonempty registry plugin array."
+    }
+    foreach ($plugin in $registry.plugins) {
+        if ($plugin.tags -isnot [array] -or -not (Test-ValidTags -Tags $plugin.tags)) {
+            throw "Expected a valid tags array for '$($plugin.name)'."
+        }
+        foreach ($tag in $plugin.tags) {
+            if ($tag -isnot [string] -or [string]::IsNullOrWhiteSpace($tag)) {
+                throw "Expected nonempty string tags for '$($plugin.name)'."
+            }
+        }
+    }
+}
+
 function Get-ProjectMetadata {
     param(
         [System.IO.FileInfo]$Project
@@ -264,14 +293,7 @@ function Get-ProjectMetadata {
     }
     
     $PackageTags = if ($PropertyGroup.PackageTags) { $PropertyGroup.PackageTags } else { "" }
-    $TagsArray = @()
-    if ($PackageTags) {
-        $TagsArray = $PackageTags -split ",\s*" | ForEach-Object { 
-            $_.Trim().ToLower() -replace '[^a-z0-9\-]', ''
-        } | Where-Object { 
-            $_ -and $_.Length -gt 0 -and $_ -ne "dotnet-core" -and $_ -ne "musoq" 
-        } | Select-Object -First $script:MaxTagCount
-    }
+    $TagsArray = @(Get-RegistryTags -PackageTags $PackageTags)
     if (-not (Test-ValidTags -Tags $TagsArray)) {
         throw "Invalid tags in $($Project.BaseName)"
     }
