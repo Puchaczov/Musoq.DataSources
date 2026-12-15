@@ -970,6 +970,7 @@ Test-CommandLineModuleManifestContract
 Test-RepositoryLicenseSnapshots
 Test-ReleaseLicenseArchiveContracts
 
+& (Join-Path $PSScriptRoot 'release/Test-PathPrivacy.ps1')
 Write-Host "Plugin release script tests passed." -ForegroundColor Green
 # Expected failing child commands must not leak their exit code into GitHub Actions' PowerShell wrapper.
 exit 0

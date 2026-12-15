@@ -74,6 +74,11 @@ foreach ($assetPath in $assetPaths) {
     }
 }
 
+# Fast-track publication still verifies every artifact before any remote change.
+foreach ($file in $nugetPackageFiles + @($manifest.pluginArtifacts)) {
+    & (Join-Path $PSScriptRoot 'Assert-PathPrivacy.ps1') -Path $file
+}
+
 $pluginRecordsByFileName = @{}
 foreach ($platform in $script:MusoqRequiredArtifactPlatforms) {
     $record = $pluginReleaseMetadata.artifacts.$platform

@@ -230,6 +230,9 @@ function Test-PluginPackage {
     }
 }
 
+foreach ($file in @($nupkgPath, $snupkgPath)) {
+    & (Join-Path $PSScriptRoot 'Assert-PathPrivacy.ps1') -Path $file
+}
 Test-NuGetPackage -PackagePath $nupkgPath
 
 $releaseManifestPath = Join-Path $resolvedArtifactDirectory "release-artifacts.json"
@@ -261,6 +264,7 @@ foreach ($artifactEntry in (Get-ArtifactNames -ProjectName $release.PackageId).G
         throw "Plugin package was not found: $pluginPackagePath"
     }
 
+    & (Join-Path $PSScriptRoot 'Assert-PathPrivacy.ps1') -Path $pluginPackagePath
     Test-PluginPackage -PackagePath $pluginPackagePath
     $artifactRecord = $metadata.artifacts.($artifactEntry.Key)
     $localManifestRecord = $releaseManifest.pluginArtifactIntegrity.($artifactEntry.Key)

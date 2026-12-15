@@ -97,6 +97,10 @@ foreach ($artifactEntry in (Get-ArtifactNames -ProjectName $release.PackageId).G
     -AssetsDirectory $pluginOutputPath `
     -ExpectedArchiveCount 4 | Out-Null
 
+foreach ($file in @($nupkgPath, $snupkgPath) + $pluginArtifacts) {
+    & (Join-Path $PSScriptRoot 'Assert-PathPrivacy.ps1') -Path $file
+}
+
 $pluginReleaseMetadata = New-MusoqPluginReleaseMetadata `
     -PluginName $release.PackageId `
     -Version $release.Version `
