@@ -94,7 +94,7 @@
     {
       "slug": "search",
       "packageId": "Musoq.DataSources.Search",
-      "version": "1.0.13",
+      "version": "1.0.14",
       "projectPath": "Musoq.DataSources.Search/Musoq.DataSources.Search.csproj",
       "publishToNuGet": true
     },
