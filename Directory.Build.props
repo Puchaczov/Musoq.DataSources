@@ -7,4 +7,20 @@
         <MusoqPluginsVersion>$(MusoqTypedCoreVersion)</MusoqPluginsVersion>
         <MusoqSchemaVersion>$(MusoqTypedCoreVersion)</MusoqSchemaVersion>
     </PropertyGroup>
+    <!-- Include the checkout explicitly because release staging can omit .git. -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release' or '$(CI)' == 'true'">
+        <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+        <Deterministic>true</Deterministic>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(Configuration)' == 'Release' or '$(CI)' == 'true'">
+        <SourceRoot Include="$(MSBuildThisFileDirectory)" />
+    </ItemGroup>
+    <!-- A package cache inside the checkout must match before the broader SDK source root. -->
+    <Target Name="MapMusoqPackageCache" AfterTargets="_SetPathMapFromSourceRoots"
+            Condition="('$(Configuration)' == 'Release' or '$(CI)' == 'true') and '$(NuGetPackageRoot)' != ''">
+        <PropertyGroup>
+            <_MusoqCacheRoot>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)').Replace(',', ',,').Replace('=', '=='))</_MusoqCacheRoot>
+            <PathMap>$(_MusoqCacheRoot)=/_/packages/,$(PathMap)</PathMap>
+        </PropertyGroup>
+    </Target>
 </Project>

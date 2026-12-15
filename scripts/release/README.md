@@ -93,3 +93,10 @@ Rollback is handled by `scripts/release/Rollback-Release.ps1` and `.github/workf
 Use the single-tag workflow for canary or one-off releases. Use `release-datasources-batch.yml` for coordinated releases because it restores and builds once, publishes all selected datasource artifacts, and updates the registry once. Solution tests are supplied by the branch `Build` workflow.
 
 See `MusoqThirdPartyDatasourceRepositorySetup.md` for the full third-party repository checklist.
+
+## Compiler paths
+
+Build in Release configuration before packing with `--no-build`.
+The SDK maps the checkout to /_/ even in staged copies without Git metadata.
+The package cache maps to /_/packages/ before the broader checkout rule.
+Use a local Debug build for breakpoints against physical source paths.
