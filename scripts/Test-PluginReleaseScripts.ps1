@@ -552,7 +552,7 @@ function Test-RuntimeV2ReleaseTrain {
         'Musoq.DataSources.OpenAI' = '6.0.15'
         'Musoq.DataSources.Os' = '9.0.15'
         'Musoq.DataSources.Roslyn' = '3.0.16'
-        'Musoq.DataSources.Search' = '1.0.14'
+        'Musoq.DataSources.Search' = '2.0.0'
         'Musoq.DataSources.SeparatedValues' = '11.0.12'
         'Musoq.DataSources.System' = '8.0.15'
         'Musoq.DataSources.Time' = '8.0.15'
@@ -574,7 +574,7 @@ function Test-RuntimeV2ReleaseTrain {
     $search = @($packages | Where-Object { $_.packageId -eq 'Musoq.DataSources.Search' })
     Assert-Equal 1 $search.Count "Runtime-v2 release train should contain exactly one Search package."
     Assert-Equal "search" ([string]$search[0].slug) "Search should use the canonical release slug."
-    Assert-Equal "1.0.14" ([string]$search[0].version) "Search should use its stable release version."
+    Assert-Equal "2.0.0" ([string]$search[0].version) "Search should use its stable release version."
     Assert-Equal "Musoq.DataSources.Search/Musoq.DataSources.Search.csproj" ([string]$search[0].projectPath) "Search should point at the production project."
 
     $excludedProjects = @($packages | Where-Object {

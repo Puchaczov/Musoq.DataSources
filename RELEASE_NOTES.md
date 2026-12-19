@@ -30,3 +30,7 @@ archive for Windows x64, Linux x64, macOS ARM64, and Alpine x64.
 | SeparatedValues | 11.0.12 |
 | System | 8.0.15 |
 | Time | 8.0.15 |
+
+## Search 2.0.0
+
+Upgrade Search for workloads that scan large UTF-8 files, sparse literal hits, or many literal patterns. This version improves throughput for those workloads and uses bounded buffering for dense match results. Query syntax and row contracts remain compatible, so existing Search queries need no migration. Results depend on the input corpus and host.

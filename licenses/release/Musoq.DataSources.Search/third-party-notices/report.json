@@ -56,7 +56,7 @@
   },
   {
     "PackageId": "Musoq.DataSources.Search",
-    "PackageVersion": "1.0.14",
+    "PackageVersion": "2.0.0",
     "License": "MIT"
   }
 ]
