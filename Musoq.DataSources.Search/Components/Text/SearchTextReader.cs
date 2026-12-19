@@ -5,6 +5,7 @@ using System.Buffers;
 using System.IO;
 using System.Text;
 using System.Threading;
+using System.Runtime.InteropServices;
 using Musoq.Schema.Diagnostics;
 
 using Musoq.DataSources.Search.Components.Diagnostics;
@@ -273,6 +274,15 @@ internal static class SearchTextReader
 
     private readonly record struct RawByte(byte Value, long Offset);
 
+    internal static void SkipCoordinates(TextReader reader)
+    {
+        if (reader is MappedTextReader mapped)
+            mapped.MapCoordinates = false;
+    }
+
+    internal static bool? ClassifyFreshReader(TextReader reader, CancellationToken token, Utf8LiteralScan? scan) =>
+        reader is MappedTextReader mapped ? mapped.Classify(token, scan) : null;
+
     private sealed class MappedTextReader(
         Stream stream,
         DecodedEncoding encoding,
@@ -288,7 +298,7 @@ internal static class SearchTextReader
         private Stream? _stream = stream ?? throw new ArgumentNullException(nameof(stream));
         private byte[]? _rawBuffer = ArrayPool<byte>.Shared.Rent(RawBufferLength);
         private SearchCharCoordinate[] _coordinates =
-            ArrayPool<SearchCharCoordinate>.Shared.Rent(SearchCharBuffer.RequestedLength);
+            Array.Empty<SearchCharCoordinate>();
         private readonly DecodedEncoding _encoding = encoding;
         private readonly bool _tolerant = tolerant;
         private readonly Encoding? _legacyEncoding = legacyEncoding;
@@ -303,6 +313,51 @@ internal static class SearchTextReader
         private bool _reportedLoss;
         private char _pendingCharacter;
         private SearchCharCoordinate _pendingCoordinate;
+
+        // Only auto decoding tolerates malformed sequences. Strict modes must
+        // still raise decoder errors in the same order as the mapped reader.
+        internal bool? Classify(CancellationToken token, Utf8LiteralScan? scan)
+        {
+            if (!_tolerant || _encoding == DecodedEncoding.SingleByte)
+                return null;
+
+            if (scan is not null && _encoding == DecodedEncoding.Utf8)
+            {
+                var binary = scan.IsBinary(_stream!, token);
+                if (scan.NeedsReplay)
+                    _stream = null;
+                return binary;
+            }
+
+            var buffer = _rawBuffer!;
+            var carry = 0;
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                var read = _stream!.Read(buffer, carry, RawBufferLength - carry);
+                SearchTestHooks.Measure("bytes", read);
+                SearchTestHooks.Checkpoint();
+                token.ThrowIfCancellationRequested();
+                if (read == 0)
+                    return false;
+                var bytes = buffer.AsSpan(0, read + carry);
+                if (_encoding == DecodedEncoding.Utf8)
+                {
+                    if (bytes.Contains((byte)0))
+                        return true;
+                    continue;
+                }
+
+                // Both UTF-16 byte orders encode NUL as an aligned zero pair.
+                if (MemoryMarshal.Cast<byte, ushort>(bytes).Contains((ushort)0))
+                    return true;
+                carry = bytes.Length & 1;
+                if (carry != 0)
+                    buffer[0] = bytes[^1];
+            }
+        }
+
+        internal bool MapCoordinates { get; set; } = true;
 
         public long InitialByteOffset { get; } = initialByteOffset;
 
@@ -325,19 +380,41 @@ internal static class SearchTextReader
             if (count == 0)
                 return 0;
 
-            EnsureCoordinateCapacity(count);
+            if (MapCoordinates)
+                EnsureCoordinateCapacity(count);
             var charsRead = 0;
-            while (charsRead < count && TryReadCharacter(
-                       out var character,
-                       out var coordinate))
+            while (charsRead < count)
             {
+                // Consume ASCII runs already available in the raw buffer. The
+                // scalar decoder retains ownership of refill and pending scalars.
+                if (_encoding == DecodedEncoding.Utf8 && !_hasPendingCharacter &&
+                    _pendingByteCount == 0 && _rawIndex < _rawCount && _rawBuffer![_rawIndex] < 128)
+                {
+                    var take = Math.Min(count - charsRead, _rawCount - _rawIndex);
+                    Ascii.ToUtf16(_rawBuffer.AsSpan(_rawIndex, take), buffer.AsSpan(index + charsRead, take), out var copied);
+                    if (MapCoordinates)
+                    {
+                        var offset = _rawBufferOffset + _rawIndex;
+                        for (var i = 0; i < copied; i++)
+                            _coordinates[charsRead + i] = MappedCoordinate(offset + i, 1, true, true);
+                    }
+                    charsRead += copied;
+                    _rawIndex += copied;
+                    continue;
+                }
+
+                if (!TryReadCharacter(out var character, out var coordinate))
+                    break;
                 buffer[index + charsRead] = character;
-                _coordinates[charsRead] = coordinate;
+                if (MapCoordinates)
+                    _coordinates[charsRead] = coordinate;
                 charsRead++;
             }
 
             SearchTestHooks.Checkpoint();
-            LastReadCoordinateCount = charsRead;
+            LastReadCoordinateCount = MapCoordinates ? charsRead : 0;
+            SearchTestHooks.Measure("decoded", charsRead);
+            SearchTestHooks.Measure("coordinates", LastReadCoordinateCount);
             return charsRead;
         }
 
@@ -730,6 +807,7 @@ internal static class SearchTextReader
                 var stream = _stream ?? throw new ObjectDisposedException(nameof(MappedTextReader));
                 var rawBuffer = _rawBuffer ?? throw new ObjectDisposedException(nameof(MappedTextReader));
                 _rawCount = stream.Read(rawBuffer, 0, rawBuffer.Length);
+                SearchTestHooks.Measure("bytes", _rawCount);
                 _rawIndex = 0;
                 _rawBufferOffset = _nextRawOffset;
                 _nextRawOffset = checked(_nextRawOffset + _rawCount);
@@ -800,7 +878,8 @@ internal static class SearchTextReader
 
             var replacement = ArrayPool<SearchCharCoordinate>.Shared.Rent(requiredLength);
             var previous = Interlocked.Exchange(ref _coordinates, replacement);
-            ArrayPool<SearchCharCoordinate>.Shared.Return(previous);
+            if (previous.Length > 0)
+                ArrayPool<SearchCharCoordinate>.Shared.Return(previous);
         }
     }
 }

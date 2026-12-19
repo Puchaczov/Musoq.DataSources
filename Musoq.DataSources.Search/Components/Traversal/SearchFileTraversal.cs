@@ -216,6 +216,22 @@ internal static class SearchFileTraversal
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
+        // Keep a fresh attribute check even for entries buffered by the
+        // directory enumerator. Ordinary Windows entries need no link probe.
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Device)) == 0)
+                    return FromAttributes(path, attributes, false);
+            }
+            catch (Exception exception) when (IsTraversalAccessFailure(exception))
+            {
+                // A dangling link may still expose a target below.
+            }
+        }
+
         // LinkTarget is queried separately because some Unix runtimes expose
         // a symlink's target while GetAttributes follows the link. On
         // Windows, FileAttributes.ReparsePoint remains the authoritative
@@ -234,30 +250,7 @@ internal static class SearchFileTraversal
         try
         {
             var attributes = File.GetAttributes(path);
-            var isDirectory = attributes.HasFlag(FileAttributes.Directory);
-            var isReparsePoint =
-                attributes.HasFlag(FileAttributes.ReparsePoint) ||
-                linkTarget is not null;
-            if (isReparsePoint && !isDirectory)
-                isDirectory = Directory.Exists(path);
-
-            var isSpecial =
-                !isReparsePoint &&
-                attributes.HasFlag(FileAttributes.Device);
-            var fileName = Path.GetFileName(path);
-            var isHidden =
-                attributes.HasFlag(FileAttributes.Hidden) ||
-                (fileName.Length > 0 && fileName[0] == '.');
-
-            return new SearchTraversalEntry(
-                path,
-                IsDirectory: isDirectory,
-                IsFile: !isDirectory && !isSpecial)
-            {
-                IsReparsePoint = isReparsePoint,
-                IsSpecial = isSpecial,
-                IsHidden = isHidden
-            };
+            return FromAttributes(path, attributes, linkTarget is not null);
         }
         catch (OperationCanceledException)
         {
@@ -280,6 +273,34 @@ internal static class SearchFileTraversal
                 SearchDiagnosticCatalog.SourceOpenFailed(path),
                 exception);
         }
+    }
+
+    private static SearchTraversalEntry FromAttributes(string path, FileAttributes attributes, bool hasLinkTarget)
+    {
+        var isDirectory = attributes.HasFlag(FileAttributes.Directory);
+        var isReparsePoint =
+            attributes.HasFlag(FileAttributes.ReparsePoint) ||
+            hasLinkTarget;
+        if (isReparsePoint && !isDirectory)
+            isDirectory = Directory.Exists(path);
+
+        var isSpecial =
+            !isReparsePoint &&
+            attributes.HasFlag(FileAttributes.Device);
+        var fileName = Path.GetFileName(path);
+        var isHidden =
+            attributes.HasFlag(FileAttributes.Hidden) ||
+            (fileName.Length > 0 && fileName[0] == '.');
+
+        return new SearchTraversalEntry(
+            path,
+            IsDirectory: isDirectory,
+            IsFile: !isDirectory && !isSpecial)
+        {
+            IsReparsePoint = isReparsePoint,
+            IsSpecial = isSpecial,
+            IsHidden = isHidden
+        };
     }
 
     internal static SearchLinkResolution ResolveLink(

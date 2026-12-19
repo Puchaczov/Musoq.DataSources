@@ -22,6 +22,8 @@ internal static class SearchTestHooks
         return new RestoreScope(previous);
     }
 
+    public static void Measure(string name, long value = 1) => Current.Value?.Measure?.Invoke(name, value);
+
     public static void BeforeContentOpen(string path)
     {
         Current.Value?.BeforeContentOpen?.Invoke(path);
@@ -64,6 +66,8 @@ internal static class SearchTestHooks
 
 internal sealed class SearchTestHooksState
 {
+    public Action<string, long>? Measure { get; init; }
+
     public Action<string>? BeforeContentOpen { get; init; }
 
     public Action<string>? AfterObservation { get; init; }

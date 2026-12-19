@@ -106,6 +106,32 @@ public sealed class SearchFastPathTests
         }
     }
 
+    [TestMethod]
+    public void LiteralScan_ShouldCarryPartialLineAndCountSkippedBlocks()
+    {
+        var root = CreateTemporaryRoot();
+        try
+        {
+            var prefix = string.Concat(Enumerable.Repeat("xxx\n", 32767));
+            Write(root, "a.txt", prefix + "xNeedle" + prefix + "Needle");
+            var context = RuntimeV2TestContexts.CreateExecutionContext();
+            var matches = new SearchMatchesSource(root, "Needle", context).Chunks.SelectMany(c => c).ToArray();
+            Assert.AreEqual(2, matches.Length);
+            Assert.AreEqual(32768L, matches[0].LineNumber);
+            Assert.AreEqual(1L, matches[0].Utf16Column);
+            Assert.AreEqual(65535L, matches[1].LineNumber);
+            Assert.AreEqual(0L, matches[1].Utf16Column);
+            var count = new SearchCountsSource(root, "Needle", context).Chunks.SelectMany(c => c).Single();
+            Assert.AreEqual(2L, count.MatchingLineCount);
+            Write(root, "a.txt", "Needle\n" + prefix + "\0");
+            Assert.IsFalse(new SearchFilesSource(root, "Needle", context).Chunks.SelectMany(c => c).Any());
+        }
+        finally
+        {
+            DeleteTemporaryRoot(root);
+        }
+    }
+
     private static long MeasureNoMatchAllocation(string path, string content)
     {
         RunNoMatch(path, content);

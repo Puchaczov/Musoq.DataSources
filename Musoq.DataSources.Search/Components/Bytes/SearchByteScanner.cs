@@ -108,15 +108,11 @@ internal static class SearchByteScanner
         int blockSize,
         Action? blockCompleted)
     {
-        var patternBytes = pattern.Bytes.Span;
-        var masks = pattern.Masks.Span;
         var carryLength = pattern.Length - 1;
-        var readBuffer = new byte[blockSize];
-        var scanBuffer = new byte[checked(blockSize + carryLength)];
-        var carry = new byte[carryLength];
+        using var owner = System.Buffers.MemoryPool<byte>.Shared.Rent(checked(blockSize + carryLength));
+        var scanBuffer = owner.Memory.Span;
         var carryCount = 0;
         var totalRead = 0L;
-        var nextAllowedOffset = 0L;
 
         using var stream = Open(filePath, blockSize);
         readerOpened?.Invoke();
@@ -124,47 +120,30 @@ internal static class SearchByteScanner
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var bytesRead = stream.Read(readBuffer, 0, readBuffer.Length);
+            var bytesRead = stream.Read(scanBuffer.Slice(carryCount, blockSize));
+            SearchTestHooks.Measure("bytes", bytesRead);
             SearchTestHooks.Checkpoint();
             cancellationToken.ThrowIfCancellationRequested();
             if (bytesRead == 0)
                 break;
 
-            if (carryCount > 0)
-                Buffer.BlockCopy(carry, 0, scanBuffer, 0, carryCount);
-            Buffer.BlockCopy(readBuffer, 0, scanBuffer, carryCount, bytesRead);
-
             var combinedLength = checked(carryCount + bytesRead);
             var scanStartOffset = checked(totalRead - carryCount);
-            var lastStart = combinedLength - pattern.Length;
-            for (var position = 0; position <= lastStart; position++)
+            var position = 0;
+            while (position <= combinedLength - pattern.Length)
             {
-                var absoluteOffset = checked(scanStartOffset + position);
-                if (absoluteOffset < nextAllowedOffset ||
-                    !Matches(scanBuffer.AsSpan(position, pattern.Length), patternBytes, masks))
-                {
-                    continue;
-                }
-
-                var matched = materializeMatchedBytes
-                    ? scanBuffer.AsSpan(position, pattern.Length).ToArray()
-                    : null;
-                match(absoluteOffset, matched, null);
-                nextAllowedOffset = checked(absoluteOffset + pattern.Length);
+                var skip = pattern.Find(scanBuffer[position..combinedLength]);
+                if (skip < 0)
+                    break;
+                position += skip;
+                match(scanStartOffset + position,
+                    materializeMatchedBytes ? scanBuffer.Slice(position, pattern.Length).ToArray() : null, null);
+                position += pattern.Length;
             }
 
             totalRead = checked(totalRead + bytesRead);
-            carryCount = Math.Min(carryLength, combinedLength);
-            if (carryCount > 0)
-            {
-                Buffer.BlockCopy(
-                    scanBuffer,
-                    combinedLength - carryCount,
-                    carry,
-                    0,
-                    carryCount);
-            }
-
+            carryCount = Math.Min(carryLength, combinedLength - position);
+            scanBuffer.Slice(combinedLength - carryCount, carryCount).CopyTo(scanBuffer);
             blockCompleted?.Invoke();
         }
     }
@@ -180,8 +159,6 @@ internal static class SearchByteScanner
         int blockSize,
         Action? blockCompleted)
     {
-        var patternBytes = pattern.Bytes;
-        var masks = pattern.Masks;
         var window = pattern.Window;
         var readBuffer = new byte[blockSize];
         var rolling = new RollingByteBuffer(
@@ -204,11 +181,13 @@ internal static class SearchByteScanner
                 if (scanOffset > totalRead - pattern.Length)
                     break;
 
-                if (!rolling.Matches(scanOffset, patternBytes.Span, masks.Span))
+                var skip = pattern.Find(rolling.Slice(scanOffset, checked((int)(totalRead - scanOffset))));
+                if (skip < 0)
                 {
-                    scanOffset = checked(scanOffset + 1);
-                    continue;
+                    scanOffset = totalRead - pattern.Length + 1;
+                    break;
                 }
+                scanOffset += skip;
 
                 var requiredEnd = checked(
                     scanOffset + pattern.Length + window.AfterBytes);
@@ -244,6 +223,7 @@ internal static class SearchByteScanner
         {
             cancellationToken.ThrowIfCancellationRequested();
             var bytesRead = stream.Read(readBuffer, 0, readBuffer.Length);
+            SearchTestHooks.Measure("bytes", bytesRead);
             SearchTestHooks.Checkpoint();
             cancellationToken.ThrowIfCancellationRequested();
             if (bytesRead == 0)
@@ -271,7 +251,7 @@ internal static class SearchByteScanner
             FileOptions.SequentialScan);
     }
 
-    private static bool Matches(
+    internal static bool Matches(
         ReadOnlySpan<byte> candidate,
         ReadOnlySpan<byte> pattern,
         ReadOnlySpan<byte> masks)
@@ -311,17 +291,6 @@ internal static class SearchByteScanner
             _count = checked(_count + bytes.Length);
         }
 
-        public bool Matches(
-            long offset,
-            ReadOnlySpan<byte> pattern,
-            ReadOnlySpan<byte> masks)
-        {
-            return SearchByteScanner.Matches(
-                Slice(offset, pattern.Length),
-                pattern,
-                masks);
-        }
-
         public byte[] Copy(long offset, int length)
         {
             return Slice(offset, length).ToArray();
@@ -345,7 +314,7 @@ internal static class SearchByteScanner
             _count -= discard;
         }
 
-        private ReadOnlySpan<byte> Slice(long offset, int length)
+        public ReadOnlySpan<byte> Slice(long offset, int length)
         {
             if (offset < _startOffset ||
                 offset > EndOffset ||

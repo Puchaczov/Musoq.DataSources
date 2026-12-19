@@ -381,6 +381,10 @@ internal static class SearchTextScanner
                 var bufferArray = buffer.Array;
                 StringBuilder? lineText = sink.NeedsLineText ? new StringBuilder() : null;
                 var textLineNumber = 1L;
+                // These sinks consume only existence and line numbers. Explicit
+                // record budgets still require the byte mapping regardless of projection.
+                if (sink is SearchCountSink or SearchFileSink && maxRecordBytes == SearchResourceLimits.Unlimited)
+                    SearchTextReader.SkipCoordinates(reader);
                 var coordinateReader = reader as ISearchTextCoordinateReader;
                 var recordBudget = maxRecordBytes == SearchResourceLimits.Unlimited
                     ? null
@@ -414,6 +418,7 @@ internal static class SearchTextScanner
                         coordinates,
                         cancellationToken);
 
+                    Testing.SearchTestHooks.Measure("spans", spans.Count);
                     if (spans.Count > 0 &&
                         sink.AcceptMatches(spans, cancellationToken))
                         return;

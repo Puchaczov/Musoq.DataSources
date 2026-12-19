@@ -1,6 +1,8 @@
 #nullable enable
 
 using System;
+using System.Buffers;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -77,10 +79,9 @@ internal static class SearchManyMixedScan
         ArgumentNullException.ThrowIfNull(readerFactory);
         ArgumentNullException.ThrowIfNull(buffer);
 
-        var matcher = new MixedMatcher(
-            plan,
-            retainMatchText,
-            retainCaptures);
+        ISearchTextMatcher matcher = plan.RegexPatterns.Length == 0
+            ? new SearchManyLiteralMatcher(plan.LiteralPlan!, retainMatchText)
+            : new MixedMatcher(plan, retainMatchText, retainCaptures);
         var sink = new CallbackSink(
             matchBatchFound,
             retainContext && context is { IsEnabled: true },
@@ -143,6 +144,13 @@ internal static class SearchManyMixedScan
             cancellationToken.ThrowIfCancellationRequested();
             if (spans.Count == 0)
                 return false;
+
+            if (!retainContext)
+            {
+                callback(spans);
+                RowsEmitted = checked(RowsEmitted + spans.Count);
+                return false;
+            }
 
             for (var index = 0; index < spans.Count; index++)
                 AcceptMatchCore(spans[index]);
@@ -291,6 +299,7 @@ internal static class SearchManyMixedScan
 
         private readonly SearchManyLiteralMatcher? _literalMatcher;
         private readonly SearchManyMixedPlan.RegexPattern[] _regexPatterns;
+        private readonly SearchValues<string>? _prefixes;
         private readonly bool _retainMatchText;
         private readonly bool _retainCaptures;
         private readonly StringBuilder _line = new();
@@ -311,6 +320,7 @@ internal static class SearchManyMixedScan
                     plan.LiteralPlan!,
                     retainMatchText);
             _regexPatterns = plan.RegexPatterns;
+            _prefixes = plan.Prefixes;
             _retainMatchText = retainMatchText;
             _retainCaptures = retainCaptures;
             _wholeWord = plan.Options.WholeWord;
@@ -416,8 +426,12 @@ internal static class SearchManyMixedScan
             }
 
             _regexSpans.Clear();
+            var possible = _prefixes is null || record.AsSpan().ContainsAny(_prefixes);
             foreach (var pattern in _regexPatterns)
             {
+                if (pattern.Prefix is { } prefix &&
+                    (!possible || !record.Contains(prefix, StringComparison.Ordinal)))
+                    continue;
                 SearchRegexScanner.AppendPhysicalRecordMatches(
                     pattern.Regex,
                     pattern.Id,
@@ -453,6 +467,18 @@ internal sealed class SearchManyMixedPlan
         Options = options;
         LiteralPatterns = literalPatterns;
         RegexPatterns = regexPatterns;
+        if (options.CaseMode == SearchCaseMode.Sensitive && regexPatterns.Length >= 4)
+        {
+            for (var i = 0; i < regexPatterns.Length; i++)
+            {
+                var pattern = regexPatterns[i];
+                regexPatterns[i] = pattern with { Prefix = RequiredPrefix(pattern.Regex.ToString()) };
+            }
+
+            var prefixes = regexPatterns.Select(p => p.Prefix).OfType<string>().Distinct().ToArray();
+            if (prefixes.Length >= 4)
+                Prefixes = SearchValues.Create(prefixes, StringComparison.Ordinal);
+        }
         LiteralPlan = literalPlan;
     }
 
@@ -499,5 +525,21 @@ internal sealed class SearchManyMixedPlan
             literalPlan);
     }
 
-    internal readonly record struct RegexPattern(string Id, Regex Regex);
+    internal SearchValues<string>? Prefixes { get; }
+
+    internal static string? RequiredPrefix(string pattern)
+    {
+        // Only a leading literal run is proven mandatory. Alternatives and
+        // inline options are deliberately left to the regex backend.
+        if (pattern.Contains('|') || pattern.Contains("(?", StringComparison.Ordinal))
+            return null;
+        var length = 0;
+        while (length < pattern.Length && char.IsAsciiLetterOrDigit(pattern[length]))
+            length++;
+        if (length > 0 && length < pattern.Length && pattern[length] is '*' or '?' or '{')
+            length--;
+        return length >= 3 ? pattern[..length] : null;
+    }
+
+    internal readonly record struct RegexPattern(string Id, Regex Regex, string? Prefix = null);
 }

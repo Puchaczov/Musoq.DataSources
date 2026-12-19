@@ -50,7 +50,7 @@ namespace Musoq.DataSources.Search;
 ///     Include and Exclude are root-relative path globs, not SQL LIKE
 ///     patterns. TAKE limits accepted output and does not promise a
 ///     deterministic path prefix when parallel workers are enabled; use
-///     ORDER BY when result order matters. Omitted literal record limits
+///     ORDER BY when result order matters. Omitted literal record limits, including for literal-only many requests,
 ///     preserve streaming long-line behavior. Regex records, and an
 ///     explicitly supplied MaxRecordBytes, are bounded at 1 MiB. Regex mode
 ///     defaults to physical-line records when Records is omitted.

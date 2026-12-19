@@ -14,7 +14,6 @@ using Musoq.DataSources.Search.Components.Diagnostics;
 using Musoq.DataSources.Search.Components.Execution;
 using Musoq.DataSources.Search.Components.Many;
 using Musoq.DataSources.Search.Components.Planning;
-using Musoq.DataSources.Search.Components.Testing;
 using Musoq.DataSources.Search.Components.Traversal;
 
 namespace Musoq.DataSources.Search.Components.Text;
@@ -22,7 +21,6 @@ namespace Musoq.DataSources.Search.Components.Text;
 internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
 {
     private const string SearchSourceName = "search";
-    private const long SmallFileSnapshotBytes = 4L * 1024 * 1024;
     private readonly bool _sharedPrefix;
 
     private readonly SearchRequest _request;
@@ -121,6 +119,13 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                     _request.Limits.MaxPatternLength,
                     _request.Limits.MaxPatternCompilationMilliseconds)
                 : null;
+            var needle = _classifyBinaryFiles && !_sharedPrefix ? Utf8LiteralScan.Compile<TRow>(_request) : null;
+            var literalPlan = regex is null
+                ? new LiteralMatcher(_request.Literal, _request.CaseMode, _request.WholeWord)
+                : null;
+            var workers = new System.Collections.Concurrent.ConcurrentBag<LiteralMatcher>();
+            if (literalPlan is not null)
+                workers.Add(literalPlan);
             var relativeRoot = File.Exists(rootPath)
                 ? Path.GetDirectoryName(rootPath) ?? rootPath
                 : rootPath;
@@ -139,14 +144,9 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
             {
                 try
                 {
-                    var sourceObservation = _sharedPrefix ? default : SearchSourceObservation.Capture(file, fileCancellationToken);
-                    var fileBudget = resourceBudget.BeginFile(file, pathPatterns.Enabled);
-                    var shared = _sharedPrefix
-                        ? SearchSharedTextPrefix.Capture(file, _request.EncodingMode, fileBudget, fileCancellationToken)
-                        : null;
-                    SearchTestHooks.AfterObservation(file);
-                    if (shared is null)
-                        fileBudget.ReserveBytes(sourceObservation.Length);
+                    using var smallInput = SearchSmallFileBuffer.Observe(
+                        file, fileCancellationToken, _sharedPrefix, _classifyBinaryFiles, _request.EncodingMode,
+                        resourceBudget, pathPatterns.Enabled, out var fileBudget, out var sourceObservation, out var shared);
 
                     void VerifySource()
                     {
@@ -157,16 +157,10 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                     }
 
                     using var buffer = SearchCharBuffer.Rent();
-                    using var smallInput = shared is null && _classifyBinaryFiles &&
-                                           sourceObservation.Length <= SmallFileSnapshotBytes
-                        ? SearchSmallFileBuffer.Read(
-                            file,
-                            sourceObservation.Length,
-                            fileCancellationToken)
-                        : null;
                     Func<string, TextReader> readerFactory = shared is null
                         ? _readerFactory
                         : _ => shared.OpenReader(_executionContext.WarningReporter);
+                    using var scan = needle is null ? null : new Utf8LiteralScan(needle, _request.Literal, typeof(TRow), projection.RetainLineText);
                     if (_classifyBinaryFiles)
                     {
                         scopeCounters.IncrementContentOpenAttempts();
@@ -179,12 +173,12 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                                 smallInput.Length,
                                 _request.EncodingMode,
                                 buffer,
-                                fileCancellationToken)
+                                fileCancellationToken, scan)
                             : SearchBinaryPolicy.IsBinaryFile(
                                 file,
                                 _request.EncodingMode,
                                 buffer,
-                                fileCancellationToken);
+                                fileCancellationToken, scan);
                         if (isBinary)
                         {
                             scopeCounters.IncrementBinaryFilesSkipped();
@@ -207,7 +201,7 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                         }
                     }
 
-                    if (smallInput is null)
+                    if (smallInput is null && scan?.Complete != true)
                         scopeCounters.IncrementContentOpenAttempts();
                     accounting.RecordFileOpened();
                     var relativePath = SearchTextPath.GetRelativePath(relativeRoot, file);
@@ -242,12 +236,17 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                     if (earlyDelivery)
                         sink.ConfigureEarlyDelivery(acceptedWindow!.EarlyChunkSize, VerifySource);
 
-                    if (_request.PatternMode == SearchPatternMode.Literal)
+                    if (scan?.Complete == true)
                     {
-                        var literalMatcher = new LiteralMatcher(
-                            _request.Literal,
-                            _request.CaseMode,
-                            _request.WholeWord);
+                        accounting.RecordFileRead();
+                        if (scan.NeedsReplay)
+                            VerifySource();
+                        scan.Deliver(file, sink, fileCancellationToken);
+                    }
+                    else if (_request.PatternMode == SearchPatternMode.Literal)
+                    {
+                        if (!workers.TryTake(out var literalMatcher))
+                            literalMatcher = literalPlan!.CreateWorker();
                         SearchTextScanner.ScanFile(
                             literalMatcher,
                             file,
@@ -261,6 +260,7 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                                 ? _request.MaxRecordBytes
                                 : SearchResourceLimits.Unlimited,
                             _request.EncodingMode);
+                        workers.Add(literalMatcher);
                     }
                     else
                     {

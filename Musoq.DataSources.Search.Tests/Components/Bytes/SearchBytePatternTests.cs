@@ -1,5 +1,9 @@
 #nullable enable
 
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Search.Components.Diagnostics;
 
@@ -10,6 +14,84 @@ namespace Musoq.DataSources.Search.Tests.Components.Bytes;
 [TestClass]
 public sealed class SearchBytePatternTests
 {
+    [TestMethod]
+    public void MaskedFind_ShouldMatchScalarForEveryWidthAndTail()
+    {
+        var random = new Random(174);
+        var data = new byte[471];
+        random.NextBytes(data);
+        for (var length = 15; length <= 133; length++)
+        foreach (var anchored in new[] { false, true })
+        foreach (var offset in new[] { 0, 17, 64, 199, data.Length - length })
+        {
+            var bytes = data.AsSpan(offset, length).ToArray();
+            var masks = new byte[length];
+            random.NextBytes(masks);
+            for (var i = 0; i < length; i++)
+                masks[i] &= 0xfe;
+            if (anchored)
+                masks.AsSpan(3, 5).Fill(255);
+            foreach (var mismatch in new[] { false, true })
+            {
+                if (mismatch)
+                    bytes[^1] ^= 255;
+                var pattern = new SearchBytePattern(bytes, masks);
+                var expected = -1;
+                for (var i = 0; i <= data.Length - length; i++)
+                {
+                    if (!SearchByteScanner.Matches(data.AsSpan(i, length), bytes, masks))
+                        continue;
+                    expected = i;
+                    break;
+                }
+                Assert.AreEqual(expected, pattern.Find(data));
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Scan_ShouldMatchScalarSelectionAcrossBlockSizesAndWindows()
+    {
+        var path = Path.GetTempFileName();
+        var random = new Random(1733);
+        try
+        {
+            var input = Enumerable.Range(0, 257).Select(_ => (byte)random.Next(4)).ToArray();
+            File.WriteAllBytes(path, input);
+            foreach (var mask in new[] { "ffffffff", "0000ffff", "ff00ff00", "0f0f0f0f", "00ffff00" })
+            {
+                var masks = Convert.FromHexString(mask);
+                var bytes = input[15..19];
+                var expected = new List<long>();
+                for (var start = 0; start <= input.Length - bytes.Length; start++)
+                {
+                    if (Enumerable.Range(0, bytes.Length).Any(i =>
+                        (input[start + i] & masks[i]) != (bytes[i] & masks[i])))
+                        continue;
+                    expected.Add(start);
+                    start += bytes.Length - 1;
+                }
+
+                foreach (var window in new[] { SearchByteWindowOptions.None, SearchByteWindowOptions.Create(7, 9, bytes.Length) })
+                foreach (var block in new[] { 1, 3, 4, 17, 256 })
+                {
+                    var found = new List<long>();
+                    SearchByteScanner.ScanFile(path, new SearchBytePattern(bytes, masks, window), true, true,
+                        (offset, value, _) =>
+                        {
+                            found.Add(offset);
+                            CollectionAssert.AreEqual(input.AsSpan((int)offset, bytes.Length).ToArray(), value!);
+                        }, null, default, block);
+                    CollectionAssert.AreEqual(expected, found, $"{mask} block {block}");
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [TestMethod]
     public void ParseHex_ShouldCompileExactBytesWithAnImplicitFullMask()
     {

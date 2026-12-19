@@ -32,6 +32,36 @@ public sealed class SearchManySourceTests
         "array { (Id: 'todo', Pattern: 'TODO'), (Id: 'missing', Pattern: 'MISSING') }";
 
     [TestMethod]
+    public void ManySource_ShouldMatchMappedSelectionAcrossUtf8BlocksAndDenseFallback()
+    {
+        var patterns = new[] { "ab", "aba", "ba", "ab", "a", "missing" }
+            .Select((value, i) => new SearchManyPattern($"p{i}", value, SearchPatternMode.Literal))
+            .ToArray();
+        var root = CreateFixture(
+            ("sparse.txt", new string('x', 65529) + "\n😀ababa\r\nżababa\nababa"),
+            ("dense.txt", string.Concat(Enumerable.Repeat("😀ababa\n", 300))));
+        try
+        {
+            var context = RuntimeV2TestContexts.CreateExecutionContext();
+            var mapped = new SearchManyOptions(encodingMode: Musoq.DataSources.Search.Components.Text.SearchEncodingMode.Utf8);
+            var results = new[] { mapped, SearchManyOptions.Default }.Select(options =>
+                new SearchManySource(root, new SearchManyRequest(patterns, options), context)
+                    .Chunks.SelectMany(chunk => chunk)
+                    .OrderBy(row => row.Path, StringComparer.Ordinal)
+                    .Select(row => (row.Path, row.PatternId, row.MatchIndex, row.MatchText,
+                        row.LineNumber, row.Utf16Column, row.ByteOffset, row.ByteLength))
+                    .ToArray()).ToArray();
+
+            Assert.IsTrue(results[0].Length > 256);
+            CollectionAssert.AreEqual(results[0], results[1]);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [TestMethod]
     public void ManySource_ShouldPreservePatternIdentityAndPerPatternOrdinals()
     {
         var root = CreateFixture(

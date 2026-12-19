@@ -17,6 +17,31 @@ public sealed class SearchTypedManyContractTests : SearchContractTestBase
 {
     [TestMethod]
     [TestCategory("SearchContractFast")]
+    public void LiteralOnlyMany_ShouldStreamLongLinesUnlessByteLimitIsExplicit()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, "TODO" + new string('界', 1_048_577) + "TODO");
+            const string patterns = "array { (Id: 'item', Pattern: 'TODO', Mode: 'literal') }";
+            var rows = Sql.ExecuteForRoot(file, root =>
+                $"select m.ByteOffset from search.many('{root}', {patterns}) m order by m.ByteOffset");
+            Assert.AreEqual(2, rows.Count);
+            Assert.AreEqual(0L, rows.Value<long>(0, 0));
+            Assert.AreEqual(4L + 3L * 1_048_577, rows.Value<long>(1, 0));
+            var error = Assert.ThrowsException<QueryExecutionException>(() =>
+                Sql.ExecuteForRoot(file, root =>
+                    $"select m.Path from search.many('{root}', {patterns}, (Limits: (MaxRecordBytes: 1024))) m"));
+            Assert.IsInstanceOfType<SearchResourceLimitException>(error.GetBaseException());
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("SearchContractFast")]
     public void Many_ShouldProjectCapturesAndContextFromTypedPatterns()
     {
         WithCorpus(ContractCorpusProfile.Regex, fixture =>

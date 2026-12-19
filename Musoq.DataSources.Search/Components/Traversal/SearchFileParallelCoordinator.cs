@@ -460,11 +460,7 @@ internal static class SearchFileParallelCoordinator
             for (var index = 0; index < active.Count; index++)
             {
                 waiters[waiterIndex++] = active[index].CompletionTask;
-                waiters[waiterIndex++] = active[index]
-                    .Output
-                    .Reader
-                    .WaitToReadAsync(cancellationToken)
-                    .AsTask();
+                waiters[waiterIndex++] = active[index].WaitToReadAsync(cancellationToken).AsTask();
             }
 
             WaitForAny(waiters, cancellationToken);
@@ -487,7 +483,7 @@ internal static class SearchFileParallelCoordinator
         for (var index = 0; index < count; index++)
         {
             var item = active[index];
-            if (item.Output.Reader.TryPeek(out _))
+            if (item.HasOutput)
             {
                 drainedRows = DrainReady(item, destination, acceptedWindow, stopDuringDrain, cancellationToken);
                 return true;
@@ -512,11 +508,11 @@ internal static class SearchFileParallelCoordinator
         bool stopDuringDrain,
         CancellationToken cancellationToken)
     {
-        var stagedRows = new List<T>(
-            stopDuringDrain ? acceptedWindow!.EarlyChunkSize ?? RowChunking.DefaultChunkSize : RowChunking.DefaultChunkSize);
+        // Most files yield zero or one row. Grow on demand for dense results.
+        var stagedRows = new List<T>();
         long emittedRows = 0;
 
-        while (item.Output.Reader.TryRead(out var queued))
+        while (item.TryRead(out var queued))
         {
             DrainChunk(item, queued, destination, acceptedWindow, stopDuringDrain, stagedRows,
                 cancellationToken, ref emittedRows);
@@ -621,15 +617,14 @@ internal static class SearchFileParallelCoordinator
         CancellationToken cancellationToken)
     {
         var item = active[index];
-        var stagedRows = new List<T>(
-            stopDuringDrain ? acceptedWindow!.EarlyChunkSize ?? RowChunking.DefaultChunkSize : RowChunking.DefaultChunkSize);
+        // Most files yield zero or one row. Grow on demand for dense results.
+        var stagedRows = new List<T>();
         long emittedRows = 0;
-        var reader = item.Output.Reader;
 
         while (!(stopDuringDrain && acceptedWindow!.IsSatisfied) &&
-               reader.WaitToReadAsync(cancellationToken).AsTask().GetAwaiter().GetResult())
+               item.WaitToReadAsync(cancellationToken).AsTask().GetAwaiter().GetResult())
         {
-            while (reader.TryRead(out var queued))
+            while (item.TryRead(out var queued))
             {
                 DrainChunk(item, queued, destination, acceptedWindow, stopDuringDrain, stagedRows,
                     cancellationToken, ref emittedRows);
@@ -875,19 +870,86 @@ internal static class SearchFileParallelCoordinator
             _outputCredits = outputCredits ?? throw new ArgumentNullException(nameof(outputCredits));
             _estimateChunkBytes = estimateChunkBytes ?? throw new ArgumentNullException(nameof(estimateChunkBytes));
             _notify = notify;
-            Output = Channel.CreateBounded<QueuedChunk<T>>(new BoundedChannelOptions(
-                bufferedChunksPerFile)
+            _capacity = bufferedChunksPerFile;
+        }
+
+        // Keep the first chunk inline until a second chunk or a waiting
+        // reader needs the channel. Promotion under the same lock transfers
+        // the first chunk and its existing credit into the bounded queue.
+        private readonly int _capacity;
+        private readonly Lock _gate = new();
+        private QueuedChunk<T>? _first;
+        private Channel<QueuedChunk<T>>? _output;
+
+        private Channel<QueuedChunk<T>> GetChannel()
+        {
+            if (_output is not null)
+                return _output;
+
+            _output = Channel.CreateBounded<QueuedChunk<T>>(new BoundedChannelOptions(_capacity)
             {
                 FullMode = BoundedChannelFullMode.Wait,
                 SingleReader = true,
                 SingleWriter = true,
                 AllowSynchronousContinuations = false
             });
+            if (_first is { } queued)
+            {
+                _output.Writer.TryWrite(queued);
+                _first = null;
+            }
+            return _output;
         }
 
         public string FilePath { get; }
 
-        public Channel<QueuedChunk<T>> Output { get; }
+        public bool HasOutput
+        {
+            get
+            {
+                lock (_gate)
+                    return _first.HasValue || _output?.Reader.TryPeek(out _) == true;
+            }
+        }
+
+        public bool TryRead(out QueuedChunk<T> chunk)
+        {
+            lock (_gate)
+            {
+                if (_output is not null)
+                    return _output.Reader.TryRead(out chunk);
+
+                chunk = _first.GetValueOrDefault();
+                var available = _first.HasValue;
+                _first = null;
+                return available;
+            }
+        }
+
+        public ValueTask<bool> WaitToReadAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            lock (_gate)
+            {
+                if (_output is null && (_first.HasValue || CompletionTask.IsCompleted))
+                    return ValueTask.FromResult(_first.HasValue);
+                return GetChannel().Reader.WaitToReadAsync(token);
+            }
+        }
+
+        public ValueTask WriteAsync(QueuedChunk<T> chunk, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            lock (_gate)
+            {
+                if (_output is null && !_first.HasValue)
+                {
+                    _first = chunk;
+                    return ValueTask.CompletedTask;
+                }
+                return GetChannel().Writer.WriteAsync(chunk, token);
+            }
+        }
 
         public Task CompletionTask => _completion.Task;
 
@@ -910,9 +972,16 @@ internal static class SearchFileParallelCoordinator
 
         public void Complete(Exception? exception = null)
         {
-            Output.Writer.TryComplete(exception);
-            if (_completion.TrySetResult(true))
-                Notify();
+            lock (_gate)
+            {
+                if (CompletionTask.IsCompleted)
+                    return;
+                if (exception is not null)
+                    GetChannel();
+                _output?.Writer.TryComplete(exception);
+                _completion.SetResult(true);
+            }
+            Notify();
         }
 
         public void Notify() => _notify?.Invoke();
@@ -924,7 +993,7 @@ internal static class SearchFileParallelCoordinator
 
             _disposed = true;
             Complete();
-            while (Output.Reader.TryRead(out var queued))
+            while (TryRead(out var queued))
                 ReleaseCredit(queued.CreditBytes);
         }
 
@@ -974,8 +1043,7 @@ internal static class SearchFileParallelCoordinator
                 var creditedBytes = item.AcquireCredit(requestedBytes, cancellationToken);
                 try
                 {
-                    item.Output.Writer
-                        .WriteAsync(new QueuedChunk<T>(segment, creditedBytes), cancellationToken)
+                    item.WriteAsync(new QueuedChunk<T>(segment, creditedBytes), cancellationToken)
                         .AsTask()
                         .GetAwaiter()
                         .GetResult();

@@ -284,7 +284,7 @@ internal static class SearchDeliveryLatencyMeasurement
             "complete");
     }
 
-    private static CompiledQuery Compile(string root, string pattern, string assemblyName)
+    internal static CompiledQuery Compile(string root, string pattern, string assemblyName)
     {
         var query = $"select Path, MatchIndex from search.matches('{EscapeQueryLiteral(root)}', '{pattern}') order by Path, MatchIndex";
         return InstanceCreator.CompileForExecution(
@@ -324,7 +324,7 @@ internal static class SearchDeliveryLatencyMeasurement
             HashResultRows(matches.Select(static match => (match.Path, match.MatchIndex))));
     }
 
-    private static SourceExecutionContext CreateExecutionContext()
+    internal static SourceExecutionContext CreateExecutionContext(bool singleWorker = false, int? workers = null)
     {
         return new SourceExecutionContext(
             "delivery-latency",
@@ -334,7 +334,9 @@ internal static class SearchDeliveryLatencyMeasurement
             },
             CancellationToken.None,
             Array.Empty<ISchemaColumn>(),
-            new Dictionary<string, string>(),
+            singleWorker || workers.HasValue
+                ? new Dictionary<string, string> { ["search.max_parallelism"] = singleWorker ? "1" : workers.ToString()! }
+                : new Dictionary<string, string>(),
             NullLogger.Instance);
     }
 

@@ -72,6 +72,24 @@ internal sealed class LiteralMatcher : ISearchTextMatcher
         _matchCharacters = new char[checked(literal.Length + 2)];
     }
 
+    // Pattern tables are immutable. Each concurrent scan owns its position and rings.
+    private LiteralMatcher(LiteralMatcher plan)
+    {
+        _literal = plan._literal;
+        _caseMode = plan._caseMode;
+        _wholeWord = plan._wholeWord;
+        _useSingleCharacterIndexOf = plan._useSingleCharacterIndexOf;
+        _containsNewline = plan._containsNewline;
+        _firstCharacters = plan._firstCharacters;
+        _prefixTable = plan._prefixTable;
+        _matchStartLines = new long[_literal.Length];
+        _matchStartColumns = new long[_literal.Length];
+        _matchCoordinates = new SearchCharCoordinate[_literal.Length];
+        _matchCharacters = new char[checked(_literal.Length + 2)];
+    }
+
+    internal LiteralMatcher CreateWorker() => new(this);
+
     public void Reset()
     {
         _characterOffset = 0;

@@ -17,7 +17,8 @@ internal static class SearchBinaryPolicy
         string path,
         SearchEncodingMode encodingMode,
         SearchCharBuffer buffer,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Utf8LiteralScan? scan = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(buffer);
@@ -50,7 +51,7 @@ internal static class SearchBinaryPolicy
                 exception);
         }
 
-        return IsBinaryReader(path, reader, buffer, cancellationToken);
+        return IsBinaryReader(path, reader, buffer, cancellationToken, scan);
     }
 
     internal static bool IsBinaryBytes(
@@ -59,26 +60,31 @@ internal static class SearchBinaryPolicy
         int length,
         SearchEncodingMode encodingMode,
         SearchCharBuffer buffer,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Utf8LiteralScan? scan = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(bytes);
         ArgumentNullException.ThrowIfNull(buffer);
         using var reader = SearchTextReader.Open(bytes, length, encodingMode);
-        return IsBinaryReader(path, reader, buffer, cancellationToken);
+        return IsBinaryReader(path, reader, buffer, cancellationToken, scan);
     }
 
     internal static bool IsBinaryReader(
         string path,
         TextReader reader,
         SearchCharBuffer buffer,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Utf8LiteralScan? scan = null)
     {
         try
         {
             using (reader)
             {
                 var characters = buffer.Array;
+                Testing.SearchTestHooks.Measure("classifications");
+                if (SearchTextReader.ClassifyFreshReader(reader, cancellationToken, scan) is { } binary)
+                    return binary;
                 while (true)
                 {
                     cancellationToken.ThrowIfCancellationRequested();

@@ -139,7 +139,7 @@ internal sealed class SearchOccurrenceSink : SearchTextRowSink<SearchMatch>
         }
         else
         {
-            EmitMatch(new PendingMatch(span, matchIndex));
+            EmitMatch(span, matchIndex, Array.Empty<SearchContextLine>());
         }
     }
 
@@ -222,10 +222,14 @@ internal sealed class SearchOccurrenceSink : SearchTextRowSink<SearchMatch>
     {
         _pendingOutputBudget?.Release(pending.ReservationBytes);
         _pendingOutputBytes -= pending.ReservationBytes;
-        var span = pending.Span;
+        EmitMatch(pending.Span, pending.MatchIndex, MaterializeContext(pending.Context));
+    }
+
+    private void EmitMatch(MatchSpan span, long index, IReadOnlyList<SearchContextLine> context)
+    {
         Emit(new SearchMatch(
             _relativePath,
-            pending.MatchIndex,
+            index,
             span.ByteOffset,
             span.ByteLength,
             span.LineNumber,
@@ -233,7 +237,7 @@ internal sealed class SearchOccurrenceSink : SearchTextRowSink<SearchMatch>
             span.Length,
             _retainMatchText ? span.MatchText ?? _literal : null,
             _retainCaptures ? span.Captures : null,
-            context: MaterializeContext(pending.Context),
+            context: context,
             evidence: _evidence));
     }
 
@@ -444,7 +448,10 @@ internal sealed class SearchFileSink : SearchTextRowSink<SearchFile>
 internal sealed class SearchCountSink : SearchTextRowSink<SearchCount>
 {
     private readonly string _relativePath;
-    private readonly SearchCountAccumulator _counts = new();
+    private SearchCountAccumulator _counts = new();
+
+    internal void SetTotals(long occurrences, long lines) =>
+        _counts = new SearchCountAccumulator(occurrences, lines);
 
     public SearchCountSink(
         string relativePath,

@@ -8,6 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
 
 using Musoq.DataSources.Search.Sources;
+using Musoq.DataSources.Search.Components.Testing;
 
 using Musoq.DataSources.Search.Components.Contracts;
 
@@ -22,6 +23,33 @@ namespace Musoq.DataSources.Search.Tests.Components.Text;
 [TestClass]
 public sealed class SearchMutationRecoveryTests
 {
+    [TestMethod]
+    public void ReplacedSmallFile_ShouldFailVerificationAndReleaseHandle()
+    {
+        var path = Path.GetTempFileName();
+        var replacement = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "TODO");
+            using var hooks = SearchTestHooks.Install(new SearchTestHooksState
+            {
+                AfterObservation = _ =>
+                {
+                    File.Move(path, replacement, overwrite: true);
+                    File.WriteAllText(path, "done");
+                }
+            });
+            var source = new SearchMatchesSource(path, "TODO", RuntimeV2TestContexts.CreateExecutionContext());
+            Assert.ThrowsException<SearchSourceChangedException>(() => source.Chunks.SelectMany(c => c).ToArray());
+            using var exclusive = File.Open(replacement, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(replacement);
+        }
+    }
+
     [DataTestMethod]
     [DataRow("append")]
     [DataRow("truncate")]

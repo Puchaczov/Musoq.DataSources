@@ -179,8 +179,16 @@ internal readonly record struct SearchSourceObservation(
 {
     public static SearchSourceObservation Capture(
         string path,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Capture(path, cancellationToken, false, out _);
+
+    internal static SearchSourceObservation Capture(
+        string path,
+        CancellationToken cancellationToken,
+        bool snapshot,
+        out FileStream? content)
     {
+        content = null;
         ArgumentException.ThrowIfNullOrEmpty(path);
 
         var canonicalPath = Path.GetFullPath(path);
@@ -213,12 +221,15 @@ internal readonly record struct SearchSourceObservation(
             throw new SearchSourceAccessException(SearchDiagnosticCatalog.SharingViolation(canonicalPath), exception);
         }
 
-        using (stream)
+        try
         {
             var fileIdentity = SearchFileIdentity.TryCapture(stream.SafeFileHandle);
             var after = SearchSourceMetadata.Read(canonicalPath);
             if (!SameMetadata(before, after))
                 throw new SearchSourceChangedException(canonicalPath);
+
+            if (snapshot && before.Length <= SearchSmallFileBuffer.MaximumBytes)
+                content = stream;
 
             return new SearchSourceObservation(
                 canonicalPath,
@@ -226,6 +237,11 @@ internal readonly record struct SearchSourceObservation(
                 before.LastWriteTimeUtcTicks,
                 before.CreationTimeUtcTicks,
                 fileIdentity);
+        }
+        finally
+        {
+            if (content is null)
+                stream.Dispose();
         }
     }
 

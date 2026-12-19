@@ -480,6 +480,7 @@ internal static class SearchRegexScanner
         matchSpans.Clear();
         try
         {
+            Testing.SearchTestHooks.Measure("regex");
             foreach (Match match in regex.Matches(record))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -697,6 +698,7 @@ internal static class SearchRegexScanner
         matchSpans.Clear();
         try
         {
+            Testing.SearchTestHooks.Measure("regex");
             foreach (Match match in regex.Matches(record))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -823,6 +825,7 @@ internal static class SearchRegexScanner
             : null;
         try
         {
+            Testing.SearchTestHooks.Measure("regex");
             foreach (Match match in regex.Matches(record))
             {
                 cancellationToken.ThrowIfCancellationRequested();

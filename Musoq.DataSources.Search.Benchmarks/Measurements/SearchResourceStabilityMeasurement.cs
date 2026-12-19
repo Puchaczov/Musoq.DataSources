@@ -67,6 +67,10 @@ internal static class SearchResourceStabilityMeasurement
             // concurrent-user workload. Thread-pool worker handles are part
             // of Process.HandleCount and otherwise look like Search leaks
             // when they are created for the first time after the baseline.
+            // The first non-backtracking regex compilation loads runtime
+            // dependencies whose process handles survive cache eviction. Warm
+            // that path too, then measure cache pressure from an empty cache.
+            _ = RunCachePressure();
             _ = RunConcurrentUsers(fixture, seed);
             ForceCollection();
             var baseline = CaptureSnapshot();

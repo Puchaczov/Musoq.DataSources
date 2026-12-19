@@ -7,6 +7,8 @@ using System.Threading;
 
 using Musoq.DataSources.Search.Components.Diagnostics;
 using Musoq.DataSources.Search.Components.Testing;
+using Musoq.DataSources.Search.Components.Execution;
+using Musoq.DataSources.Search.Components.Text;
 
 namespace Musoq.DataSources.Search.Components.Traversal;
 
@@ -16,6 +18,7 @@ namespace Musoq.DataSources.Search.Components.Traversal;
 /// </summary>
 internal sealed class SearchSmallFileBuffer : IDisposable
 {
+    internal const long MaximumBytes = 4L * 1024 * 1024;
     private byte[]? _array;
     private readonly long _creditedBytes;
 
@@ -30,29 +33,42 @@ internal sealed class SearchSmallFileBuffer : IDisposable
 
     public int Length { get; }
 
-    public static SearchSmallFileBuffer Read(
+    internal static SearchSmallFileBuffer? Observe(
+        string path, CancellationToken token, bool sharedPrefix, bool classify, SearchEncodingMode encoding,
+        SearchResourceBudget budget, bool candidateReserved, out SearchFileBudget fileBudget,
+        out SearchSourceObservation observation, out SearchSharedTextPrefix? shared)
+    {
+        FileStream? content = null;
+        observation = sharedPrefix ? default : SearchSourceObservation.Capture(path, token, classify, out content);
+        using (content)
+        {
+            fileBudget = budget.BeginFile(path, candidateReserved);
+            shared = sharedPrefix ? SearchSharedTextPrefix.Capture(path, encoding, fileBudget, token) : null;
+            SearchTestHooks.AfterObservation(path);
+            if (shared is null)
+                fileBudget.ReserveBytes(observation.Length);
+            return content is null ? null : Read(content, path, observation.Length, token);
+        }
+    }
+
+    private static SearchSmallFileBuffer Read(
+        FileStream stream,
         string path,
         long expectedLength,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        if (expectedLength < 0 || expectedLength > 4L * 1024 * 1024)
+        if (expectedLength < 0 || expectedLength > MaximumBytes)
             throw new ArgumentOutOfRangeException(nameof(expectedLength));
 
         SearchTestHooks.BeforeContentOpen(path);
         var length = checked((int)expectedLength);
         var creditedBytes = Math.Max(1L, expectedLength);
         SearchMemoryCreditGate.Acquire(creditedBytes, cancellationToken);
-        var array = ArrayPool<byte>.Shared.Rent(Math.Max(1, length));
+        byte[]? array = null;
         try
         {
-            using var stream = new FileStream(
-                path,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete,
-                bufferSize: 64 * 1024,
-                FileOptions.SequentialScan);
+            array = ArrayPool<byte>.Shared.Rent(Math.Max(1, length));
             var offset = 0;
             while (offset < length)
             {
@@ -71,7 +87,8 @@ internal sealed class SearchSmallFileBuffer : IDisposable
         }
         catch
         {
-            ArrayPool<byte>.Shared.Return(array);
+            if (array is not null)
+                ArrayPool<byte>.Shared.Return(array);
             SearchMemoryCreditGate.Release(creditedBytes);
             throw;
         }

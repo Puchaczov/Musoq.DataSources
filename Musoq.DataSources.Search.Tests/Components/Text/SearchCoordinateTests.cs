@@ -330,6 +330,72 @@ public sealed class SearchCoordinateTests
         Assert.AreEqual(4L, match.Utf16Length);
     }
 
+    [TestMethod]
+    public void LiteralScans_ShouldValidateThroughEofAcrossUtf8AndPatternBoundaries()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            for (var split = -12; split <= 4; split++)
+            {
+                var prefix = new string('x', 65536 + split) + "😀";
+                WriteUtf8(path, prefix + "żółćżółć\r\nżółć", includeBom: true);
+                var request = SearchRequest.Create(path, "żółć");
+                var counts = new SearchCountsSource(request, RuntimeV2TestContexts.CreateExecutionContext())
+                    .Chunks.SelectMany(chunk => chunk).Single();
+                Assert.AreEqual(3L, counts.OccurrenceCount);
+                Assert.AreEqual(2L, counts.MatchingLineCount);
+                var rows = ReadMatches(request);
+                Assert.AreEqual(3, rows.Length);
+                Assert.AreEqual((long)prefix.Length, rows[0].Utf16Column);
+                Assert.AreEqual(3L + Encoding.UTF8.GetByteCount(prefix), rows[0].ByteOffset);
+                Assert.AreEqual(2L, rows[2].LineNumber);
+                Assert.AreEqual(2, ReadLines(request).Length);
+            }
+
+            File.AppendAllText(path, "\0");
+            Assert.IsFalse(new SearchFilesSource(path, "żółć", RuntimeV2TestContexts.CreateExecutionContext())
+                .Chunks.SelectMany(chunk => chunk).Any());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    public void LiteralScans_ShouldPreserveTailAndBinaryExclusionAcrossSnapshotThreshold()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            foreach (var size in new[] { 4 * 1024 * 1024 - 1, 4 * 1024 * 1024, 4 * 1024 * 1024 + 1 })
+            {
+                var bytes = new byte[size];
+                Array.Fill(bytes, (byte)'x');
+                for (var index = 64; index < size - 5; index += 65)
+                    bytes[index] = (byte)'\n';
+                "TODO"u8.CopyTo(bytes);
+                "TODO"u8.CopyTo(bytes.AsSpan(size - 4));
+                File.WriteAllBytes(path, bytes);
+                var request = SearchRequest.Create(path, "TODO");
+                var matches = ReadMatches(request);
+                Assert.AreEqual(2, matches.Length);
+                Assert.AreEqual((long)size - 4, matches[1].ByteOffset);
+                bytes[^1] = 0;
+                File.WriteAllBytes(path, bytes);
+                Assert.AreEqual(0, ReadMatches(request).Length);
+                Assert.AreEqual(0, ReadLines(request).Length);
+                Assert.IsFalse(new SearchCountsSource(request, RuntimeV2TestContexts.CreateExecutionContext())
+                    .Chunks.SelectMany(chunk => chunk).Any());
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static SearchMatch[] ReadMatches(SearchRequest request)
     {
         return new SearchMatchesSource(

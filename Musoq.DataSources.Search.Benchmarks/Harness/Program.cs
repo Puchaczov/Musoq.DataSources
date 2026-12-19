@@ -21,6 +21,8 @@ internal static class Program
                 return NativePredicateMeasurement.Run(output);
             return args.FirstOrDefault()?.ToLowerInvariant() switch
             {
+                "measure-simd" => SimdMeasurement.Run(),
+                "measure-production" => ProductionScanMeasurement.Run(args.Skip(1)),
                 "measure-decoding" => MeasureDecoding(),
                 "measure-regex" => MeasureRegex(),
                 "measure-literal" => MeasureLiteral(),
@@ -248,7 +250,7 @@ internal static class Program
 
     private static int Usage()
     {
-        Console.Error.WriteLine("Usage: dotnet run --project Musoq.DataSources.Search.Benchmarks -- [measure-decoding|measure-regex|measure-literal|measure-io-backends|measure-match-batches|measure-parallel-cost|measure-delivery-latency|measure-resource-stability|verify-byte-pipelines|measure-byte-pipelines]");
+        Console.Error.WriteLine("Usage: dotnet run --project Musoq.DataSources.Search.Benchmarks -- [measure-simd|measure-production [scenario[:size[:patterns]] ...]|measure-decoding|measure-regex|measure-literal|measure-io-backends|measure-match-batches|measure-parallel-cost|measure-delivery-latency|measure-resource-stability|verify-byte-pipelines|measure-byte-pipelines]");
         return 1;
     }
 }

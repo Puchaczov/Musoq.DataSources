@@ -10,11 +10,11 @@ using Musoq.Schema.Optimization;
 
 using Musoq.DataSources.Search.Entities;
 using Musoq.DataSources.Search.Components.Bytes;
+using Musoq.DataSources.Search.Components.Contracts;
 using Musoq.DataSources.Search.Components.Diagnostics;
 using Musoq.DataSources.Search.Components.Execution;
 using Musoq.DataSources.Search.Components.Many;
 using Musoq.DataSources.Search.Components.Planning;
-using Musoq.DataSources.Search.Components.Testing;
 using Musoq.DataSources.Search.Components.Text;
 using Musoq.DataSources.Search.Components.Traversal;
 
@@ -142,14 +142,9 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                 var rows = new List<SearchMatch>();
                 var matchIndexes = new Dictionary<string, long>(StringComparer.Ordinal);
                 var stagedOutputBytes = 0L;
-                var sourceObservation = sharedPrefix ? default : SearchSourceObservation.Capture(file, fileCancellationToken);
-                var fileBudget = resourceBudget.BeginFile(file, pathPatterns.Enabled);
-                var shared = sharedPrefix
-                    ? SearchSharedTextPrefix.Capture(file, _request.Options.EncodingMode, fileBudget, fileCancellationToken)
-                    : null;
-                SearchTestHooks.AfterObservation(file);
-                if (shared is null)
-                    fileBudget.ReserveBytes(sourceObservation.Length);
+                using var smallInput = SearchSmallFileBuffer.Observe(
+                    file, fileCancellationToken, sharedPrefix, classifyBinaryFiles, _request.Options.EncodingMode,
+                    resourceBudget, pathPatterns.Enabled, out _, out var sourceObservation, out var shared);
 
                 void VerifySource()
                 {
@@ -159,13 +154,6 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                         shared.EnsureCurrent(fileCancellationToken);
                 }
 
-                using var smallInput = shared is null && classifyBinaryFiles &&
-                                       sourceObservation.Length <= 4L * 1024 * 1024
-                    ? SearchSmallFileBuffer.Read(
-                        file,
-                        sourceObservation.Length,
-                        fileCancellationToken)
-                    : null;
 
                 void FlushRows()
                 {
@@ -209,6 +197,7 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
 
                 try
                 {
+                    using var scan = classifyBinaryFiles && !sharedPrefix ? Utf8LiteralScan.ForMany(_compiledPlan) : null;
                     if (classifyBinaryFiles)
                     {
                         scopeCounters?.IncrementContentOpenAttempts();
@@ -221,12 +210,12 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                                 smallInput.Length,
                                 _request.Options.EncodingMode,
                                 buffer,
-                                fileCancellationToken)
+                                fileCancellationToken, scan)
                             : SearchBinaryPolicy.IsBinaryFile(
                                 file,
                                 _request.Options.EncodingMode,
                                 buffer,
-                                fileCancellationToken);
+                                fileCancellationToken, scan);
                         if (isBinary)
                         {
                             scopeCounters?.IncrementBinaryFilesSkipped();
@@ -235,7 +224,7 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                         }
                     }
 
-                    if (smallInput is null)
+                    if (smallInput is null && scan?.Complete != true)
                         scopeCounters?.IncrementContentOpenAttempts();
                     var scanReaderFactory = shared is null
                         ? readerFactory
@@ -248,67 +237,76 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                             _request.Options.EncodingMode, _executionContext.WarningReporter);
                     }
                     var relativePath = SearchTextPath.GetRelativePath(relativeRoot, file);
-                    SearchManyMixedScan.ScanFile(
-                        file,
-                        _compiledPlan,
-                        fileCancellationToken,
-                        spans =>
+                    void AcceptBatch(IReadOnlyList<MatchSpan> spans)
+                    {
+                        fileCancellationToken.ThrowIfCancellationRequested();
+                        for (var index = 0; index < spans.Count; index++)
                         {
-                            fileCancellationToken.ThrowIfCancellationRequested();
-                            for (var index = 0; index < spans.Count; index++)
+                            if ((index & 255) == 0)
+                                fileCancellationToken.ThrowIfCancellationRequested();
+
+                            var span = spans[index];
+                            resourceBudget.ObserveMatch();
+                            var patternId = span.PatternId ??
+                                throw new SearchSourceReadException(
+                                    SearchDiagnosticCatalog.SourceReadFailed(relativePath),
+                                    new InvalidOperationException(
+                                        "The many matcher emitted a span without a pattern identifier."));
+                            matchIndexes.TryGetValue(patternId, out var matchIndex);
+                            matchIndexes[patternId] = checked(matchIndex + 1);
+
+                            pathPatterns.Execution.Constructed();
+                            var row = new SearchMatch(
+                                relativePath,
+                                matchIndex,
+                                span.ByteOffset,
+                                span.ByteLength,
+                                span.LineNumber,
+                                span.Utf16Column,
+                                span.Length,
+                                projection.RetainMatchText ? span.MatchText : null,
+                                projection.RetainCaptures ? span.Captures : null,
+                                patternId: patternId,
+                                context: projection.RetainContext
+                                    ? span.Context
+                                    : null);
+
+                            if (_acceptedRow is not null &&
+                                !_acceptedRow!(row))
                             {
-                                if ((index & 255) == 0)
-                                    fileCancellationToken.ThrowIfCancellationRequested();
-
-                                var span = spans[index];
-                                resourceBudget.ObserveMatch();
-                                var patternId = span.PatternId ??
-                                    throw new SearchSourceReadException(
-                                        SearchDiagnosticCatalog.SourceReadFailed(relativePath),
-                                        new InvalidOperationException(
-                                            "The many matcher emitted a span without a pattern identifier."));
-                                matchIndexes.TryGetValue(patternId, out var matchIndex);
-                                matchIndexes[patternId] = checked(matchIndex + 1);
-
-                                pathPatterns.Execution.Constructed();
-                                var row = new SearchMatch(
-                                    relativePath,
-                                    matchIndex,
-                                    span.ByteOffset,
-                                    span.ByteLength,
-                                    span.LineNumber,
-                                    span.Utf16Column,
-                                    span.Length,
-                                    projection.RetainMatchText ? span.MatchText : null,
-                                    projection.RetainCaptures ? span.Captures : null,
-                                    patternId: patternId,
-                                    context: projection.RetainContext
-                                        ? span.Context
-                                        : null);
-
-                                if (_acceptedRow is not null &&
-                                    !_acceptedRow!(row))
-                                {
-                                    continue;
-                                }
-
-                                var rowBytes = outputBudget is null
-                                    ? 0
-                                    : SearchRowSizeEstimator.Estimate(row);
-                                outputBudget?.Reserve(rowBytes);
-                                stagedOutputBytes = checked(stagedOutputBytes + rowBytes);
-                                rows.Add(row);
-                                if (rows.Count >= (earlyChunkSize ?? RowChunking.DefaultChunkSize))
-                                    FlushEarlyRows();
+                                continue;
                             }
-                        },
-                        projection.RetainMatchText,
-                        projection.RetainCaptures,
-                        scanReaderFactory,
-                        buffer,
-                        _request.Options.Context,
-                        projection.RetainContext,
-                        earlyChunkSize.HasValue ? FlushEarlyRows : null);
+
+                            var rowBytes = outputBudget is null
+                                ? 0
+                                : SearchRowSizeEstimator.Estimate(row);
+                            outputBudget?.Reserve(rowBytes);
+                            stagedOutputBytes = checked(stagedOutputBytes + rowBytes);
+                            rows.Add(row);
+                            if (rows.Count >= (earlyChunkSize ?? RowChunking.DefaultChunkSize))
+                                FlushEarlyRows();
+                        }
+                    }
+
+                    if (scan?.Complete == true)
+                    {
+                        if (scan.NeedsReplay)
+                            VerifySource();
+                        scan.DeliverMany(file, AcceptBatch, fileCancellationToken);
+                    }
+                    else
+                        SearchManyMixedScan.ScanFile(
+                            file,
+                            _compiledPlan,
+                            fileCancellationToken,
+                            AcceptBatch,
+                            projection.RetainMatchText,
+                            projection.RetainCaptures,
+                            scanReaderFactory,
+                            buffer,
+                            _request.Options.Context,
+                            projection.RetainContext,
+                            earlyChunkSize.HasValue ? FlushEarlyRows : null);
 
                     VerifySource();
                     fileCancellationToken.ThrowIfCancellationRequested();

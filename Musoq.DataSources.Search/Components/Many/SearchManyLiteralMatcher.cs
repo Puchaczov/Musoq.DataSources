@@ -1,6 +1,9 @@
 #nullable enable
 
 using System;
+using System.Buffers;
+using System.Linq;
+using System.Text;
 using System.Collections.Generic;
 using System.Threading;
 
@@ -360,15 +363,27 @@ internal sealed class SearchManyLiteralMatcher : ISearchTextMatcher
         _pendingMatches.Clear();
     }
 
-    private int NextState(char symbol)
-    {
-        var state = _state;
-        while (state != 0 && !_nodes[state].Transitions.TryGetValue(symbol, out _))
-            state = _nodes[state].Failure;
+    private int NextState(char symbol) => Transition(_nodes, _state, symbol);
 
-        return _nodes[state].Transitions.TryGetValue(symbol, out var next)
-            ? next
-            : 0;
+    internal static int Transition(TrieNode[] nodes, int state, char symbol)
+    {
+        while (true)
+        {
+            var node = nodes[state];
+            if (symbol < 128 && node.AsciiTransitions is { } table)
+            {
+                var target = table[symbol];
+                if (target != 0 || state == 0)
+                    return target;
+            }
+            else if (node.Transitions.TryGetValue(symbol, out var next))
+            {
+                return next;
+            }
+            if (state == 0)
+                return 0;
+            state = node.Failure;
+        }
     }
 
     private bool HasLeftWordBoundary(long start, long endExclusive)
@@ -574,10 +589,32 @@ internal sealed class SearchManyLiteralMatcher : ISearchTextMatcher
         {
             Patterns = patterns;
             Nodes = nodes;
+            // Keep the dense table budget below 17 KiB per plan.
+            foreach (var index in nodes[0].Transitions.Values.Where(i => nodes[i].Transitions.Count >= 4)
+                         .Take(32).Prepend(0))
+            {
+                var table = new int[128];
+                foreach (var (symbol, target) in nodes[index].Transitions)
+                    if (symbol < 128)
+                        table[symbol] = target;
+                nodes[index].AsciiTransitions = table;
+            }
+            if (caseMode == SearchCaseMode.Sensitive && !wholeWord && nodes[0].Transitions.Count > 0 &&
+                patterns.All(p => Ascii.IsValid(p.Text)))
+            {
+                var starts = nodes[0].Transitions.Keys.Select(c => (byte)c).ToArray();
+                Starts = SearchValues.Create(starts);
+                if (starts.Length == 1)
+                    SingleStart = starts[0];
+            }
             CaseMode = caseMode;
             WholeWord = wholeWord;
             MaximumPatternLength = maximumPatternLength;
         }
+
+        internal byte? SingleStart { get; }
+
+        internal SearchValues<byte>? Starts { get; }
 
         internal Pattern[] Patterns { get; }
 
@@ -749,6 +786,8 @@ internal sealed class SearchManyLiteralMatcher : ISearchTextMatcher
     internal sealed class TrieNode
     {
         public Dictionary<char, int> Transitions { get; } = [];
+
+        internal int[]? AsciiTransitions { get; set; }
 
         public int Failure { get; set; }
 
