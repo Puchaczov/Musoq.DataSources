@@ -15,6 +15,34 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Parsing;
 public sealed class SeparatedValuesDialectTests
 {
     [TestMethod]
+    public void StrictQuotedFieldsSurviveEverySplitAroundDoubledQuotes()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            for (var padding = 4090; padding <= 4100; padding++)
+            {
+                var value = new string('x', padding) + "\"\r\n,\u754c\"";
+                File.WriteAllText(path, "1,\"" + value.Replace("\"", "\"\"") + "\",3\r\n4,5,6");
+                foreach (var fast in new[] { false, true })
+                {
+                    using var reader = new SeparatedValuesUtf8Reader(
+                        path, SeparatedValuesDialect.Strict((byte)','), 0, 4096, default, fast);
+                    var fields = new List<string>();
+                    while (reader.TryRead(out var row))
+                        foreach (var field in row)
+                            fields.Add(field.Decode());
+                    CollectionAssert.AreEqual(new[] { "1", value, "3", "4", "5", "6" }, fields);
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     public void ConfiguredDialect_HandlesCommentsTrimNullsAnyEndingsAndMultilineFields()
     {
         var path = Path.Combine(Path.GetTempPath(), $"musoq-dialect-{Guid.NewGuid():N}.csv");

@@ -392,6 +392,22 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                         continue;
 
                     case ScanState.Quoted:
+                        if (_useStrictFramingFastPath && _dialect.IsStrict)
+                        {
+                            var quote = _buffer.AsSpan(_scanOffset, _bufferedLength - _scanOffset)
+                                .IndexOf((byte)'"');
+                            if (quote < 0)
+                            {
+                                _scanOffset = _bufferedLength;
+                                continue;
+                            }
+
+                            // AfterQuote handles a doubled quote even across a refill.
+                            _scanOffset += quote + 1;
+                            _state = ScanState.AfterQuote;
+                            continue;
+                        }
+
                         if (_dialect.EscapeMode == SeparatedValuesEscapeMode.Backslash &&
                             value == (byte)'\\')
                         {
@@ -918,7 +934,14 @@ internal ref struct SeparatedValuesUtf8FieldEnumerator
 
             while (offset < _record.Length)
             {
-                if (_record[offset] != _dialect.Quote.Value)
+                if (_dialect.IsStrict)
+                {
+                    var quote = _record[offset..].IndexOf((byte)'"');
+                    if (quote < 0)
+                        break;
+                    offset += quote;
+                }
+                else if (_record[offset] != _dialect.Quote.Value)
                 {
                     if (_dialect.EscapeMode == SeparatedValuesEscapeMode.Backslash &&
                         _record[offset] == (byte)'\\' &&
