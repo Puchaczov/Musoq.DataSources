@@ -14,6 +14,43 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Parsing;
 [TestClass]
 public sealed class SeparatedValuesDialectTests
 {
+    [DataTestMethod]
+    [DataRow("double", "''", "'")]
+    [DataRow("backslash", "\\'", "'")]
+    [DataRow("none", "abc", "abc")]
+    public void CustomQuotesAcrossRefillsMatchScalarFraming(string escape, string encoded, string decoded)
+    {
+        var dialect = SeparatedValuesDialect.FromRuntimeSettings((byte)';',
+            new Dictionary<string, string>
+            {
+                [SeparatedValuesDialect.QuoteSettingName] = "'",
+                [SeparatedValuesDialect.EscapeSettingName] = escape
+            });
+        var path = Path.GetTempFileName();
+        try
+        {
+            for (var padding = 4090; padding <= 4100; padding++)
+            {
+                var prefix = new string('x', padding);
+                File.WriteAllText(path, "1;'" + prefix + encoded + "\r\n;界';3\r\n");
+                foreach (var fast in new[] { false, true })
+                {
+                    using var reader = new SeparatedValuesUtf8Reader(path, dialect, 0, 4096, default, fast);
+                    Assert.IsTrue(reader.TryRead(out var row));
+                    var values = new List<string>();
+                    foreach (var field in row)
+                        values.Add(field.Decode());
+                    CollectionAssert.AreEqual(new[] { "1", prefix + decoded + "\r\n;界", "3" }, values);
+                    Assert.IsFalse(reader.TryRead(out _));
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [TestMethod]
     public void StrictQuotedFieldsSurviveEverySplitAroundDoubledQuotes()
     {

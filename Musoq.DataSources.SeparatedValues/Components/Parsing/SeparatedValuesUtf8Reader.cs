@@ -392,20 +392,18 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                         continue;
 
                     case ScanState.Quoted:
-                        if (_useStrictFramingFastPath && _dialect.IsStrict)
+                        if (_useStrictFramingFastPath)
                         {
-                            var quote = _buffer.AsSpan(_scanOffset, _bufferedLength - _scanOffset)
-                                .IndexOf((byte)'"');
-                            if (quote < 0)
+                            var special = _dialect.IndexOfQuotedSpecial(
+                                _buffer.AsSpan(_scanOffset, _bufferedLength - _scanOffset));
+                            if (special < 0)
                             {
                                 _scanOffset = _bufferedLength;
                                 continue;
                             }
 
-                            // AfterQuote handles a doubled quote even across a refill.
-                            _scanOffset += quote + 1;
-                            _state = ScanState.AfterQuote;
-                            continue;
+                            _scanOffset += special;
+                            value = _buffer[_scanOffset];
                         }
 
                         if (_dialect.EscapeMode == SeparatedValuesEscapeMode.Backslash &&
@@ -934,14 +932,11 @@ internal ref struct SeparatedValuesUtf8FieldEnumerator
 
             while (offset < _record.Length)
             {
-                if (_dialect.IsStrict)
-                {
-                    var quote = _record[offset..].IndexOf((byte)'"');
-                    if (quote < 0)
-                        break;
-                    offset += quote;
-                }
-                else if (_record[offset] != _dialect.Quote.Value)
+                var special = _dialect.IndexOfQuotedSpecial(_record[offset..]);
+                if (special < 0)
+                    break;
+                offset += special;
+                if (_record[offset] != _dialect.Quote.Value)
                 {
                     if (_dialect.EscapeMode == SeparatedValuesEscapeMode.Backslash &&
                         _record[offset] == (byte)'\\' &&

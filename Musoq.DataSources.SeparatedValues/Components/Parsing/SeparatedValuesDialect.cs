@@ -77,6 +77,16 @@ internal sealed class SeparatedValuesDialect
     public int MaximumBufferedBytes { get; }
     public string Fingerprint { get; }
 
+    // Called only inside a quoted field. A backslash can change the meaning
+    // of the following quote even when the two bytes arrive in different reads.
+    internal int IndexOfQuotedSpecial(ReadOnlySpan<byte> bytes)
+    {
+        var quote = Quote.GetValueOrDefault();
+        return EscapeMode == SeparatedValuesEscapeMode.Backslash
+            ? bytes.IndexOfAny(quote, (byte)'\\')
+            : bytes.IndexOf(quote);
+    }
+
     public bool IsStrict =>
         Quote == (byte)'"' &&
         EscapeMode == SeparatedValuesEscapeMode.Double &&
