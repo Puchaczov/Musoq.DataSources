@@ -22,6 +22,21 @@ namespace Musoq.DataSources.Json.Tests;
 public class JsonStreamingExecutionTests
 {
     [TestMethod]
+    public void NarrowProjectionHandlesEscapedNamesAndMissingValuesInReorderedObjects()
+    {
+        WithJson("[{\"Other\":9,\"Name\":\"first\",\"\\u0049d\":1}," +
+                 "{\"Id\":2,\"OtherName\":\"ignored\"},{\"Name\":\"third\",\"Id\":3}]", path =>
+        {
+            using var table = Compile($"select Id, Name from json.file('{QueryPath(path)}')").Run();
+            Assert.AreEqual(3, table.Count);
+            Assert.AreEqual(1L, table[0].ReadValue(0));
+            Assert.AreEqual("first", table[0].ReadValue(1));
+            Assert.IsNull(table[1].ReadValue(1));
+            Assert.AreEqual("third", table[2].ReadValue(1));
+        });
+    }
+
+    [TestMethod]
     public void Query_WhenTypedNullableValuesFeedBoundedWindows_ShouldRetainExactTypesAndEmptyFrameResults()
     {
         WithJson("[{\"Id\":1,\"Amount\":1.25},{\"Id\":2,\"Amount\":null},{\"Id\":3,\"Amount\":2.5}]", path =>

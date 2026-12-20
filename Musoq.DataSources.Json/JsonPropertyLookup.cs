@@ -16,6 +16,15 @@ internal sealed class JsonPropertyLookup
     public JsonPropertyLookup(string[] names)
     {
         _names = new byte[names.Length][];
+        if (names.Length <= 2)
+        {
+            for (var index = 0; index < names.Length; index++)
+                _names[index] = Encoding.UTF8.GetBytes(names[index]);
+            _hashes = [];
+            _slots = [];
+            return;
+        }
+
         var capacity = 4;
         while (capacity < names.Length * 2)
             capacity <<= 1;
@@ -43,6 +52,15 @@ internal sealed class JsonPropertyLookup
         }
 
         var name = reader.ValueSpan;
+        // Most properties of a wide object are irrelevant to a narrow projection.
+        // Compare lengths and bytes directly before paying for a hash and probe.
+        if (_names.Length <= 2)
+        {
+            if (_names.Length != 0 && name.SequenceEqual(_names[0]))
+                return 0;
+            return _names.Length == 2 && name.SequenceEqual(_names[1]) ? 1 : -1;
+        }
+
         var hash = Hash(name);
         var mask = _slots.Length - 1;
         var slot = (int)hash & mask;
