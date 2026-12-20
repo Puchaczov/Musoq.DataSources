@@ -259,7 +259,9 @@ internal static class SearchDiagnosticCatalog
             SearchDiagnosticPhase.Argument,
             "The Search request contains an invalid argument.",
             "A required Search source argument is missing, null, or has an unsupported type or value.",
-            "Provide a non-null string value for each declared Search source argument.",
+            argumentName == "text.mode"
+                ? "Set Text.Mode to 'literal' or 'regex'."
+                : "Provide a non-null string value for each declared Search source argument.",
             SearchDiagnosticLocation.ForArgument(argumentName));
     }
 

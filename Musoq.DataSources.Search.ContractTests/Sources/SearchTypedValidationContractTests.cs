@@ -3,6 +3,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Search;
 using Musoq.DataSources.Search.Components.Diagnostics;
+using Musoq.Schema.Diagnostics;
 using Musoq.DataSources.Search.Components.Testing;
 using Musoq.DataSources.Search.ContractTests.Infrastructure;
 using Musoq.DataSources.Search.Sources;
@@ -88,22 +89,22 @@ public sealed class SearchTypedValidationContractTests : SearchContractTestBase
             var globalRules = new SearchScopeInput(
                 globalIgnores: "disabled",
                 globalIgnoreRules: ["*.tmp"]);
-            var globalException = Assert.ThrowsException<SearchRequestException>(() =>
+            var globalException = Assert.ThrowsException<DataSourceException>(() =>
                 new SearchPathsTypedSource(
                     root,
                     new SearchPathsOptionsInput(scope: globalRules),
                     context));
-            Assert.AreEqual("scope.globalIgnoreRules", globalException.Diagnostic.Location?.ArgumentName);
+            Assert.AreEqual("scope.globalIgnoreRules", globalException.Report.ArgumentName);
 
             var configuredWithoutRules = new SearchScopeInput(globalIgnores: "configured");
-            var configuredException = Assert.ThrowsException<SearchRequestException>(() =>
+            var configuredException = Assert.ThrowsException<DataSourceException>(() =>
                 new SearchPathsTypedSource(
                     root,
                     new SearchPathsOptionsInput(scope: configuredWithoutRules),
                     context));
-            Assert.AreEqual("scope.globalIgnoreRules", configuredException.Diagnostic.Location?.ArgumentName);
+            Assert.AreEqual("scope.globalIgnoreRules", configuredException.Report.ArgumentName);
 
-            Assert.ThrowsException<SearchRequestException>(() =>
+            Assert.ThrowsException<DataSourceException>(() =>
                 new SearchPathsTypedSource(
                     root,
                     new SearchPathsOptionsInput(maxFiles: -1),
@@ -135,11 +136,11 @@ public sealed class SearchTypedValidationContractTests : SearchContractTestBase
                          "GG"
                      })
             {
-                var exception = Assert.ThrowsException<SearchPatternException>(() =>
+                var exception = Assert.ThrowsException<DataSourceException>(() =>
                     SearchSqlHarness.MaterializeTyped(
                         new SearchBytesTypedSource(root, pattern, context).Chunks));
-                Assert.AreEqual(SearchDiagnosticCodes.InvalidBytePattern, exception.Diagnostic.Code);
-                Assert.AreEqual("patternHex", exception.Diagnostic.Location?.ArgumentName);
+                Assert.AreEqual(SearchDiagnosticCodes.InvalidBytePattern, exception.Report.Code);
+                Assert.AreEqual("patternHex", exception.Report.ArgumentName);
             }
         }
         finally
@@ -151,19 +152,8 @@ public sealed class SearchTypedValidationContractTests : SearchContractTestBase
 
     private static void AssertDiagnostic(Action action, string location)
     {
-        Exception? captured = null;
-        try
-        {
-            action();
-        }
-        catch (Exception exception)
-        {
-            captured = exception;
-        }
-
-        Assert.IsNotNull(captured);
-        Assert.IsInstanceOfType<ISearchDiagnosticException>(captured);
-        var diagnostic = ((ISearchDiagnosticException)captured!).Diagnostic;
-        Assert.AreEqual(location, diagnostic.Location?.ArgumentName);
+        var failure = Assert.ThrowsException<DataSourceException>(action);
+        Assert.AreEqual(location, failure.Report.ArgumentName);
+        Assert.IsTrue(failure.Report.SuggestedFixes.Count > 0);
     }
 }

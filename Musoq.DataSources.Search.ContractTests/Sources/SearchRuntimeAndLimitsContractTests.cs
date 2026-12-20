@@ -138,10 +138,10 @@ public sealed class SearchRuntimeAndLimitsContractTests : SearchContractTestBase
         try
         {
             var context = RuntimeV2TestContexts.CreateExecutionContext();
-            Assert.ThrowsException<SearchResourceLimitException>(() =>
+            Assert.ThrowsException<Musoq.Schema.Diagnostics.DataSourceException>(() =>
                 new SearchManyTypedSource(root, [], context));
 
-            Assert.ThrowsException<SearchResourceLimitException>(() =>
+            Assert.ThrowsException<Musoq.Schema.Diagnostics.DataSourceException>(() =>
                 new SearchManyTypedSource(
                     root,
                     [new SearchPatternInput("tooLong", new string('x', 65_537))],

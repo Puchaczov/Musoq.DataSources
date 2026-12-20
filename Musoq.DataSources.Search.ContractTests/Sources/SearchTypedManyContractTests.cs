@@ -3,6 +3,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Search;
 using Musoq.DataSources.Search.Components.Diagnostics;
+using Musoq.Schema.Diagnostics;
 using Musoq.DataSources.Search.ContractTests.Infrastructure;
 using Musoq.DataSources.Search.Sources;
 using Musoq.DataSources.Search.Testing;
@@ -181,7 +182,7 @@ public sealed class SearchTypedManyContractTests : SearchContractTestBase
         try
         {
             File.WriteAllText(Path.Combine(root, "one.txt"), "TODO\n");
-            Assert.ThrowsException<SearchRequestException>(() =>
+            Assert.ThrowsException<DataSourceException>(() =>
                 new SearchManyTypedSource(
                     root,
                     [

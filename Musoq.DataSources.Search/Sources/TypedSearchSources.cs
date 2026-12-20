@@ -40,17 +40,20 @@ public sealed class SearchMatchesTypedSource : RowSource<SearchMatch>
         SearchMatchOptionsInput? options,
         SourceExecutionContext context)
     {
-        SearchSchema.ValidateRoot(root);
-        _inner = SearchSchema.Reports.Wrap(new SearchMatchesSource(
-            SearchTypedInputNormalizer.CreateSingle(
-                root,
-                pattern,
-                options?.Text,
-                options?.Records,
-                options?.Context,
-                options?.Scope,
-                options?.Limits),
-            context), context.EndWorkToken);
+        _inner = SearchSchema.Reports.Run(() =>
+        {
+            SearchSchema.ValidateRoot(root);
+            return SearchSchema.Reports.Wrap(new SearchMatchesSource(
+                SearchTypedInputNormalizer.CreateSingle(
+                    root,
+                    pattern,
+                    options?.Text,
+                    options?.Records,
+                    options?.Context,
+                    options?.Scope,
+                    options?.Limits),
+                context), context.EndWorkToken);
+        }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
@@ -84,17 +87,20 @@ public sealed class SearchLinesTypedSource : RowSource<SearchLine>
         SearchScanOptionsInput? options,
         SourceExecutionContext context)
     {
-        SearchSchema.ValidateRoot(root);
-        _inner = SearchSchema.Reports.Wrap(new SearchLinesSource(
-            SearchTypedInputNormalizer.CreateSingle(
-                root,
-                pattern,
-                options?.Text,
-                options?.Records,
-                context: null,
-                scope: options?.Scope,
-                limits: options?.Limits),
-            context), context.EndWorkToken);
+        _inner = SearchSchema.Reports.Run(() =>
+        {
+            SearchSchema.ValidateRoot(root);
+            return SearchSchema.Reports.Wrap(new SearchLinesSource(
+                SearchTypedInputNormalizer.CreateSingle(
+                    root,
+                    pattern,
+                    options?.Text,
+                    options?.Records,
+                    context: null,
+                    scope: options?.Scope,
+                    limits: options?.Limits),
+                context), context.EndWorkToken);
+        }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
@@ -128,17 +134,20 @@ public sealed class SearchFilesTypedSource : RowSource<SearchFile>
         SearchScanOptionsInput? options,
         SourceExecutionContext context)
     {
-        SearchSchema.ValidateRoot(root);
-        _inner = SearchSchema.Reports.Wrap(new SearchFilesSource(
-            SearchTypedInputNormalizer.CreateSingle(
-                root,
-                pattern,
-                options?.Text,
-                options?.Records,
-                context: null,
-                scope: options?.Scope,
-                limits: options?.Limits),
-            context), context.EndWorkToken);
+        _inner = SearchSchema.Reports.Run(() =>
+        {
+            SearchSchema.ValidateRoot(root);
+            return SearchSchema.Reports.Wrap(new SearchFilesSource(
+                SearchTypedInputNormalizer.CreateSingle(
+                    root,
+                    pattern,
+                    options?.Text,
+                    options?.Records,
+                    context: null,
+                    scope: options?.Scope,
+                    limits: options?.Limits),
+                context), context.EndWorkToken);
+        }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
@@ -172,17 +181,20 @@ public sealed class SearchCountsTypedSource : RowSource<SearchCount>
         SearchScanOptionsInput? options,
         SourceExecutionContext context)
     {
-        SearchSchema.ValidateRoot(root);
-        _inner = SearchSchema.Reports.Wrap(new SearchCountsSource(
-            SearchTypedInputNormalizer.CreateSingle(
-                root,
-                pattern,
-                options?.Text,
-                options?.Records,
-                context: null,
-                scope: options?.Scope,
-                limits: options?.Limits),
-            context), context.EndWorkToken);
+        _inner = SearchSchema.Reports.Run(() =>
+        {
+            SearchSchema.ValidateRoot(root);
+            return SearchSchema.Reports.Wrap(new SearchCountsSource(
+                SearchTypedInputNormalizer.CreateSingle(
+                    root,
+                    pattern,
+                    options?.Text,
+                    options?.Records,
+                    context: null,
+                    scope: options?.Scope,
+                    limits: options?.Limits),
+                context), context.EndWorkToken);
+        }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
@@ -216,17 +228,20 @@ public sealed class SearchAuditTypedSource : RowSource<SearchAudit>
         SearchScanOptionsInput? options,
         SourceExecutionContext context)
     {
-        SearchSchema.ValidateRoot(root);
-        _inner = SearchSchema.Reports.Wrap(new SearchAuditSource(
-            SearchTypedInputNormalizer.CreateSingle(
-                root,
-                pattern,
-                options?.Text,
-                options?.Records,
-                context: null,
-                scope: options?.Scope,
-                limits: options?.Limits),
-            context), context.EndWorkToken);
+        _inner = SearchSchema.Reports.Run(() =>
+        {
+            SearchSchema.ValidateRoot(root);
+            return SearchSchema.Reports.Wrap(new SearchAuditSource(
+                SearchTypedInputNormalizer.CreateSingle(
+                    root,
+                    pattern,
+                    options?.Text,
+                    options?.Records,
+                    context: null,
+                    scope: options?.Scope,
+                    limits: options?.Limits),
+                context), context.EndWorkToken);
+        }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
@@ -263,11 +278,14 @@ public sealed class SearchManyTypedSource : RowSource<SearchMatch>
         SearchManyOptionsInput? options,
         SourceExecutionContext context)
     {
-        SearchSchema.ValidateRoot(root);
-        _inner = SearchSchema.Reports.Wrap(new SearchManySource(
-            root,
-            SearchTypedInputNormalizer.CreateMany(root, patterns, options),
-            context), context.EndWorkToken);
+        _inner = SearchSchema.Reports.Run(() =>
+        {
+            SearchSchema.ValidateRoot(root);
+            return SearchSchema.Reports.Wrap(new SearchManySource(
+                root,
+                SearchTypedInputNormalizer.CreateMany(root, patterns, options),
+                context), context.EndWorkToken);
+        }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
@@ -304,13 +322,16 @@ public sealed class SearchBytesTypedSource : RowSource<SearchByteMatch>
         SearchBytesOptionsInput? options,
         SourceExecutionContext context)
     {
-        SearchSchema.ValidateRoot(root);
-        _inner = SearchSchema.Reports.Wrap(new SearchBytesSource(
-            root,
-            SearchTypedInputNormalizer.CreateBytes(patternHex, options),
-            context,
-            SearchTypedInputNormalizer.CreateScope(options?.Scope),
-            SearchTypedInputNormalizer.CreateLimits(options?.Limits)), context.EndWorkToken);
+        _inner = SearchSchema.Reports.Run(() =>
+        {
+            SearchSchema.ValidateRoot(root);
+            return SearchSchema.Reports.Wrap(new SearchBytesSource(
+                root,
+                SearchTypedInputNormalizer.CreateBytes(patternHex, options),
+                context,
+                SearchTypedInputNormalizer.CreateScope(options?.Scope),
+                SearchTypedInputNormalizer.CreateLimits(options?.Limits)), context.EndWorkToken);
+        }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
@@ -343,20 +364,23 @@ public sealed class SearchPathsTypedSource : RowSource<SearchPath>
         SearchPathsOptionsInput? options,
         SourceExecutionContext context)
     {
-        SearchSchema.ValidateRoot(root);
-        var effectiveOptions = options ?? new SearchPathsOptionsInput(
-            scope: null,
-            maxFiles: long.MaxValue);
-        if (effectiveOptions.MaxFiles < 0)
-            throw new SearchRequestException(
-                SearchDiagnosticCatalog.InvalidArgument("options.maxFiles"));
+        _inner = SearchSchema.Reports.Run(() =>
+        {
+            SearchSchema.ValidateRoot(root);
+            var effectiveOptions = options ?? new SearchPathsOptionsInput(
+                scope: null,
+                maxFiles: long.MaxValue);
+            if (effectiveOptions.MaxFiles < 0)
+                throw new SearchRequestException(
+                    SearchDiagnosticCatalog.InvalidArgument("options.maxFiles"));
 
-        _inner = SearchSchema.Reports.Wrap(new SearchPathsSource(
-            root,
-            context,
-            SearchTypedInputNormalizer.CreateScope(effectiveOptions.Scope),
-            effectiveOptions.MaxFiles,
-            counters: null), context.EndWorkToken);
+            return SearchSchema.Reports.Wrap(new SearchPathsSource(
+                root,
+                context,
+                SearchTypedInputNormalizer.CreateScope(effectiveOptions.Scope),
+                effectiveOptions.MaxFiles,
+                counters: null), context.EndWorkToken);
+        }, context.EndWorkToken);
     }
 
     /// <inheritdoc />

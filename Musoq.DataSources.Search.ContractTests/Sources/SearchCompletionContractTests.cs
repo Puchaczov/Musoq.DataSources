@@ -117,14 +117,14 @@ public sealed class SearchCompletionContractTests : SearchContractTestBase
     {
         var missingRoot = Path.Combine(Path.GetTempPath(), $"musoq-search-contract-invalid-{Guid.NewGuid():N}");
 
-        var exception = Assert.ThrowsException<SearchRequestException>(() =>
+        var exception = Assert.ThrowsException<Musoq.Schema.Diagnostics.DataSourceException>(() =>
             new SearchMatchesTypedSource(
                 missingRoot,
                 "TODO",
                 new SearchMatchOptionsInput(records: new SearchRecordsInput()),
                 RuntimeV2TestContexts.CreateExecutionContext()));
 
-        Assert.AreEqual("records", exception.Diagnostic.Location?.ArgumentName);
+        Assert.AreEqual("records", exception.Report.ArgumentName);
     }
 
     [TestMethod]

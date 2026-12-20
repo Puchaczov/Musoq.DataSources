@@ -93,20 +93,20 @@ public sealed class TypedSearchSourceTests
     [TestMethod]
     public void TypedOptions_ShouldRejectRecordsForLiteralWithExactPath()
     {
-        var exception = Assert.ThrowsException<SearchRequestException>(() =>
+        var exception = Assert.ThrowsException<Musoq.Schema.Diagnostics.DataSourceException>(() =>
             new SearchMatchesTypedSource(
                 "fixture",
                 "TODO",
                 new SearchMatchOptionsInput(records: new SearchRecordsInput()),
                 RuntimeV2TestContexts.CreateExecutionContext()));
 
-        Assert.AreEqual("records", exception.Diagnostic.Location?.ArgumentName);
+        Assert.AreEqual("records", exception.Report.ArgumentName);
     }
 
     [TestMethod]
     public void TypedOptions_ShouldRejectUnconfiguredGlobalRulesWithExactPath()
     {
-        var exception = Assert.ThrowsException<SearchRequestException>(() =>
+        var exception = Assert.ThrowsException<Musoq.Schema.Diagnostics.DataSourceException>(() =>
             new SearchMatchesTypedSource(
                 "fixture",
                 "TODO",
@@ -114,13 +114,13 @@ public sealed class TypedSearchSourceTests
                     scope: new SearchScopeInput(globalIgnoreRules: new[] { "*.tmp" })),
                 RuntimeV2TestContexts.CreateExecutionContext()));
 
-        Assert.AreEqual("scope.globalIgnoreRules", exception.Diagnostic.Location?.ArgumentName);
+        Assert.AreEqual("scope.globalIgnoreRules", exception.Report.ArgumentName);
     }
 
     [TestMethod]
     public void TypedOptions_ShouldRequireRulesForConfiguredGlobalIgnores()
     {
-        var exception = Assert.ThrowsException<SearchRequestException>(() =>
+        var exception = Assert.ThrowsException<Musoq.Schema.Diagnostics.DataSourceException>(() =>
             new SearchMatchesTypedSource(
                 "fixture",
                 "TODO",
@@ -128,7 +128,7 @@ public sealed class TypedSearchSourceTests
                     scope: new SearchScopeInput(globalIgnores: "configured")),
                 RuntimeV2TestContexts.CreateExecutionContext()));
 
-        Assert.AreEqual("scope.globalIgnoreRules", exception.Diagnostic.Location?.ArgumentName);
+        Assert.AreEqual("scope.globalIgnoreRules", exception.Report.ArgumentName);
     }
 
     [TestMethod]
