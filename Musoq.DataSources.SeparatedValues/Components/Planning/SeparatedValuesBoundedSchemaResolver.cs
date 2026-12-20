@@ -63,10 +63,11 @@ internal readonly record struct SeparatedValuesInferenceOptions(
     }
 }
 
-internal sealed class BoundedSeparatedValuesSchemaResolver : ISeparatedValuesSchemaResolver
+internal sealed class BoundedSeparatedValuesSchemaResolver(TimeProvider? timeProvider = null) : ISeparatedValuesSchemaResolver
 {
     private const int FingerprintEdgeBytes = 64 * 1024;
     private const int InferenceBufferSize = 64 * 1024;
+    private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
 
     public SeparatedValuesSourceContract Resolve(SeparatedValuesSchemaResolutionRequest request)
     {
@@ -84,10 +85,9 @@ internal sealed class BoundedSeparatedValuesSchemaResolver : ISeparatedValuesSch
             request.CancellationToken);
         var identityBytes = EstimateFingerprintBytes(identity.Length);
         var remainingBytes = options.MaximumBytes - identityBytes;
-        var acquisitionStarted = Stopwatch.GetTimestamp();
-        var deadline = CreateDeadline(acquisitionStarted, options.MaximumTime);
+        var deadline = CreateDeadline(_clock.GetTimestamp(), options.MaximumTime);
 
-        if (remainingBytes <= 0 || Stopwatch.GetTimestamp() >= deadline)
+        if (remainingBytes <= 0 || _clock.GetTimestamp() >= deadline)
             throw BudgetExceeded(identity.CanonicalPath, options, "before the header or first record could be read");
 
         using var reader = new SeparatedValuesUtf8Reader(
@@ -97,7 +97,8 @@ internal sealed class BoundedSeparatedValuesSchemaResolver : ISeparatedValuesSch
             (int)Math.Min(InferenceBufferSize, remainingBytes),
             remainingBytes,
             deadline,
-            request.CancellationToken);
+            request.CancellationToken,
+            _clock);
         reader.Prepare();
         if (reader.BudgetExhausted && reader.SkippedLineCount < request.SkipLines)
             throw BudgetExceeded(identity.CanonicalPath, options, "while skipping physical preamble lines");
@@ -105,7 +106,7 @@ internal sealed class BoundedSeparatedValuesSchemaResolver : ISeparatedValuesSch
         var declaredColumns = GetConcreteDeclaredColumns(request.DeclaredColumns);
         var contract = declaredColumns is not null
             ? ResolveDeclared(request, identity, reader, declaredColumns, identityBytes, started, options, dialect)
-            : ResolveSampled(request, identity, reader, identityBytes, started, acquisitionStarted, options, dialect);
+            : ResolveSampled(request, identity, reader, identityBytes, started, options, dialect);
         return SeparatedValuesStructuralSummaryCache.TryGet(identity, out var summary) &&
                summary.DataStartOffset == contract.DataStartOffset
             ? contract.WithStructuralSummary(summary)
@@ -221,76 +222,34 @@ internal sealed class BoundedSeparatedValuesSchemaResolver : ISeparatedValuesSch
         SeparatedValuesUtf8Reader reader,
         long identityBytes,
         long started,
-        long acquisitionStarted,
         SeparatedValuesInferenceOptions options,
         SeparatedValuesDialect dialect)
     {
         var builder = new StructuredSchemaBuilder(StructuredTypeConflictBehavior.WidenToString);
-        if (request.HasHeader)
-        {
-            var names = ReadAndDeclareHeader(identity.CanonicalPath, reader, builder, options);
-            return ContinueSample(
-                request,
-                identity,
-                reader,
-                builder,
-                names,
-                reader.NextRecordOffset,
-                0,
-                identityBytes,
-                started,
-                acquisitionStarted,
-                options,
-                dialect);
-        }
-
-        return ContinueSample(
-            request,
-            identity,
-            reader,
-            builder,
-            [],
-            reader.NextRecordOffset,
-            0,
-            identityBytes,
-            started,
-            acquisitionStarted,
-            options,
-            dialect);
-    }
-
-    private static SeparatedValuesSourceContract ContinueSample(
-        SeparatedValuesSchemaResolutionRequest request,
-        StructuredFileIdentity identity,
-        SeparatedValuesUtf8Reader reader,
-        StructuredSchemaBuilder builder,
-        List<string> names,
-        long dataStartOffset,
-        int inspectedRows,
-        long identityBytes,
-        long started,
-        long acquisitionStarted,
-        SeparatedValuesInferenceOptions options,
-        SeparatedValuesDialect dialect)
-    {
+        var names = request.HasHeader
+            ? ReadAndDeclareHeader(identity.CanonicalPath, reader, builder, options)
+            : [];
+        var dataStartOffset = reader.NextRecordOffset;
+        var inspectedRows = 0;
         var reachedEnd = false;
-        var deadline = CreateDeadline(acquisitionStarted, options.MaximumTime);
         var culture = SeparatedValuesValueConverter.GetCulture(dialect.CultureName);
 
-        while (inspectedRows < options.MaximumRows && Stopwatch.GetTimestamp() < deadline)
+        // A header establishes names only. Try the first buffered row even if setup
+        // took the entire time budget. The reader still checks every buffer refill.
+        do
         {
             if (!reader.TryRead(out var record))
             {
                 reachedEnd = !reader.BudgetExhausted;
+                if (!reachedEnd && inspectedRows == 0)
+                    throw BudgetExceeded(identity.CanonicalPath, options, "before the complete first record was read");
                 break;
             }
 
             ObserveRecord(record, request.HasHeader, names, builder, culture);
             inspectedRows++;
         }
-
-        if (!request.HasHeader && inspectedRows == 0 && reader.BudgetExhausted)
-            throw BudgetExceeded(identity.CanonicalPath, options, "before the complete first record was read");
+        while (inspectedRows < options.MaximumRows && !reader.DeadlineElapsed);
 
         var snapshot = MakeConservativelyNullable(
             SeparatedValuesFormat.NormalizeUnresolvedColumns(builder.Build(identity)));
@@ -557,9 +516,9 @@ internal sealed class BoundedSeparatedValuesSchemaResolver : ISeparatedValuesSch
             : FingerprintEdgeBytes * 2L;
     }
 
-    private static long CreateDeadline(long started, TimeSpan maximumTime)
+    private long CreateDeadline(long started, TimeSpan maximumTime)
     {
-        var timestampDelta = maximumTime.TotalSeconds * Stopwatch.Frequency;
+        var timestampDelta = maximumTime.TotalSeconds * _clock.TimestampFrequency;
         return timestampDelta >= long.MaxValue - started
             ? long.MaxValue
             : started + (long)timestampDelta;

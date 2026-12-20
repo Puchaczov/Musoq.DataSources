@@ -2,7 +2,6 @@
 
 using System;
 using System.Buffers;
-using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -19,6 +18,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
     private static readonly byte[] Utf8Bom = [0xef, 0xbb, 0xbf];
 
     private readonly CancellationToken _cancellationToken;
+    private readonly TimeProvider _clock = TimeProvider.System;
     private readonly long _deadlineTimestamp;
     private readonly long _maximumBytesRead;
     private readonly long _rangeEndOffset;
@@ -131,7 +131,8 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
         int initialBufferSize,
         long maximumBytesRead,
         long deadlineTimestamp,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TimeProvider clock)
         : this(
             path,
             dialect?.Separator ?? throw new ArgumentNullException(nameof(dialect)),
@@ -142,6 +143,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
             cancellationToken)
     {
         _dialect = dialect;
+        _clock = clock;
     }
 
     public SeparatedValuesUtf8Reader(
@@ -216,6 +218,8 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
 
     public bool BudgetExhausted => _budgetExhausted;
 
+    internal bool DeadlineElapsed => _deadlineTimestamp != long.MaxValue && _clock.GetTimestamp() >= _deadlineTimestamp;
+
     public int SkippedLineCount => _skippedLineCount;
 
     public long NextRecordOffset
@@ -270,7 +274,14 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
         while (true)
         {
             if (_state == ScanState.FieldStart && _recordStart == _scanOffset && TrySkipComment())
+            {
+                if (_budgetExhausted)
+                {
+                    record = default;
+                    return false;
+                }
                 continue;
+            }
 
             if (_useStrictFramingFastPath &&
                 _dialect.IsStrict &&
@@ -296,18 +307,10 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                         continue;
                     }
 
-                    if (special == (byte)'\n')
-                    {
-                        if (TryCompleteRecord(_scanOffset, 1, out record))
-                            return true;
-                        continue;
-                    }
-
-                    var terminatorLength = GetRecordEndingLength();
-                    if (terminatorLength == 0)
-                        throw InvalidData("A carriage return outside a quoted field must be followed by a line feed.");
-                    if (TryCompleteRecord(_scanOffset, terminatorLength, out record))
+                    if (TryCompleteRecord(special, out record))
                         return true;
+                    if (_budgetExhausted)
+                        return false;
                     continue;
                 }
             }
@@ -339,22 +342,8 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                             continue;
                         }
 
-                        if (value == (byte)'\n')
-                        {
-                            if (TryCompleteRecord(_scanOffset, 1, out record))
-                                return true;
-                            continue;
-                        }
-
-                        if (value == (byte)'\r')
-                        {
-                            var terminatorLength = GetRecordEndingLength();
-                            if (terminatorLength == 0)
-                                throw InvalidData("A carriage return outside a quoted field must be followed by a line feed.");
-                            if (TryCompleteRecord(_scanOffset, terminatorLength, out record))
-                                return true;
-                            continue;
-                        }
+                        if (value is (byte)'\n' or (byte)'\r')
+                            break;
 
                         _state = ScanState.Unquoted;
                         _scanOffset++;
@@ -371,22 +360,8 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                         if (_dialect.Quote.HasValue && value == _dialect.Quote.Value)
                             throw InvalidData("A quote may only appear at the beginning of a field.");
 
-                        if (value == (byte)'\n')
-                        {
-                            if (TryCompleteRecord(_scanOffset, 1, out record))
-                                return true;
-                            continue;
-                        }
-
-                        if (value == (byte)'\r')
-                        {
-                            var terminatorLength = GetRecordEndingLength();
-                            if (terminatorLength == 0)
-                                throw InvalidData("A carriage return outside a quoted field must be followed by a line feed.");
-                            if (TryCompleteRecord(_scanOffset, terminatorLength, out record))
-                                return true;
-                            continue;
-                        }
+                        if (value is (byte)'\n' or (byte)'\r')
+                            break;
 
                         _scanOffset++;
                         continue;
@@ -448,29 +423,25 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                             continue;
                         }
 
-                        if (value == (byte)'\n')
-                        {
-                            if (TryCompleteRecord(_scanOffset, 1, out record))
-                                return true;
-                            continue;
-                        }
-
-                        if (value == (byte)'\r')
-                        {
-                            var terminatorLength = GetRecordEndingLength();
-                            if (terminatorLength == 0)
-                                throw InvalidData("A carriage return outside a quoted field must be followed by a line feed.");
-                            if (TryCompleteRecord(_scanOffset, terminatorLength, out record))
-                                return true;
-                            continue;
-                        }
+                        if (value is (byte)'\n' or (byte)'\r')
+                            break;
 
                         throw InvalidData("Only a separator or record ending may follow a closing quote.");
 
                     default:
                         throw new InvalidOperationException($"Unsupported separated-values scanner state '{_state}'.");
                 }
+
+                if (TryCompleteRecord(value, out record))
+                    return true;
+                if (_budgetExhausted)
+                    return false;
+                break;
             }
+
+            // After a skipped blank record, check for a comment at the next record start.
+            if (_scanOffset < _bufferedLength)
+                continue;
 
             if (_budgetExhausted)
             {
@@ -569,6 +540,8 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                 {
                     if (terminatorOffset + 1 == _bufferedLength && !_endOfFile)
                         FillBuffer();
+                    if (_budgetExhausted)
+                        return false;
                     terminatorOffset = checked((int)(terminatorAbsoluteOffset - _bufferStartOffset));
                     if (terminatorOffset + 1 >= _bufferedLength ||
                         _buffer[terminatorOffset + 1] != (byte)'\n')
@@ -618,16 +591,20 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
         }
     }
 
-    private bool TryCompleteRecord(
-        int terminatorOffset,
-        int terminatorLength,
-        out SeparatedValuesUtf8Record record)
+    private bool TryCompleteRecord(byte terminator, out SeparatedValuesUtf8Record record)
     {
+        var terminatorLength = terminator == (byte)'\n' ? 1 : GetRecordEndingLength();
+        if (terminatorLength == 0)
+        {
+            record = default;
+            return false;
+        }
+
         var start = _recordStart;
-        var length = terminatorOffset - start;
+        var length = _scanOffset - start;
         if (length > _dialect.MaximumRecordBytes)
             throw InvalidData($"A separated-values record exceeds the {_dialect.MaximumRecordBytes:N0}-byte safety limit.");
-        var end = terminatorOffset + terminatorLength;
+        var end = _scanOffset + terminatorLength;
         _scanOffset = end;
         _recordStart = end;
         _state = ScanState.FieldStart;
@@ -651,19 +628,18 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
 
     private int GetRecordEndingLength()
     {
-        if (_dialect.RecordEndingMode == SeparatedValuesRecordEndingMode.Any)
+        if (_scanOffset + 1 == _bufferedLength && !_endOfFile)
         {
-            if (_scanOffset + 1 == _bufferedLength && !_endOfFile)
-                FillBuffer();
-            return _scanOffset + 1 < _bufferedLength && _buffer[_scanOffset + 1] == (byte)'\n'
-                ? 2
-                : 1;
+            FillBuffer();
+            if (_budgetExhausted)
+                return 0;
         }
 
-        if (_scanOffset + 1 == _bufferedLength && !_endOfFile)
-            FillBuffer();
-
-        return _scanOffset + 1 < _bufferedLength && _buffer[_scanOffset + 1] == (byte)'\n' ? 2 : 0;
+        if (_scanOffset + 1 < _bufferedLength && _buffer[_scanOffset + 1] == (byte)'\n')
+            return 2;
+        if (_dialect.RecordEndingMode == SeparatedValuesRecordEndingMode.Any)
+            return 1;
+        throw InvalidData("A carriage return outside a quoted field must be followed by a line feed.");
     }
 
     private bool TrySkipComment()
@@ -698,6 +674,8 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                 {
                     if (offset + 1 == _bufferedLength && !_endOfFile)
                         FillBuffer();
+                    if (_budgetExhausted)
+                        return true;
                     offset = checked((int)(terminatorAbsoluteOffset - _bufferStartOffset));
                     if (offset + 1 >= _bufferedLength || _buffer[offset + 1] != (byte)'\n')
                         throw InvalidData("A comment carriage return must be followed by a line feed.");
@@ -745,8 +723,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
 
         _cancellationToken.ThrowIfCancellationRequested();
 
-        if (_bytesRead >= _maximumBytesRead ||
-            (_deadlineTimestamp != long.MaxValue && Stopwatch.GetTimestamp() >= _deadlineTimestamp))
+        if (_bytesRead >= _maximumBytesRead || DeadlineElapsed)
         {
             _budgetExhausted = true;
             return;

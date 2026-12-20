@@ -21,8 +21,8 @@
 ## Schema contract
 
 - A concrete `TABLE` contract is authoritative. Metadata resolution reads only enough to map the header (or obtain the first headerless width); it does not infer declared types from data rows.
-- Direct dynamic sources infer from a bounded sample and stop at the first of 1 MiB, 4,096 complete data records, or 10 ms. The three limits are configurable with `separatedvalues.inference_max_bytes`, `separatedvalues.inference_max_rows`, and `separatedvalues.inference_max_time_ms`.
-- The time limit is cooperative between reads and records; a blocking filesystem read is not a hard real-time deadline. If a complete required header or first record does not fit, resolution fails with guidance to provide a typed `TABLE` contract or increase the limits.
+- Dynamic sources default to 1 MiB, 4,096 complete data records and a cooperative 10 ms deadline. Configure these limits with `separatedvalues.inference_max_bytes`, `separatedvalues.inference_max_rows` and `separatedvalues.inference_max_time_ms`.
+- Inference must observe a complete data record or confirm end of input. It may finish the first buffered record after the deadline. Check the deadline before each read and each subsequent record. Report budget exhaustion if a required header or the first data record cannot be completed. A genuine header-only file has string columns and zero rows.
 - Sampled value columns are conservatively nullable. A later value that contradicts a sampled type fails with file, row, column, expected type, and observed token; types never widen during execution.
 - UTF-8 BOM is accepted; other encodings and malformed UTF-8 are rejected.
 - `skipLines` skips physical preamble lines before header or data parsing.

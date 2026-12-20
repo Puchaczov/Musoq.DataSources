@@ -19,10 +19,21 @@ For another ASCII delimiter, select it explicitly:
 from separatedvalues.delimited('data.psv', '|', true, 0)
 ```
 
-Delimiter and header detection are never guessed. A concrete `TABLE` contract
-is authoritative; dynamic sources inspect only a bounded sample (1 MiB, 4,096
-records, or 10 ms by default). Headerless contracts bind names by source
-ordinal, while dynamic headerless sources use `Column1`, `Column2`, and so on.
+Specify the delimiter and whether the file has a header. Use a typed `TABLE`
+contract when column types must stay fixed. For headerless files, the contract
+binds names by position. Without a contract, headerless columns are named
+`Column1`, `Column2`, and so on.
+
+Dynamic inference samples up to 1 MiB or 4,096 data records with a cooperative
+10 ms deadline by default. It can finish the first data record after the
+deadline if the record is already buffered. A file containing only a header
+has string columns and zero rows.
+
+After reading any required header, the provider must sample a complete row
+or confirm that the file has no data rows. If the budget runs out before
+either is possible, increase `separatedvalues.inference_max_bytes` or
+`separatedvalues.inference_max_time_ms`. A typed `TABLE` skips value inference
+and uses the header or the first headerless row to check the file's structure.
 
 The generic source can opt into quote, escape, trimming, comments, null-token,
 culture, record-ending, and buffer limits through the documented

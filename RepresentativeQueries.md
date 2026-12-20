@@ -221,7 +221,7 @@ also needs exact locations.
 ## 📊 CSV/Separated Values (`separatedvalues`)
 
 ### Basic CSV Query with Aggregation
-Aggregate a dynamically sampled 1BRC-shaped file. `Temperature` is inferred as a numeric column from at most 1 MiB, 4,096 complete records, or 10 ms of input; a contradictory value later in the scan is reported as schema drift.
+Use this query when the sampled `Temperature` values are numeric. A later value that contradicts the inferred type causes a schema drift error.
 
 ```sql
 select
@@ -252,16 +252,16 @@ Read CSV with explicit column types for deterministic handling. A coupled `TABLE
 
 ```sql
 table Employees {
-   Id 'System.Int32',
-   Name 'System.String',
-   Salary 'System.Decimal'
+   Id: int,
+   Name: string,
+   Salary: decimal
 };
 couple separatedvalues.comma with table Employees as SourceOfEmployees;
 select Id, Name, Salary from SourceOfEmployees('./employees.csv', true, 0)
 where Salary > 50000
 ```
 
-Dynamic inference limits can be raised for an individual query with the runtime settings `separatedvalues.inference_max_bytes`, `separatedvalues.inference_max_rows`, and `separatedvalues.inference_max_time_ms`. The time limit is cooperative between filesystem reads rather than a hard I/O deadline.
+Dynamic inference defaults to 1 MiB, 4,096 data records and a cooperative 10 ms deadline. It can finish the first buffered record after the deadline. If the budget expires before the provider can read the required header and either sample a complete row or confirm end of input, increase `separatedvalues.inference_max_bytes` or `separatedvalues.inference_max_time_ms`. Adjust `separatedvalues.inference_max_rows` to change how many complete rows the sample can include.
 
 ---
 
