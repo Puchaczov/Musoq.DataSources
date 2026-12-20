@@ -36,6 +36,8 @@ public sealed class DiagnosticsModule : ICommandModule
                         or "Use a .midx output path."
                         or "Index the original capture."
                         or "Choose a different output file."
+                        or "Use --preset full or profile."
+                        or "The profile preset requires a .nettrace capture."
                 } => ex.Message,
                 FileNotFoundException => "Capture file not found.",
                 IOException { Message: "Output exists. Choose another file or use --overwrite." } =>
@@ -70,6 +72,8 @@ public sealed class DiagnosticsModule : ICommandModule
                     var overwrite = command
                         .Flag("--overwrite")
                         .Description("Replace an existing index after success.");
+                    var preset = command.Option("--preset", "full")
+                        .Description("Index all relations (full) or profiling observations (profile).");
                     var field = command
                         .OptionList<string>("--payload")
                         .Description("Include provider:event:field. Repeat for more fields.");
@@ -88,16 +92,23 @@ public sealed class DiagnosticsModule : ICommandModule
                                         "Use --payload provider:event:field."
                                     ),
                                 }).Distinct().ToArray();
+                                var profile = preset.Get(context.Values) switch
+                                {
+                                    "full" => false,
+                                    "profile" => true,
+                                    _ => throw new ArgumentException("Use --preset full or profile."),
+                                };
                                 var payloads = Store.IndexSelected(
                                     path,
                                     target,
                                     overwrite.Get(context.Values),
                                     selections,
-                                    token
+                                    token,
+                                    profile
                                 );
                                 await context.StandardOutput.WriteLineAsync(
                                     JsonSerializer.Serialize(
-                                        new { output = target, version = Store.Version, payloads }
+                                        new { output = target, version = profile ? Store.ProfileVersion : Store.Version, payloads }
                                     )
                                 );
                                 return 0;
@@ -118,6 +129,9 @@ public sealed class DiagnosticsModule : ICommandModule
                                 var info = new
                                 {
                                     fingerprint = db.Fingerprint,
+                                    preset = db.Profile ? "profile" : "full",
+                                    retained = db.Retained,
+                                    markerEventsOnly = db.Profile && db.IncludeMarkers,
                                     counts = db.Counts(),
                                     payloads = db.Coverage,
                                     traces = db.Rows<TraceRow>(Relation.Find("traces")),

@@ -19,18 +19,8 @@ internal sealed class ExecutionReader(string id, Store db)
     {
         int pid = e.ProcessID,
             tid = e.ThreadID;
-        if (expand && stack != null && BeginStack((int)stack.CallStackIndex))
-        {
-            var key = (int)stack.CallStackIndex;
-            int depth = 0;
-            for (var frame = stack; frame != null; frame = frame.Caller)
-            {
-                var code = frame.CodeAddress;
-                int? methodId = code.Method == null ? null : (int)code.Method.MethodIndex;
-                Frame(key, depth++, methodId, code.ModuleName, code.FullMethodName, code.Address);
-            }
-            EndStack(key, depth);
-        }
+        if (expand)
+            Expand(stack);
         switch (e)
         {
             case Microsoft.Diagnostics.Tracing.Parsers.Kernel.SampledProfileTraceData:
@@ -76,6 +66,22 @@ internal sealed class ExecutionReader(string id, Store db)
             case MethodLoadUnloadVerboseTraceData end when e.EventName == "Method/LoadVerbose":
                 Stop(pid, end.ClrInstanceID, end.MethodID, tid, end.ModuleID, time);
                 break;
+        }
+    }
+
+    internal void Expand(TraceCallStack? stack)
+    {
+        if (stack != null && BeginStack((int)stack.CallStackIndex))
+        {
+            var key = (int)stack.CallStackIndex;
+            int depth = 0;
+            for (var frame = stack; frame != null; frame = frame.Caller)
+            {
+                var code = frame.CodeAddress;
+                int? methodId = code.Method == null ? null : (int)code.Method.MethodIndex;
+                Frame(key, depth++, methodId, code.ModuleName, code.FullMethodName, code.Address);
+            }
+            EndStack(key, depth);
         }
     }
 
@@ -155,7 +161,7 @@ internal sealed class ExecutionReader(string id, Store db)
 
     internal void Finish()
     {
-        if (!_cpu)
+        if (!_cpu && !db.Profile)
             db.Add(
                 "diagnostics",
                 new DiagnosticRow(

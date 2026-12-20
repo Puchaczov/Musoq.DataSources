@@ -75,6 +75,11 @@ for p in test.nettrace baseline.midx; do
     dotnet "$bench" measure "$p" gcPauses > timing
     grep -E '^SCAN (raw|index)( [0-9]+){6}$' timing >&3
 done
+stage=profile
+capture profile 12 --async
+dotnet "$bench" compare-profile profile.nettrace > profile.metrics
+grep -E '^PROFILE (full|compact)\.midx( [0-9]+){6}$' profile.metrics >&3
+rm profile.nettrace
 stage=tests
 coverage=$4
 for project in Tests CommandLineArguments.Tests; do

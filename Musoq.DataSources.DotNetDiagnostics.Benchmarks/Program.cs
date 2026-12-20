@@ -74,6 +74,49 @@ if (args is ["report", var suite])
     return;
 }
 
+if (args is ["compare-profile", var capture])
+{
+    foreach (var profile in new[] { false, true })
+    {
+        var target = profile ? "compact.midx" : "full.midx";
+        long peak = 0, etlx = 0;
+        using var cancel = new CancellationTokenSource();
+        var sampler = Task.Run(async () =>
+        {
+            while (!cancel.IsCancellationRequested)
+            {
+                try
+                {
+                    long temp = Directory.EnumerateDirectories(Path.GetTempPath(), "musoq-events-*")
+                        .SelectMany(dir => Directory.EnumerateFiles(dir)).Sum(f => new FileInfo(f).Length);
+                    etlx = Math.Max(etlx, temp);
+                    peak = Math.Max(peak, temp + Directory.EnumerateFiles(".", target + "-*")
+                        .Sum(f => new FileInfo(f).Length));
+                }
+                catch (IOException) { /* Staging and conversion files can disappear between samples. */ }
+                await Task.Delay(10);
+            }
+        });
+        var timer = Stopwatch.StartNew();
+        Store.IndexSelected(capture, target, false, [], default, profile);
+        timer.Stop();
+        cancel.Cancel();
+        await sampler;
+        using var db = Store.Read(target, default);
+        var samples = Relation.Find("threadSamples");
+        var n = db.Rows<SampleRow>(samples).Count();
+        var warm = Stopwatch.StartNew();
+        for (int i = 0; i < 5; i++)
+            if (db.Rows<SampleRow>(samples).Count() != n)
+                throw new InvalidDataException();
+        warm.Stop();
+        Console.WriteLine($"PROFILE {target} {db.Bytes} {timer.ElapsedMilliseconds} {peak} {etlx} {warm.Elapsed.Ticks / 50} {n}");
+        db.Dispose();
+        File.Delete(target);
+    }
+    return;
+}
+
 if (args is ["index", var original, var destination])
 {
     Store.Index(original, destination, false, null, default);

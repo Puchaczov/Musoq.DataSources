@@ -22,6 +22,46 @@ public sealed class ScopedRecipeTests
     }
 
     [TestMethod]
+    public void ProfilePreservesReachableFramesAndScopedReports()
+    {
+        var folder = Environment.GetEnvironmentVariable("MUSOQ_TEST_CAPTURE");
+        if (folder == null)
+            Assert.Inconclusive("Requires controlled Docker capture.");
+        using var fixture = new Fixture();
+        var profile = fixture.FilePath("profile.midx");
+        var full = Path.Combine(folder, "baseline.midx");
+        Store.IndexSelected(Path.Combine(folder, "test.nettrace"), profile, false, [], default, true);
+        using var a = Store.Read(full, default);
+        using var b = Store.Read(profile, default);
+        Assert.IsTrue(b.Profile);
+        Assert.IsTrue(b.Bytes < a.Bytes);
+        Assert.IsFalse(b.Counts().ContainsKey("events"));
+        Assert.ThrowsException<Musoq.Evaluator.Exceptions.QueryExecutionException>(() =>
+            Fixture.Query($"select e.EventName from dotnet.events(r'{profile}') e"));
+        foreach (var relation in new[] { "threadSamples", "allocations", "activities", "gcPauses" })
+        {
+            var left = Fixture.Query($"select * from dotnet.{relation}(r'{full}') s");
+            var right = Fixture.Query($"select * from dotnet.{relation}(r'{profile}') s");
+            CollectionAssert.AreEquivalent(left.Select(r => System.Text.Json.JsonSerializer.Serialize(r)).ToArray(),
+                right.Select(r => System.Text.Json.JsonSerializer.Serialize(r)).ToArray());
+        }
+        var ids = new[] { "threadSamples", "allocations", "activities" }
+            .SelectMany(a.StackIds).ToHashSet();
+        CollectionAssert.AreEquivalent(
+            a.Rows<FrameRow>(Relation.Find("stackFrames")).Where(f => ids.Contains(f.StackId)).ToArray(),
+            b.Rows<FrameRow>(Relation.Find("stackFrames")).ToArray());
+        var request = a.Rows<SpanRow>(Relation.Find("activities")).First(s => s.OperationName == "Request");
+        foreach (var name in new[] { "activity-windows", "window-leaves", "window-inclusive",
+            "window-allocations", "window-pauses" })
+        {
+            string[] Report(string path) => Run(name, path, request.TraceId, request.ProcessId,
+                request.StartUs, request.EndUs, request.ActivityId!).Select(r =>
+                    System.Text.Json.JsonSerializer.Serialize(r)).ToArray();
+            CollectionAssert.AreEquivalent(Report(full), Report(profile), name);
+        }
+    }
+
+    [TestMethod]
     public void ScopedRecipesAgreeWithRealTraceWindows()
     {
         var folder = Environment.GetEnvironmentVariable("MUSOQ_TEST_CAPTURE");

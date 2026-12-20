@@ -89,7 +89,7 @@ internal static class TraceReader
                     var tid = e.ThreadID;
                     var stack = needStack ? e.CallStack() : null;
                     int? sid = stack == null ? null : (int)stack.CallStackIndex;
-                    if (execute)
+                    if (execute && !store.Profile)
                         execution.Read(e, stack, time, stacks);
                     if (memoryEvents)
                         memory.Read(e, time);
@@ -98,7 +98,8 @@ internal static class TraceReader
                     long index = (long)e.EventIndex;
                     var provider = e.ProviderName;
                     var name = e.EventName;
-                    if (events)
+                    var marker = store.Profile && store.IncludeMarkers && selected.Contains((provider, name));
+                    if (events && (!store.Profile || marker))
                         store.Add(
                             "events",
                             new EventRow(
@@ -171,6 +172,18 @@ internal static class TraceReader
                                 break;
                         }
                 }
+            if (store.Profile)
+            {
+                // Expand only stacks actually referenced by retained observations.
+                foreach (var table in new[] { "threadSamples", "allocations", "activities" })
+                {
+                    foreach (var key in store.StackIds(table))
+                    {
+                        store.Token.ThrowIfCancellationRequested();
+                        execution.Expand(log.CallStacks[(CallStackIndex)key]);
+                    }
+                }
+            }
             if (execute || target == "modules")
                 execution.Complete(log);
             if (memoryEvents)

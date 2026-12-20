@@ -25,6 +25,8 @@ public sealed class IndexLifecycleTests
     [DataRow("drop table metadata")]
     [DataRow("delete from metadata")]
     [DataRow("update metadata set version=100")]
+    [DataRow("update metadata set version=2")]
+    [DataRow("update metadata set version=2; create table retained(name text); insert into retained values ('events')")]
     [DataRow("update metadata set version=null")]
     [DataRow("update metadata set heap=7")]
     [DataRow("update metadata set fingerprint=null")]

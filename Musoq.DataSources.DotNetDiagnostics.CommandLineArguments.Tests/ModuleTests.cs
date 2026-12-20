@@ -29,6 +29,7 @@ public sealed class ModuleTests
     }
 
     [DataTestMethod]
+    [DataRow("index", "--preset")]
     [DataRow("index", "--output")]
     [DataRow("index", "--payload")]
     [DataRow("index", "--overwrite")]
@@ -197,6 +198,26 @@ public sealed class ModuleTests
         var inspect = await Run("inspect", output);
         using var receipt = JsonDocument.Parse(inspect.Output);
         Assert.AreEqual(items.GetRawText(), receipt.RootElement.GetProperty("payloads").GetRawText());
+    }
+
+    [TestMethod]
+    public async Task ProfileRetainsSelectedExecutionMarkers()
+    {
+        var folder = Environment.GetEnvironmentVariable("MUSOQ_TEST_CAPTURE");
+        if (folder == null)
+            Assert.Inconclusive("Requires controlled Docker capture.");
+        var file = PathOf("profile.midx");
+        var result = await Run("index", Path.Combine(folder, "test.nettrace"), "--output", file,
+            "--preset", "profile", "--payload", "Diagnostics-Workload:Request/Stop:executionId",
+            "--payload", "Diagnostics-Workload:Request/Stop:status");
+        Assert.AreEqual(0, result.Exit, result.Error);
+        using var receipt = JsonDocument.Parse((await Run("inspect", file)).Output);
+        var root = receipt.RootElement;
+        Assert.AreEqual("profile", root.GetProperty("preset").GetString());
+        Assert.IsTrue(root.GetProperty("markerEventsOnly").GetBoolean());
+        Assert.AreEqual(2, root.GetProperty("counts").GetProperty("events").GetInt32());
+        Assert.AreEqual(4, root.GetProperty("counts").GetProperty("eventPayloads").GetInt32());
+        Assert.IsFalse(root.GetProperty("counts").TryGetProperty("jit", out _));
     }
 
     [TestMethod]

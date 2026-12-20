@@ -125,7 +125,7 @@ internal sealed partial class Store : IDisposable
 
     internal string? Target { get; private set; }
 
-    internal bool Wants(string name) => Target == null || Target == name;
+    internal bool Wants(string name) => Retains(name) && (Target == null || Target == name);
 
     internal static Store Read(
         string path,
@@ -166,12 +166,22 @@ internal sealed partial class Store : IDisposable
         }
     }
 
+    internal IEnumerable<int> StackIds(string table)
+    {
+        using var cmd = Command($"select distinct StackId from [{table}] where StackId is not null");
+        using var rows = cmd.ExecuteReader();
+        while (rows.Read())
+            yield return rows.GetInt32(0);
+    }
+
     internal long DecodedRows { get; private set; }
     internal long Frames { get; private set; }
     internal long Objects { get; private set; }
 
     internal void Add(string name, object row)
     {
+        if (!Retains(name))
+            return;
         DecodedRows++;
         if (name == "stackFrames")
             Frames++;

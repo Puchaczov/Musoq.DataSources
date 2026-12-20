@@ -77,6 +77,25 @@ from #dotnet.eventPayloads('capture.nettrace', 'Diagnostics-Workload', 'Operatio
 take 10
 ```
 
+## Choose a profiling index
+
+Use `musoq dotnet index capture.nettrace --output capture.midx --preset profile`
+for sampled thread hotspots, allocation sites, activities and GC pauses. The
+profile keeps trace, process, thread and module metadata, capture diagnostics
+and the stacks and methods reached by these observations. Use the default
+`--preset full` for heap dumps, complete event history and other relations.
+
+Add `--payload` selectors for execution markers. A profile then includes only
+the selected fields and event headers for the selected provider/event pairs.
+Check `markerEventsOnly` in inspect before using event counts. Queries over
+these partial headers produce `DOTNET.MarkerEventsOnly`.
+
+Inspect lists available relations in `retained`. A zero in `counts` means the
+relation was indexed with no rows. An omitted relation produces
+`DOTNET.NotIndexed` in SQL. Rebuild from the trace using the full preset for
+that data. Profiling indexes use format version 2. Use a full index for readers
+that accept only version 1. Both formats require temporary conversion space.
+
 ## Profile one execution or phase
 
 Start with `musoq dotnet inspect capture.midx`. Use the trace fingerprint as

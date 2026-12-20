@@ -6,6 +6,21 @@ namespace Musoq.DataSources.DotNetDiagnostics.Reader;
 internal sealed partial class Store
 {
     internal const int Version = 1;
+    internal const int ProfileVersion = 2;
+    internal bool Profile { get; private set; }
+    internal bool IncludeMarkers { get; private set; }
+    internal int IndexVersion => Profile ? ProfileVersion : Version;
+
+    internal bool Retains(string name) => !Profile || name switch
+    {
+        "traces" or "processes" or "threads" or "diagnostics" or "threadSamples"
+            or "allocations" or "activities" or "gcPauses" or "stacks"
+            or "stackFrames" or "methods" or "modules" => true,
+        "events" or "eventPayloads" => IncludeMarkers,
+        _ => false,
+    };
+
+    internal string[] Retained => Relation.All.Select(r => r.Name).Where(Retains).ToArray();
     internal string Fingerprint { get; private set; } = "";
     internal bool IsHeap { get; private set; }
 
@@ -19,7 +34,8 @@ internal sealed partial class Store
         => IndexSelected(path, output, overwrite, fields == null ? [] : [fields], token);
 
     internal static PayloadCoverage[] IndexSelected(
-        string path, string output, bool overwrite, Selection[] fields, CancellationToken token)
+        string path, string output, bool overwrite, Selection[] fields, CancellationToken token,
+        bool profile = false)
     {
         if (path.EndsWith(".midx", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Index the original capture.");
@@ -31,9 +47,13 @@ internal sealed partial class Store
             )
         )
             throw new ArgumentException("Choose a different output file.");
+        if (profile && !path.EndsWith(".nettrace", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The profile preset requires a .nettrace capture.");
         PayloadCoverage[] result = [];
         WriteIndex(output, overwrite, token, db =>
         {
+            db.Profile = profile;
+            db.IncludeMarkers = fields.Length > 0;
             db.Decode(path, fields.Distinct().ToArray());
             result = db.Coverage ?? [];
             db.Execute("create table payloadCoverage(provider text,event text,field text,matched integer,hint text)");
@@ -77,7 +97,7 @@ internal sealed partial class Store
             using (var db = new Store(staged, false, false, token))
             {
                 populate(db);
-                foreach (var r in Relation.All)
+                foreach (var r in Relation.All.Where(r => db.Retains(r.Name)))
                 foreach (var f in r.Fields)
                 {
                     if (
@@ -106,7 +126,13 @@ internal sealed partial class Store
                     "create table metadata(version integer, fingerprint text, heap integer)"
                 );
                 using var meta = db.Command("insert into metadata values (@v,@hash,@heap)");
-                meta.Parameters.AddWithValue("@v", Version);
+                if (db.Profile)
+                {
+                    db.Execute("create table retained(name text primary key)");
+                    foreach (var name in db.Retained)
+                        db.Execute($"insert into retained values ('{name}')");
+                }
+                meta.Parameters.AddWithValue("@v", db.IndexVersion);
                 meta.Parameters.AddWithValue("@hash", db.Fingerprint);
                 meta.Parameters.AddWithValue("@heap", db.IsHeap);
                 meta.ExecuteNonQuery();
@@ -164,16 +190,32 @@ internal sealed partial class Store
             """
         );
         using var reader = meta.ExecuteReader();
-        if (!reader.Read() || reader.GetInt64(0) != Version)
+        if (!reader.Read() || reader.GetInt64(0) is not (Version or ProfileVersion))
             throw new InvalidDataException(
                 "Unsupported or incomplete index. Rebuild from the original capture."
             );
+        Profile = reader.GetInt64(0) == ProfileVersion;
         Fingerprint = reader.GetString(1);
         IsHeap = reader.GetBoolean(2);
         reader.Close();
+        if (Profile)
+        {
+            using var retained = Command("select name from retained");
+            using var names = retained.ExecuteReader();
+            var actual = new HashSet<string>();
+            while (names.Read())
+                actual.Add(names.GetString(0));
+            IncludeMarkers = actual.Contains("eventPayloads");
+            if (IsHeap || !actual.SetEquals(Retained))
+                throw new InvalidDataException("Invalid profiling index coverage.");
+        }
         using var check = Command("select count(*) from sqlite_schema where type='table' and name='payloadCoverage'");
         if ((long)check.ExecuteScalar()! == 0)
+        {
+            if (Profile)
+                throw new InvalidDataException("Missing profiling index coverage.");
             return;
+        }
         using var query = Command("select provider,event,field,matched,hint from payloadCoverage");
         using var rows = query.ExecuteReader();
         var items = new List<PayloadCoverage>();
@@ -183,6 +225,8 @@ internal sealed partial class Store
             items.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2),
                 rows.GetInt64(3), rows.IsDBNull(4) ? null : rows.GetString(4)));
         }
+        if (Profile && IncludeMarkers != (items.Count > 0))
+            throw new InvalidDataException("Inconsistent marker coverage.");
         Coverage = items.ToArray();
     }
 
@@ -198,6 +242,7 @@ internal sealed partial class Store
         var counts = new Dictionary<string, long>();
         foreach (var r in Relation.All)
         {
+            if (!Retains(r.Name)) continue;
             using var cmd = Command($"select count(*) from [{r.Name}]");
             counts[r.Name] = (long)cmd.ExecuteScalar()!;
         }

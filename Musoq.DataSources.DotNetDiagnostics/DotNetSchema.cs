@@ -825,6 +825,10 @@ public sealed class DotNetSchema : SchemaBase
                         context.ReportWarning(new DataSourceDiagnostic(
                             "DOTNET.PayloadNotMaterialized", "index", DataSourceDiagnosticSeverity.Warning,
                             "This field was not indexed. Rebuild from the capture with the matching --payload selector."));
+                    if (store.Profile && relation.Name == "events")
+                        context.ReportWarning(new DataSourceDiagnostic(
+                            "DOTNET.MarkerEventsOnly", "index", DataSourceDiagnosticSeverity.Warning,
+                            "This profile contains only event headers selected by --payload."));
                     var warned = new HashSet<string>();
                     foreach (var warning in store.Rows<DiagnosticRow>(Relation.Find("diagnostics")))
                     {
@@ -930,6 +934,17 @@ public sealed class DotNetSchema : SchemaBase
         private Store Open(CancellationToken token)
         {
             var store = Store.Read(path, token, selection, relation);
+            if (!store.Retains(relation.Name))
+            {
+                store.Dispose();
+                throw new DataSourceException(new DataSourceDiagnostic(
+                    "DOTNET.NotIndexed", "index", "The requested relation was not indexed.",
+                    new DataSourceDiagnosticOptions
+                    {
+                        FailureKind = DataSourceFailureKind.InvalidInput,
+                        SuggestedFixes = ["Rebuild a full index from the original capture."],
+                    }));
+            }
             if (relation.Name == "diagnostics" || relation.Heap == store.IsHeap)
                 return store;
             store.Dispose();
