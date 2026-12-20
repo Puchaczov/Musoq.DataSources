@@ -77,6 +77,45 @@ from #dotnet.eventPayloads('capture.nettrace', 'Diagnostics-Workload', 'Operatio
 take 10
 ```
 
+## Profile one execution or phase
+
+Start with `musoq dotnet inspect capture.midx`. Use the trace fingerprint as
+`trace` and the target process ID as `pid`. Check loss and incomplete interval
+diagnostics first. Open spans are excluded. Use a known window for an older
+trace without markers.
+
+1. If you have an execution ID, run [execution markers](execution-markers.sql)
+   with `capture`, `trace`, `pid`, `provider`, `eventName`, `field` and `execution`.
+   Use the same exact selector at index creation. Run for both start and stop
+   names when the ID is only in the payload. Pair only unambiguous records in
+   the same process, provider and operation.
+2. With a header activity ID, pass `activity` to [activity windows](activity-windows.sql)
+   alongside `capture`, `trace` and `pid`. Select the desired interval from the
+   activity and its direct children. Compare Compile and Execute by running
+   the same report once per phase.
+3. Bind `startUs` and `endUs` to the chosen trace-relative microseconds. The
+   window includes its start and excludes its end. For example, from this
+   directory in PowerShell, substitute your process ID and bounds.
+
+```powershell
+$path = (Resolve-Path ./capture.midx).Path
+$info = musoq dotnet inspect $path | ConvertFrom-Json
+$params = @{capture=$path; trace=$info.fingerprint; pid=1234; startUs=1000; endUs=8000} | ConvertTo-Json -Compress
+musoq run ./window-leaves.sql --from-file --params-json $params
+```
+
+| Report | Interpretation |
+|---|---|
+| [Leaf methods](window-leaves.sql) | Depth-zero frames for managed thread samples. Null symbols include unknown stacks. |
+| [Inclusive methods](window-inclusive.sql) | Each sampled stack contributes once per method even under recursion. Duplicate samples remain separate. |
+| [Allocation types and sites](window-allocations.sql) | Allocation ticks grouped by type and leaf site. Byte totals are estimates. |
+| [GC pauses](window-pauses.sql) | Each pause contributes only its intersection with the window. |
+
+These reports measure process and time overlap. Concurrent requests can share
+the same observations. Avoid attributing them exclusively to an execution or
+adding totals across overlapping windows. Managed thread samples measure
+sampled thread time. Use `dotnet.cpuSamples` separately for kernel CPU samples.
+
 ## Choose a query
 
 | Question | Query | Interpretation |

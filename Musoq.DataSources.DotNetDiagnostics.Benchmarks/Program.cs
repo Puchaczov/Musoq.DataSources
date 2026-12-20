@@ -162,6 +162,22 @@ while (watch.Elapsed < TimeSpan.FromSeconds(args.Length == 0 ? 5 : int.Parse(arg
     events.OperationStop(round++);
     Thread.Sleep(25);
 }
+if (args.Contains("--async"))
+{
+    var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    async Task Request(string id, string outcome)
+    {
+        events.RequestStart(id);
+        await gate.Task;
+        HotLoop();
+        events.RequestStop(id, outcome);
+    }
+
+    var first = Request("one", "ok");
+    var second = Request("two", "canceled");
+    gate.SetResult();
+    await Task.WhenAll(first, second);
+}
 GC.KeepAlive(retained);
 GC.KeepAlive(events);
 
@@ -193,6 +209,12 @@ sealed record Sample(int Id, byte[] Payload);
 sealed class Workload : EventSource
 {
     internal static readonly Workload Log = new();
+
+    [Event(7, Opcode = EventOpcode.Start)]
+    public void RequestStart(string executionId) => WriteEvent(7, executionId);
+
+    [Event(8, Opcode = EventOpcode.Stop)]
+    public void RequestStop(string executionId, string status) => WriteEvent(8, executionId, status);
 
     [Event(3, Opcode = EventOpcode.Start)]
     public void CompileStart(string scenario) => WriteEvent(3, scenario);
