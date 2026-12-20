@@ -902,29 +902,44 @@ internal static class SearchRegexScanner
     internal static void AppendPhysicalRecordMatches(
         Regex regex,
         string patternId,
-        string record,
+        ReadOnlySpan<char> record,
         List<SearchCharCoordinate>? coordinates,
         long sourceStart,
         long lineNumber,
         long? lineByteOffset,
         bool wholeWord,
         bool retainMatchText,
-        bool retainCaptures,
+        string? captureInput,
         List<MatchSpan> matchSpans,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(regex);
         ArgumentException.ThrowIfNullOrEmpty(patternId);
-        ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(matchSpans);
 
-        var captureGroups = retainCaptures
-            ? GetCaptureGroups(regex)
-            : null;
         try
         {
             Testing.SearchTestHooks.Measure("regex");
-            foreach (var match in AcceptedMatches(regex, record, wholeWord, cancellationToken))
+            if (captureInput is null)
+            {
+                var matches = new SpanMatches(regex, record, wholeWord);
+                while (matches.MoveNext(cancellationToken))
+                {
+                    var match = matches.Current;
+                    TryCreateByteRange(coordinates, record.Length, match.Index, match.Length, lineByteOffset,
+                        out var offset, out var length);
+                    matchSpans.Add(new MatchSpan(checked(sourceStart + match.Index), match.Length,
+                        lineNumber, match.Index, offset, length)
+                    {
+                        PatternId = patternId,
+                        MatchText = retainMatchText ? record.Slice(match.Index, match.Length).ToString() : null
+                    });
+                }
+                return;
+            }
+
+            var captureGroups = GetCaptureGroups(regex);
+            foreach (var match in AcceptedMatches(regex, captureInput, wholeWord, cancellationToken))
             {
                 var span = new MatchSpan(
                     checked(sourceStart + match.Index),

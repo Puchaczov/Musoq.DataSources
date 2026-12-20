@@ -71,7 +71,8 @@ internal static class SearchManyMixedScan
         SearchCharBuffer buffer,
         SearchContextOptions? context,
         bool retainContext,
-        Action? blockCompleted = null)
+        Action? blockCompleted = null,
+        bool retainByteCoordinates = true)
     {
         ArgumentException.ThrowIfNullOrEmpty(filePath);
         ArgumentNullException.ThrowIfNull(plan);
@@ -81,7 +82,7 @@ internal static class SearchManyMixedScan
 
         ISearchTextMatcher matcher = plan.RegexPatterns.Length == 0
             ? new SearchManyLiteralMatcher(plan.LiteralPlan!, retainMatchText)
-            : new MixedMatcher(plan, retainMatchText, retainCaptures);
+            : new MixedMatcher(plan, retainMatchText, retainCaptures, retainByteCoordinates);
         var sink = new CallbackSink(
             matchBatchFound,
             retainContext && context is { IsEnabled: true },
@@ -302,8 +303,8 @@ internal static class SearchManyMixedScan
         private readonly SearchValues<string>? _prefixes;
         private readonly bool _retainMatchText;
         private readonly bool _retainCaptures;
-        private readonly StringBuilder _line = new();
-        private readonly List<SearchCharCoordinate> _lineCoordinates = [];
+        private readonly ArrayBufferWriter<char> _line = new();
+        private readonly List<SearchCharCoordinate>? _lineCoordinates;
         private readonly List<MatchSpan> _regexSpans = [];
         private long _lineNumber;
         private long _lineStart;
@@ -312,8 +313,10 @@ internal static class SearchManyMixedScan
         public MixedMatcher(
             SearchManyMixedPlan plan,
             bool retainMatchText,
-            bool retainCaptures)
+            bool retainCaptures,
+            bool retainByteCoordinates)
         {
+            _lineCoordinates = retainByteCoordinates || retainCaptures ? [] : null;
             _literalMatcher = plan.LiteralPatterns.Count == 0
                 ? null
                 : new SearchManyLiteralMatcher(
@@ -329,8 +332,8 @@ internal static class SearchManyMixedScan
         public void Reset()
         {
             _literalMatcher?.Reset();
-            _line.Clear();
-            _lineCoordinates.Clear();
+            _line.ResetWrittenCount();
+            _lineCoordinates?.Clear();
             _regexSpans.Clear();
             _lineNumber = 1;
             _lineStart = 0;
@@ -356,43 +359,37 @@ internal static class SearchManyMixedScan
                     cancellationToken);
             }
 
-            for (var index = 0; index < block.Length; index++)
+            var mapped = coordinates.Length == block.Length;
+            while (!block.IsEmpty)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var character = block[index];
-                var coordinate = coordinates.Length == block.Length
-                    ? coordinates[index]
-                    : default;
-                if (_line.Length == 0)
-                {
-                    _lineByteOffset = coordinate.IsMapped
-                        ? coordinate.ByteOffset
-                        : null;
-                }
-
-                if (character == '\n')
-                {
-                    CompleteRegexLine(spans, cancellationToken);
-                    _line.Clear();
-                    _lineCoordinates.Clear();
-                    _lineNumber = checked(_lineNumber + 1);
-                    _lineStart = checked(_lineStart + 1);
-                    _lineByteOffset = coordinate.IsMapped && coordinate.CanEnd
-                        ? coordinate.ByteEndExclusive
-                        : null;
-                    continue;
-                }
-
-                if (_line.Length >= MaximumRegexPhysicalRecordLength)
-                {
+                var newline = block.IndexOf('\n');
+                var length = newline < 0 ? block.Length : newline;
+                if (length > MaximumRegexPhysicalRecordLength - _line.WrittenCount)
                     throw new SearchResourceLimitException(
-                        SearchDiagnosticCatalog.RegexRecordTooLong(
-                            MaximumRegexPhysicalRecordLength));
-                }
+                        SearchDiagnosticCatalog.RegexRecordTooLong(MaximumRegexPhysicalRecordLength));
 
-                _line.Append(character);
-                _lineCoordinates.Add(coordinate);
+                if (_line.WrittenCount == 0)
+                    _lineByteOffset = mapped && coordinates[0].IsMapped ? coordinates[0].ByteOffset : null;
+
+                _line.Write(block[..length]);
+                if (mapped)
+                    _lineCoordinates?.AddRange(coordinates[..length]);
+                else if (_lineCoordinates is not null)
+                    for (var i = 0; i < length; i++)
+                        _lineCoordinates.Add(default);
+
+                _lineStart = checked(_lineStart + length);
+                if (newline < 0)
+                    break;
+                CompleteRegexLine(spans, cancellationToken);
+                _line.ResetWrittenCount();
+                _lineCoordinates?.Clear();
+                _lineNumber = checked(_lineNumber + 1);
                 _lineStart = checked(_lineStart + 1);
+                block = block[(length + 1)..];
+                if (mapped)
+                    coordinates = coordinates[(length + 1)..];
             }
 
             // SearchTextScanner owns the authoritative line coordinates for
@@ -414,19 +411,20 @@ internal static class SearchManyMixedScan
             CancellationToken cancellationToken,
             bool includeEmpty = true)
         {
-            if (_regexPatterns.Length == 0 || (!includeEmpty && _line.Length == 0))
+            if (_regexPatterns.Length == 0 || (!includeEmpty && _line.WrittenCount == 0))
                 return;
 
-            var record = _line.ToString();
-            if (record.EndsWith('\r'))
+            var record = _line.WrittenSpan;
+            if (!record.IsEmpty && record[^1] == '\r')
             {
                 record = record[..^1];
-                if (_lineCoordinates.Count > record.Length)
+                if (_lineCoordinates is not null && _lineCoordinates.Count > record.Length)
                     _lineCoordinates.RemoveRange(record.Length, _lineCoordinates.Count - record.Length);
             }
 
             _regexSpans.Clear();
-            var possible = _prefixes is null || record.AsSpan().ContainsAny(_prefixes);
+            var possible = _prefixes is null || record.ContainsAny(_prefixes);
+            var captureInput = _retainCaptures ? record.ToString() : null;
             foreach (var pattern in _regexPatterns)
             {
                 if (pattern.Prefix is { } prefix &&
@@ -437,12 +435,12 @@ internal static class SearchManyMixedScan
                     pattern.Id,
                     record,
                     _lineCoordinates,
-                    checked(_lineStart - _line.Length),
+                    checked(_lineStart - _line.WrittenCount),
                     _lineNumber,
                     _lineByteOffset,
                     _wholeWord,
                     _retainMatchText,
-                    _retainCaptures,
+                    captureInput,
                     _regexSpans,
                     cancellationToken);
             }

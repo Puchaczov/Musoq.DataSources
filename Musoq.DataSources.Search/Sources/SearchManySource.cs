@@ -306,7 +306,8 @@ internal sealed class SearchManySource : RowSourceBase<SearchMatch>
                             buffer,
                             _request.Options.Context,
                             projection.RetainContext,
-                            earlyChunkSize.HasValue ? FlushEarlyRows : null);
+                            earlyChunkSize.HasValue ? FlushEarlyRows : null,
+                            projection.RetainByteCoordinates);
 
                     VerifySource();
                     fileCancellationToken.ThrowIfCancellationRequested();

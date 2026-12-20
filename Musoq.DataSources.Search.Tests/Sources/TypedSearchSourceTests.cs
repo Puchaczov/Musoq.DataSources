@@ -17,6 +17,27 @@ namespace Musoq.DataSources.Search.Tests.Sources;
 public sealed class TypedSearchSourceTests
 {
     [TestMethod]
+    public void ManyRegexSpansKeepLabelsAndOriginalByteOffsetsAcrossBuffers()
+    {
+        var root = CreateFixture(("hit.txt", new string('x', 70000) + "ŻTODO\r\nhi"));
+        try
+        {
+            using var rows = Compile($"select s.PatternId, s.ByteOffset, s.MatchText from search.many(" +
+                $"'{EscapeSql(root)}', array {{(Id:'a',Pattern:'TODO',Mode:'regex')," +
+                "(Id:'b',Pattern:'hi',Mode:'regex')}) s order by s.PatternId").Run();
+            Assert.AreEqual(2, rows.Count);
+            Assert.AreEqual("a", rows.Rows[0].ReadValue(0));
+            Assert.AreEqual(70002L, rows.Rows[0].ReadValue(1));
+            Assert.AreEqual(70008L, rows.Rows[1].ReadValue(1));
+            Assert.AreEqual("hi", rows.Rows[1].ReadValue(2));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [TestMethod]
     public void RegexLinesKeepSplitCrLfAndUnterminatedTextWithoutOffsets()
     {
         var first = new string('x', 70000) + " TODO TODO\r\n";
