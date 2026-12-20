@@ -16,6 +16,28 @@ public sealed class SearchRegexDefaultRecordsContractTests : SearchContractTestB
         "(Text: (Mode: 'regex'), Records: (Mode: 'physical-line'), " +
         "Scope: (Include: array { 'src/*.cs' }))";
 
+    [DataTestMethod]
+    [DataRow("TODO", 4L, 3L)]
+    [DataRow("^$", 1L, 1L)]
+    [DataRow("TODO$", 3L, 3L)]
+    public void RegexCountsPreservePhysicalRecordsAcrossBlocks(string pattern, long occurrences, long lines)
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, "TODO TODO\r\n\r\n" + new string('\u754c', 150000) + "TODO\nTODO");
+            var result = Sql.ExecuteForRoot(file, path =>
+                $"select c.OccurrenceCount, c.MatchingLineCount from search.counts('{path}', " +
+                $"'{pattern}', (Text: (Mode: 'regex'))) c");
+            Assert.AreEqual(occurrences, result.Value<long>(0, 0));
+            Assert.AreEqual(lines, result.Value<long>(0, 1));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     [TestMethod]
     [TestCategory("SearchContractFast")]
     public void Lines_ShouldUsePhysicalRecordsWhenRecordsAreOmitted()

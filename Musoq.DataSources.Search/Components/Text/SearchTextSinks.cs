@@ -498,6 +498,12 @@ internal sealed class SearchCountSink : SearchTextRowSink<SearchCount>
         return false;
     }
 
+    internal void CountOccurrence(long lineNumber)
+    {
+        ObserveMatch();
+        _counts.AddMatch(lineNumber);
+    }
+
     private void AcceptMatchCore(MatchSpan span)
     {
         _counts.AddMatch(span.LineNumber);

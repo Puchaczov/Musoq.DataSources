@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -84,6 +85,10 @@ internal static class SearchRegexScanner
                 var physicalRecordBudget = recordBudgetBytes is SearchResourceLimits.Unlimited or >= MaxMultilineRecordBytes
                     ? null
                     : new SearchRecordByteBudget(recordBudgetBytes, encodingMode);
+                // Whole-word rejection can restart inside a match. Keep that traversal
+                // shared with the full-data scan, including bounded multiline records.
+                var counter = !wholeWord ? sink as SearchCountSink : null;
+                var pending = counter is null ? null : new ArrayBufferWriter<char>();
                 var line = new StringBuilder();
                 var lineNumber = 1L;
                 var lineStart = 0L;
@@ -107,6 +112,14 @@ internal static class SearchRegexScanner
                     physicalRecordBudget?.Observe(
                         bufferArray.AsSpan(0, charsRead),
                         readCoordinates);
+
+                    if (counter is not null)
+                    {
+                        CountBlock(bufferArray.AsSpan(0, charsRead), pending!, regex,
+                            counter, ref lineNumber, cancellationToken);
+                        sink.CompleteBlock();
+                        continue;
+                    }
 
                     for (var index = 0; index < charsRead; index++)
                     {
@@ -170,6 +183,9 @@ internal static class SearchRegexScanner
                     sink.CompleteBlock();
                 }
 
+                if (pending is { WrittenCount: > 0 })
+                    CountRecord(pending.WrittenSpan, regex, counter!, lineNumber, cancellationToken);
+
                 if (line.Length > 0)
                 {
                     _ = ProcessRecord(
@@ -201,6 +217,60 @@ internal static class SearchRegexScanner
             throw new SearchSourceReadException(
                 SearchDiagnosticCatalog.SourceReadFailed(filePath),
                 exception);
+        }
+    }
+
+    private static void CountBlock(
+        ReadOnlySpan<char> block,
+        ArrayBufferWriter<char> pending,
+        Regex regex,
+        SearchCountSink sink,
+        ref long lineNumber,
+        CancellationToken token)
+    {
+        while (!block.IsEmpty)
+        {
+            token.ThrowIfCancellationRequested();
+            var newline = block.IndexOf('\n');
+            var fragment = newline < 0 ? block : block[..newline];
+            if (fragment.Length > MaxRecordLength - pending.WrittenCount)
+                throw new SearchResourceLimitException(
+                    SearchDiagnosticCatalog.RegexRecordTooLong(MaxRecordLength));
+
+            if (newline < 0 || pending.WrittenCount != 0)
+            {
+                pending.Write(fragment);
+                if (newline < 0)
+                    return;
+                fragment = pending.WrittenSpan;
+            }
+
+            if (!fragment.IsEmpty && fragment[^1] == '\r')
+                fragment = fragment[..^1];
+            CountRecord(fragment, regex, sink, lineNumber, token);
+            pending.ResetWrittenCount();
+            lineNumber = checked(lineNumber + 1);
+            block = block[(newline + 1)..];
+        }
+    }
+
+    private static void CountRecord(
+        ReadOnlySpan<char> record, Regex regex, SearchCountSink sink, long lineNumber, CancellationToken token)
+    {
+        try
+        {
+            Testing.SearchTestHooks.Measure("regex");
+            foreach (var _ in regex.EnumerateMatches(record))
+            {
+                token.ThrowIfCancellationRequested();
+                sink.CountOccurrence(lineNumber);
+            }
+        }
+        catch (RegexMatchTimeoutException exception)
+        {
+            throw new SearchResourceLimitException(
+                SearchDiagnosticCatalog.RegexMatchTimedOut(
+                    checked((int)regex.MatchTimeout.TotalMilliseconds)), exception);
         }
     }
 
