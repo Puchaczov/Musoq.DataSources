@@ -22,6 +22,26 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Execution;
 public class SeparatedValuesRecordKernelTests
 {
     [TestMethod]
+    public void StructuralFieldsPreserveProjectedOrdinalsAndDetectExcessEmptyFields()
+    {
+        WithCsv("A,B,C,D,E\n1,unused,3,alpha,beta\n", path =>
+        {
+            var (contract, context) = CreateKernelContext(path, 1L);
+            var (kernel, projector) = CreateQueryKernel(contract, context);
+            var bytes = "1,unused,3,,"u8;
+            var record = new SeparatedValuesUtf8Record(bytes, (byte)',', 0, bytes.Length);
+            Assert.IsTrue(kernel.PrepareUnquoted(record, (byte)',', 1));
+            Assert.AreEqual(5L, kernel.FieldsVisited);
+            Assert.AreEqual(3L, projector.Materialize(record, 1).Item0);
+            Assert.ThrowsExactly<StructuredSchemaDriftException>(() =>
+            {
+                var extra = "1,unused,3,,,"u8;
+                kernel.PrepareUnquoted(new SeparatedValuesUtf8Record(extra, (byte)',', 0, extra.Length), (byte)',', 2);
+            });
+        });
+    }
+
+    [TestMethod]
     public void AcceptedRecord_IsWalkedOnceAndMaterializedOnlyOnDemand()
     {
         WithCsv("A,B,C\n1,2,3\n", path =>

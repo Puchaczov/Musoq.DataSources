@@ -176,6 +176,7 @@ internal sealed class SeparatedValuesRecordProgram
     private readonly SeparatedValuesFieldAction[] _actions;
     private readonly int[] _captureSourceOrdinals;
     private readonly int[] _reuseSourceOrdinals;
+    private readonly int _valueFieldCount;
     private readonly IFormatProvider _culture;
     private readonly SeparatedValuesPredicateEvaluator _predicate;
     private readonly SeparatedValuesQueryProjectionPlan _queryProjection;
@@ -192,6 +193,7 @@ internal sealed class SeparatedValuesRecordProgram
         SeparatedValuesSchemaValidator schemaValidator)
     {
         _actions = actions;
+        _valueFieldCount = Array.FindLastIndex(actions, static action => action.NeedsValue) + 1;
         _captureSourceOrdinals = captureSourceOrdinals;
         _reuseSourceOrdinals = actions.Select((action, ordinal) => (action, ordinal)).Where(pair => pair.action.ReuseSlot >= 0).Select(pair => pair.ordinal).ToArray();
         _stringPool = stringPool;
@@ -253,6 +255,7 @@ internal sealed class SeparatedValuesRecordProgram
     {
         return new SeparatedValuesRecordKernel(
             _actions,
+            _valueFieldCount,
             new SeparatedValuesPhysicalFieldTraversal(
                 _captureSourceOrdinals,
                 _stringPool,
@@ -271,12 +274,16 @@ internal readonly record struct SeparatedValuesFieldAction(
     bool ValidatesSampledType,
     bool HasPredicate,
     bool HasProjection,
-    int ReuseSlot = -1);
+    int ReuseSlot = -1)
+{
+    public bool NeedsValue => ParseConversion.HasValue || HasPredicate || HasProjection;
+}
 
 internal sealed class SeparatedValuesRecordKernel : IDisposable
 {
     private readonly SourceDiagnostics? _diagnostics;
     private readonly SeparatedValuesFieldAction[] _actions;
+    private readonly int _valueFieldCount;
     private readonly SeparatedValuesPhysicalFieldTraversal _fields;
     private readonly SeparatedValuesPredicateEvaluator _predicate;
     private readonly SeparatedValuesQueryProjectionPlan _queryProjection;
@@ -284,6 +291,7 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
 
     internal SeparatedValuesRecordKernel(
         SeparatedValuesFieldAction[] actions,
+        int valueFieldCount,
         SeparatedValuesPhysicalFieldTraversal fields,
         SeparatedValuesQueryProjectionPlan queryProjection,
         SeparatedValuesPredicateEvaluator predicate,
@@ -291,6 +299,7 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
     {
         _diagnostics = diagnostics;
         _actions = actions;
+        _valueFieldCount = valueFieldCount;
         _fields = fields;
         _queryProjection = queryProjection;
         _predicate = predicate;
@@ -343,6 +352,13 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
 
         foreach (var field in record)
         {
+            // The enumerator still checks quoting, escapes and record boundaries.
+            if (fieldIndex < _actions.Length && !_actions[fieldIndex].NeedsValue)
+            {
+                FieldsVisited++;
+                fieldIndex++;
+                continue;
+            }
             ProcessField(
                 fieldIndex,
                 field,
@@ -371,7 +387,27 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
 
         while (true)
         {
+            // The framing stage has already validated this unquoted record.
+            // Count a structural-only tail in bulk, including empty trailing fields.
+            if (fieldIndex >= _valueFieldCount)
+            {
+                var remaining = bytes[fieldStart..].Count(separator) + 1;
+                FieldsVisited += remaining;
+                if (remaining > _actions.Length - fieldIndex)
+                    _schemaValidator.ThrowWidthDrift(rowNumber);
+                break;
+            }
+
             var relativeSeparator = bytes[fieldStart..].IndexOf(separator);
+            if (!_actions[fieldIndex].NeedsValue)
+            {
+                FieldsVisited++;
+                if (relativeSeparator < 0)
+                    break;
+                fieldStart += relativeSeparator + 1;
+                fieldIndex++;
+                continue;
+            }
             var fieldEnd = relativeSeparator < 0
                 ? bytes.Length
                 : fieldStart + relativeSeparator;
