@@ -17,6 +17,25 @@ namespace Musoq.DataSources.Search.Tests.Sources;
 public sealed class TypedSearchSourceTests
 {
     [TestMethod]
+    public void WholeWordCountAndFilesRetryInsideRejectedMatches()
+    {
+        var root = CreateFixture(("hit.txt", "xa-a-a\r\nxa-a-a"), ("miss.txt", "xa-a"));
+        try
+        {
+            var args = $"('{EscapeSql(root)}', 'a-a', (Text:(Mode:'regex', WholeWord:true))) s";
+            using var counts = Compile("select s.OccurrenceCount from search.counts" + args).Run();
+            using var files = Compile("select s.Path from search.files" + args).Run();
+            Assert.AreEqual(2L, counts.Rows.Sum(row => Convert.ToInt64(row.ReadValue(0))));
+            Assert.AreEqual(1, files.Count);
+            Assert.AreEqual("hit.txt", files.Rows[0].ReadValue(0));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [TestMethod]
     public void TypedMatches_ShouldUseExplicitInsensitiveCaseAndSourceMatchText()
     {
         var root = CreateFixture(("alpha.txt", "prefix TODO suffix\n"));

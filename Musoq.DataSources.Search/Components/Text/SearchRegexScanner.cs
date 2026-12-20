@@ -89,10 +89,7 @@ internal static class SearchRegexScanner
                 var physicalRecordBudget = recordBudgetBytes is SearchResourceLimits.Unlimited or >= MaxMultilineRecordBytes
                     ? null
                     : new SearchRecordByteBudget(recordBudgetBytes, encodingMode);
-                // Whole-word rejection can restart inside a match. Keep that traversal
-                // shared with the full-data scan, including bounded multiline records.
-                var counter = !wholeWord ? sink as SearchCountSink : null;
-                var pending = counter is null ? null : new ArrayBufferWriter<char>();
+                var pending = sink is SearchCountSink or SearchFileSink ? new ArrayBufferWriter<char>() : null;
                 var line = new StringBuilder();
                 var lineNumber = 1L;
                 var lineStart = 0L;
@@ -117,10 +114,11 @@ internal static class SearchRegexScanner
                         bufferArray.AsSpan(0, charsRead),
                         readCoordinates);
 
-                    if (counter is not null)
+                    if (pending is not null)
                     {
-                        CountBlock(bufferArray.AsSpan(0, charsRead), pending!, regex,
-                            counter, ref lineNumber, cancellationToken);
+                        if (ScanBlock(bufferArray.AsSpan(0, charsRead), pending, regex,
+                                wholeWord, sink, ref lineNumber, cancellationToken))
+                            return;
                         sink.CompleteBlock();
                         continue;
                     }
@@ -188,7 +186,7 @@ internal static class SearchRegexScanner
                 }
 
                 if (pending is { WrittenCount: > 0 })
-                    CountRecord(pending.WrittenSpan, regex, counter!, lineNumber, cancellationToken);
+                    ScanRecord(pending.WrittenSpan, regex, wholeWord, sink, lineNumber, cancellationToken);
 
                 if (line.Length > 0)
                 {
@@ -224,11 +222,12 @@ internal static class SearchRegexScanner
         }
     }
 
-    private static void CountBlock(
+    private static bool ScanBlock(
         ReadOnlySpan<char> block,
         ArrayBufferWriter<char> pending,
         Regex regex,
-        SearchCountSink sink,
+        bool wholeWord,
+        ISearchTextScanSink sink,
         ref long lineNumber,
         CancellationToken token)
     {
@@ -245,30 +244,37 @@ internal static class SearchRegexScanner
             {
                 pending.Write(fragment);
                 if (newline < 0)
-                    return;
+                    return false;
                 fragment = pending.WrittenSpan;
             }
 
             if (!fragment.IsEmpty && fragment[^1] == '\r')
                 fragment = fragment[..^1];
-            CountRecord(fragment, regex, sink, lineNumber, token);
+            if (ScanRecord(fragment, regex, wholeWord, sink, lineNumber, token))
+                return true;
             pending.ResetWrittenCount();
             lineNumber = checked(lineNumber + 1);
             block = block[(newline + 1)..];
         }
+        return false;
     }
 
-    private static void CountRecord(
-        ReadOnlySpan<char> record, Regex regex, SearchCountSink sink, long lineNumber, CancellationToken token)
+    private static bool ScanRecord(
+        ReadOnlySpan<char> record, Regex regex, bool wholeWord, ISearchTextScanSink sink,
+        long lineNumber, CancellationToken token)
     {
         try
         {
             Testing.SearchTestHooks.Measure("regex");
-            foreach (var _ in regex.EnumerateMatches(record))
+            var matches = new SpanMatches(regex, record, wholeWord);
+            while (matches.MoveNext(token))
             {
-                token.ThrowIfCancellationRequested();
-                sink.CountOccurrence(lineNumber);
+                if (sink is SearchCountSink counts)
+                    counts.CountOccurrence(lineNumber);
+                else
+                    return sink.AcceptMatch(default); // File discovery stops on the first hit.
             }
+            return false;
         }
         catch (RegexMatchTimeoutException exception)
         {
@@ -1060,8 +1066,46 @@ internal static class SearchRegexScanner
         }
     }
 
+    private ref struct SpanMatches
+    {
+        private readonly Regex _regex;
+        private readonly ReadOnlySpan<char> _record;
+        private readonly bool _wholeWord;
+        private Regex.ValueMatchEnumerator _matches;
+
+        public SpanMatches(Regex regex, ReadOnlySpan<char> record, bool wholeWord)
+        {
+            _regex = regex;
+            _record = record;
+            _wholeWord = wholeWord;
+            _matches = regex.EnumerateMatches(record);
+        }
+
+        public ValueMatch Current => _matches.Current;
+
+        public bool MoveNext(CancellationToken token)
+        {
+            while (_matches.MoveNext())
+            {
+                token.ThrowIfCancellationRequested();
+                var match = _matches.Current;
+                if (!_wholeWord || HasWholeWordBoundaries(_record, match.Index, match.Length))
+                    return true;
+
+                // Restart inside rejected spans, keeping the complete input for anchors.
+                if (match.Index == _record.Length)
+                    return false;
+                var next = match.Index + 1;
+                if (next < _record.Length && char.IsSurrogatePair(_record[match.Index], _record[next]))
+                    next++;
+                _matches = _regex.EnumerateMatches(_record, next);
+            }
+            return false;
+        }
+    }
+
     private static bool HasWholeWordBoundaries(
-        string record,
+        ReadOnlySpan<char> record,
         int start,
         int length)
     {
@@ -1100,7 +1144,7 @@ internal static class SearchRegexScanner
     }
 
     private static bool TryGetWordAt(
-        string record,
+        ReadOnlySpan<char> record,
         int position,
         out bool isWord)
     {
