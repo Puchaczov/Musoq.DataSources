@@ -961,6 +961,7 @@ Test-PluginDirectAssemblyReferenceGuard
 Test-PluginArtifactIntegrityMetadata
 Test-PluginLicenseSnapshotPackagingContracts
 Test-Registry12RuntimeMetadataContract
+& "$PSScriptRoot/release/Test-RegistryPolicy.ps1"
 Test-RuntimeV2ReleaseTrain
 & (Join-Path $PSScriptRoot "release/Test-SearchReleaseRegistry.ps1") | Out-Null
 Test-RoslynReleaseWorkflowGates

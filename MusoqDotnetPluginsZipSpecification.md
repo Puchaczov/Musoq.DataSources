@@ -156,6 +156,24 @@ Release selection rules:
 - `channels.stable`, `channels.alpha`, `channels.beta`, and `channels.rc` point to the latest version in each channel when present.
 - Existing clients can continue using only `latestVersion`, `releaseTag`, and top-level `artifacts`; unknown schema-1.2 fields are additive.
 
+### Datasource maturity and availability
+
+In schema 1.2 a public plugin may carry a boolean `experimental` field.
+Display a maturity badge when true. A missing field means false. Select
+versions using the same compatibility and channel rules regardless of maturity.
+
+The optional top-level `withdrawals` array contains records such as
+`{"name":"Musoq.DataSources.Example"}`. Scope the full package name to the
+publishing registry identified by `repository`. A withdrawn package has no
+entry in `plugins` or `versionHistory`. After a successful refresh, invalidate
+cached installation eligibility for that identity. A previously withdrawn
+package can reappear when an authoritative catalog restores its public entry.
+
+Withdrawal leaves release files and installed copies intact. Hosts that have
+never fetched the updated catalog cannot know about a new withdrawal.
+See the [sample catalog](scripts/release/fixtures/registry-lifecycle.json)
+for stable, experimental, prerelease and withdrawn identities.
+
 ## Package Structure
 
 The package is a **nested Zip archive**. The outer zip file contains metadata files and an inner zip file holding the actual plugin binaries.

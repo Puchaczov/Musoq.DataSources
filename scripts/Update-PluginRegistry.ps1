@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 . "$PSScriptRoot/common/Plugin-Config.ps1"
+. "$PSScriptRoot/common/RegistryPolicy.ps1"
 . "$PSScriptRoot/common/Plugin-ArtifactIntegrity.ps1"
 
 function ConvertTo-Iso8601String {
@@ -399,12 +400,15 @@ function New-RegistryPluginEntry {
 }
 
 function Rebuild-RegistryPlugins {
-    param([hashtable]$Registry)
+    param([hashtable]$Registry, [hashtable]$Policy)
+
+    Set-MusoqRegistryPolicy -Registry $Registry -Policy $Policy
 
     $plugins = @()
     foreach ($pluginName in @($Registry.versionHistory.Keys | Sort-Object)) {
         $entry = New-RegistryPluginEntry -PluginName $pluginName -VersionEntries $Registry.versionHistory[$pluginName]
         if ($entry) {
+            $entry.experimental = [bool]$Policy[$pluginName].experimental
             $plugins += $entry
         }
     }
@@ -503,6 +507,14 @@ try {
     $registry.schemaVersion = "1.2"
     $registry.repository = "https://github.com/$Repository"
     Repair-VersionHistory -Registry $registry
+    $policy = Get-MusoqRegistryPolicy -Repository $Repository
+    foreach ($previous in $registry.withdrawals) {
+        if (!$policy[$previous.name].withdrawn) {
+            # Withdrawn history is intentionally absent from the cached catalog.
+            $RegenerateFromReleases = $true
+            break
+        }
+    }
 
     if (-not $hasNewPlugins -and -not $RegenerateFromReleases) {
         Write-Host "No new plugins provided. Will scan existing releases to ensure registry is up-to-date..." -ForegroundColor Cyan
@@ -515,11 +527,10 @@ try {
             $registry.versionHistory = @{}
         }
 
-        $releasesJson = gh release list --repo $Repository --limit 1000 --json tagName 2>$null
-        if ($LASTEXITCODE -eq 0 -and $releasesJson) {
-            $releases = $releasesJson | ConvertFrom-Json
-            foreach ($release in $releases) {
-                $tag = $release.tagName
+        $tags = gh api --paginate "repos/$Repository/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name'
+        if ($LASTEXITCODE -ne 0) { throw "Cannot enumerate release history for $Repository." }
+        if ($tags) {
+            foreach ($tag in $tags) {
                 if ($tag -eq $registryTag) {
                     continue
                 }
@@ -579,7 +590,7 @@ try {
             -ArtifactIntegrity $pluginFromRelease.ArtifactIntegrity
     }
 
-    Rebuild-RegistryPlugins -Registry $registry
+    Rebuild-RegistryPlugins -Registry $registry -Policy $policy
     $registry.lastUpdated = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", [System.Globalization.CultureInfo]::InvariantCulture)
 
     if ($registry.plugins.Count -gt 1000) {

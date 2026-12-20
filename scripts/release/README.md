@@ -2,6 +2,40 @@
 
 Run the commands from the repository root. The package specifications describe the format that consumers receive.
 
+## Set datasource registry policy
+
+Edit [registry-policy.json](registry-policy.json) on the publishing repository's
+default branch. Key each entry by the full package identity. An omitted entry
+or flag defaults to false. For example, to badge one package and withdraw
+another, use the following shape.
+
+```json
+{
+  "Musoq.DataSources.Example": { "experimental": true },
+  "Musoq.DataSources.Retired": { "withdrawn": true }
+}
+```
+
+Set `experimental` independently of version channels. Set `withdrawn` to remove
+the package and its installable history from the catalog. Restore it by
+removing that flag or setting it to false. Retain the project and its release
+assets so the registry can reconstruct the eligible history.
+
+After merging the policy, publish the refreshed catalog from the repository
+root with an authorized GitHub CLI identity. This command replaces the public
+catalog and does not require new release tags.
+
+```powershell
+./scripts/Update-PluginRegistry.ps1 -Repository Puchaczov/Musoq.DataSources -RegenerateFromReleases
+```
+
+Single releases, batch releases and rollback regeneration also fetch the
+default branch policy. If the file cannot be read or validated, correct the
+file or repository access before retrying. Check both the public entries
+and the withdrawal records against the [registry contract](../../MusoqDotnetPluginsZipSpecification.md).
+The [consumer fixture](fixtures/registry-lifecycle.json) uses synthetic artifact
+metadata for testing catalog readers.
+
 ## Unified NuGet and Plugin Release Flow
 
 For repositories that publish both NuGet packages and plugin zips, one Git tag releases one datasource:

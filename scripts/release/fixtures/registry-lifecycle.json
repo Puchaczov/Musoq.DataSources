@@ -1,0 +1,242 @@
+{
+  "schemaVersion": "1.2",
+  "lastUpdated": "2026-06-28T12:00:00Z",
+  "repository": "https://github.com/example/datasources",
+  "plugins": [
+    {
+      "name": "Musoq.DataSources.Json",
+      "shortName": "json",
+      "description": "Json datasource",
+      "tags": [
+        "json"
+      ],
+      "latestVersion": "1.0.0",
+      "releaseTag": "1.0.0-Musoq.DataSources.Json",
+      "releaseDate": "2026-06-28T12:00:00Z",
+      "latestStableVersion": "1.0.0",
+      "latestPrereleaseVersion": null,
+      "channels": {
+        "stable": {
+          "version": "1.0.0",
+          "releaseTag": "1.0.0-Musoq.DataSources.Json",
+          "releaseDate": "2026-06-28T12:00:00Z"
+        }
+      },
+      "artifacts": {
+        "windows-x64": "Musoq.DataSources.Json-windows-x64.zip",
+        "linux-x64": "Musoq.DataSources.Json-linux-x64.zip",
+        "macos-arm64": "Musoq.DataSources.Json-macos-arm64.zip",
+        "alpine-x64": "Musoq.DataSources.Json-alpine-x64.zip"
+      },
+      "experimental": false
+    },
+    {
+      "name": "Musoq.DataSources.Git",
+      "shortName": "git",
+      "description": "Git datasource",
+      "tags": [
+        "git"
+      ],
+      "latestVersion": "1.1.0",
+      "releaseTag": "1.1.0-Musoq.DataSources.Git",
+      "releaseDate": "2026-06-28T12:00:00Z",
+      "latestStableVersion": "1.1.0",
+      "latestPrereleaseVersion": null,
+      "channels": {
+        "stable": {
+          "version": "1.1.0",
+          "releaseTag": "1.1.0-Musoq.DataSources.Git",
+          "releaseDate": "2026-06-28T12:00:00Z"
+        }
+      },
+      "artifacts": {
+        "windows-x64": "Musoq.DataSources.Git-windows-x64.zip",
+        "linux-x64": "Musoq.DataSources.Git-linux-x64.zip",
+        "macos-arm64": "Musoq.DataSources.Git-macos-arm64.zip",
+        "alpine-x64": "Musoq.DataSources.Git-alpine-x64.zip"
+      },
+      "experimental": true
+    },
+    {
+      "name": "Musoq.DataSources.Os",
+      "shortName": "os",
+      "description": "Os datasource",
+      "tags": [
+        "os"
+      ],
+      "latestVersion": "1.2.0-beta.1",
+      "releaseTag": "1.2.0-beta.1-Musoq.DataSources.Os",
+      "releaseDate": "2026-06-28T12:00:00Z",
+      "latestStableVersion": null,
+      "latestPrereleaseVersion": "1.2.0-beta.1",
+      "channels": {
+        "beta": {
+          "version": "1.2.0-beta.1",
+          "releaseTag": "1.2.0-beta.1-Musoq.DataSources.Os",
+          "releaseDate": "2026-06-28T12:00:00Z"
+        }
+      },
+      "artifacts": {
+        "windows-x64": "Musoq.DataSources.Os-windows-x64.zip",
+        "linux-x64": "Musoq.DataSources.Os-linux-x64.zip",
+        "macos-arm64": "Musoq.DataSources.Os-macos-arm64.zip",
+        "alpine-x64": "Musoq.DataSources.Os-alpine-x64.zip"
+      },
+      "experimental": false
+    }
+  ],
+  "versionHistory": {
+    "Musoq.DataSources.Json": {
+      "1.0.0": {
+        "releaseTag": "1.0.0-Musoq.DataSources.Json",
+        "releaseDate": "2026-06-28T12:00:00Z",
+        "channel": "stable",
+        "isPrerelease": false,
+        "runtimeCompatibility": {
+          "formatVersion": 1,
+          "runtimeFamily": "musoq-runtime-v2",
+          "targetFramework": "net10.0",
+          "hostPackages": {
+            "Musoq.Schema": {
+              "minimumVersionInclusive": "17.0.11-alpha.2",
+              "maximumVersionExclusive": "18.0.0"
+            },
+            "Musoq.Plugins": {
+              "minimumVersionInclusive": "17.0.11-alpha.2",
+              "maximumVersionExclusive": "18.0.0"
+            }
+          }
+        },
+        "artifacts": {
+          "windows-x64": {
+            "fileName": "Musoq.DataSources.Json-windows-x64.zip",
+            "sizeBytes": 12345678,
+            "md5": "0123456789abcdef0123456789abcdef",
+            "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          "linux-x64": {
+            "fileName": "Musoq.DataSources.Json-linux-x64.zip",
+            "sizeBytes": 12345679,
+            "md5": "1123456789abcdef0123456789abcdef",
+            "sha256": "1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          "macos-arm64": {
+            "fileName": "Musoq.DataSources.Json-macos-arm64.zip",
+            "sizeBytes": 12345680,
+            "md5": "2123456789abcdef0123456789abcdef",
+            "sha256": "2123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          "alpine-x64": {
+            "fileName": "Musoq.DataSources.Json-alpine-x64.zip",
+            "sizeBytes": 12345681,
+            "md5": "3123456789abcdef0123456789abcdef",
+            "sha256": "3123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        }
+      }
+    },
+    "Musoq.DataSources.Git": {
+      "1.1.0": {
+        "releaseTag": "1.1.0-Musoq.DataSources.Git",
+        "releaseDate": "2026-06-28T12:00:00Z",
+        "channel": "stable",
+        "isPrerelease": false,
+        "runtimeCompatibility": {
+          "formatVersion": 1,
+          "runtimeFamily": "musoq-runtime-v2",
+          "targetFramework": "net10.0",
+          "hostPackages": {
+            "Musoq.Schema": {
+              "minimumVersionInclusive": "17.0.11-alpha.2",
+              "maximumVersionExclusive": "18.0.0"
+            },
+            "Musoq.Plugins": {
+              "minimumVersionInclusive": "17.0.11-alpha.2",
+              "maximumVersionExclusive": "18.0.0"
+            }
+          }
+        },
+        "artifacts": {
+          "windows-x64": {
+            "fileName": "Musoq.DataSources.Git-windows-x64.zip",
+            "sizeBytes": 12345678,
+            "md5": "0123456789abcdef0123456789abcdef",
+            "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          "linux-x64": {
+            "fileName": "Musoq.DataSources.Git-linux-x64.zip",
+            "sizeBytes": 12345679,
+            "md5": "1123456789abcdef0123456789abcdef",
+            "sha256": "1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          "macos-arm64": {
+            "fileName": "Musoq.DataSources.Git-macos-arm64.zip",
+            "sizeBytes": 12345680,
+            "md5": "2123456789abcdef0123456789abcdef",
+            "sha256": "2123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          "alpine-x64": {
+            "fileName": "Musoq.DataSources.Git-alpine-x64.zip",
+            "sizeBytes": 12345681,
+            "md5": "3123456789abcdef0123456789abcdef",
+            "sha256": "3123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        }
+      }
+    },
+    "Musoq.DataSources.Os": {
+      "1.2.0-beta.1": {
+        "releaseTag": "1.2.0-beta.1-Musoq.DataSources.Os",
+        "releaseDate": "2026-06-28T12:00:00Z",
+        "channel": "beta",
+        "isPrerelease": true,
+        "runtimeCompatibility": {
+          "formatVersion": 1,
+          "runtimeFamily": "musoq-runtime-v2",
+          "targetFramework": "net10.0",
+          "hostPackages": {
+            "Musoq.Schema": {
+              "minimumVersionInclusive": "17.0.11-alpha.2",
+              "maximumVersionExclusive": "18.0.0"
+            },
+            "Musoq.Plugins": {
+              "minimumVersionInclusive": "17.0.11-alpha.2",
+              "maximumVersionExclusive": "18.0.0"
+            }
+          }
+        },
+        "artifacts": {
+          "windows-x64": {
+            "fileName": "Musoq.DataSources.Os-windows-x64.zip",
+            "sizeBytes": 12345678,
+            "md5": "0123456789abcdef0123456789abcdef",
+            "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          "linux-x64": {
+            "fileName": "Musoq.DataSources.Os-linux-x64.zip",
+            "sizeBytes": 12345679,
+            "md5": "1123456789abcdef0123456789abcdef",
+            "sha256": "1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          "macos-arm64": {
+            "fileName": "Musoq.DataSources.Os-macos-arm64.zip",
+            "sizeBytes": 12345680,
+            "md5": "2123456789abcdef0123456789abcdef",
+            "sha256": "2123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          "alpine-x64": {
+            "fileName": "Musoq.DataSources.Os-alpine-x64.zip",
+            "sizeBytes": 12345681,
+            "md5": "3123456789abcdef0123456789abcdef",
+            "sha256": "3123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        }
+      }
+    }
+  },
+  "withdrawals": [
+    {
+      "name": "Musoq.DataSources.Search"
+    }
+  ]
+}
