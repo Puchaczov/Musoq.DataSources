@@ -32,6 +32,8 @@ internal interface ISearchTextMatcher
 
 internal interface ISearchTextScanSink
 {
+    bool NeedsByteCoordinates => true;
+
     bool NeedsLineText { get; }
 
     bool NeedsMatchText { get; }
@@ -123,6 +125,8 @@ internal abstract class SearchTextRowSink<TRow> : ISearchTextScanSink, IDisposab
         _estimateRowBytes = estimateRowBytes ?? throw new ArgumentNullException(nameof(estimateRowBytes));
         _outputBudget = resourceBudget.OutputBudget;
     }
+
+    public virtual bool NeedsByteCoordinates { get; init; } = true;
 
     public abstract bool NeedsLineText { get; }
 
@@ -381,9 +385,9 @@ internal static class SearchTextScanner
                 var bufferArray = buffer.Array;
                 StringBuilder? lineText = sink.NeedsLineText ? new StringBuilder() : null;
                 var textLineNumber = 1L;
-                // These sinks consume only existence and line numbers. Explicit
+                // Projection can omit byte offsets, but explicit
                 // record budgets still require the byte mapping regardless of projection.
-                if (sink is SearchCountSink or SearchFileSink && maxRecordBytes == SearchResourceLimits.Unlimited)
+                if (!sink.NeedsByteCoordinates && maxRecordBytes == SearchResourceLimits.Unlimited)
                     SearchTextReader.SkipCoordinates(reader);
                 var coordinateReader = reader as ISearchTextCoordinateReader;
                 var recordBudget = maxRecordBytes == SearchResourceLimits.Unlimited

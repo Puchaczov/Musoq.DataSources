@@ -407,6 +407,8 @@ internal sealed class SearchFileSink : SearchTextRowSink<SearchFile>
         _relativePath = relativePath;
     }
 
+    public override bool NeedsByteCoordinates => false;
+
     public override bool NeedsLineText => false;
 
     public override bool RequiresImmediateMatchDelivery => true;
@@ -468,6 +470,8 @@ internal sealed class SearchCountSink : SearchTextRowSink<SearchCount>
     {
         _relativePath = relativePath;
     }
+
+    public override bool NeedsByteCoordinates => false;
 
     public override bool NeedsLineText => false;
 

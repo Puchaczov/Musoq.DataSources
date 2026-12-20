@@ -55,7 +55,10 @@ internal sealed class SearchLinesSource : SearchTextSourceBase<SearchLine>
             writer,
             acceptedRow,
             rowsWritten,
-            resourceBudget);
+            resourceBudget)
+        {
+            NeedsByteCoordinates = projection.RetainByteCoordinates
+        };
     }
 
 

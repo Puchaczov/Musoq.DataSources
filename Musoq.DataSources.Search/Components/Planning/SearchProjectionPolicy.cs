@@ -14,7 +14,8 @@ internal readonly record struct SearchProjectionRequirements(
     bool RetainCaptures,
     bool RetainContext,
     bool RetainMatchedBytes,
-    bool RetainWindowBytes)
+    bool RetainWindowBytes,
+    bool RetainByteCoordinates)
 {
     public static SearchProjectionRequirements From(SourceExecutionContext executionContext)
     {
@@ -42,17 +43,19 @@ internal readonly record struct SearchProjectionRequirements(
                 RetainCaptures: true,
                 RetainContext: true,
                 RetainMatchedBytes: true,
-                RetainWindowBytes: true);
+                RetainWindowBytes: true,
+                RetainByteCoordinates: true);
 
         // Accepted predicate fields may be absent from Core's output projection.
-        columnNames = columnNames.Concat(PatternColumns(executionContext.Plan.AcceptedPredicate)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var columns = new HashSet<string>(columnNames, StringComparer.OrdinalIgnoreCase);
+        IncludePredicateColumns(executionContext.Plan.AcceptedPredicate, columns);
         var retainMatchText = false;
         var retainLineText = false;
         var retainCaptures = false;
         var retainContext = false;
         var retainMatchedBytes = false;
         var retainWindowBytes = false;
-        foreach (var columnName in columnNames)
+        foreach (var columnName in columns)
         {
             if (string.Equals(columnName, nameof(SearchMatch.MatchText), StringComparison.OrdinalIgnoreCase))
                 retainMatchText = true;
@@ -74,16 +77,36 @@ internal readonly record struct SearchProjectionRequirements(
             retainCaptures,
             retainContext,
             retainMatchedBytes,
-            retainWindowBytes);
+            retainWindowBytes,
+            executionContext.Plan.AcceptedColumns.Count == 0 ||
+            columns.Contains(nameof(SearchMatch.ByteOffset)) ||
+            columns.Contains(nameof(SearchMatch.ByteLength)) || retainCaptures);
     }
 
-    private static IEnumerable<string> PatternColumns(SourcePredicateExpression? expression)
+    private static void IncludePredicateColumns(SourcePredicateExpression? expression, HashSet<string> columns)
     {
-        if (expression is SourcePredicatePatternMatch pattern) yield return pattern.Column.Name;
-        if (expression is SourcePredicateLogical logical)
+        switch (expression)
         {
-            foreach (var name in PatternColumns(logical.Left)) yield return name;
-            foreach (var name in PatternColumns(logical.Right)) yield return name;
+            case SourcePredicateColumn column:
+                columns.Add(SearchPredicatePlanning.NormalizeColumnName(column.Column.Name));
+                break;
+            case SourcePredicatePatternMatch pattern:
+                columns.Add(SearchPredicatePlanning.NormalizeColumnName(pattern.Column.Name));
+                break;
+            case SourcePredicateLogical logical:
+                IncludePredicateColumns(logical.Left, columns);
+                IncludePredicateColumns(logical.Right, columns);
+                break;
+            case SourcePredicateComparison comparison:
+                IncludePredicateColumns(comparison.Left, columns);
+                IncludePredicateColumns(comparison.Right, columns);
+                break;
+            case SourcePredicateIn list:
+                IncludePredicateColumns(list.Expression, columns);
+                break;
+            case SourcePredicateNullCheck check:
+                IncludePredicateColumns(check.Expression, columns);
+                break;
         }
     }
 }

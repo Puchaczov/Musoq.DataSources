@@ -61,7 +61,10 @@ internal sealed class SearchMatchesSource : SearchTextSourceBase<SearchMatch>
             writer,
             acceptedRow,
             rowsWritten,
-            resourceBudget);
+            resourceBudget)
+        {
+            NeedsByteCoordinates = projection.RetainByteCoordinates
+        };
     }
 
 

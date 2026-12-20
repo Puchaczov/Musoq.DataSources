@@ -29,6 +29,22 @@ namespace Musoq.DataSources.Search.Tests.Components.Planning;
 public sealed class SearchProjectionTests
 {
     [TestMethod]
+    public void FilterOnlyByteOffsetStillRequiresCoordinates()
+    {
+        var requirements = SearchProjectionRequirements.From(
+            RuntimeV2TestContexts.CreateExecutionContext(
+                allColumns: SearchMatchesHelperColumns(),
+                executionPlan: new SourceExecutionPlan
+                {
+                    Identity = new SourceIdentity("search", "matches", "projection", "m"),
+                    AcceptedColumns = [new SourceColumnRef(nameof(SearchMatch.Path))],
+                    AcceptedPredicate = new SourcePredicateComparison(SourcePredicateComparisonOperator.Equal,
+                        new SourcePredicateColumn(new SourceColumnRef("m.ByteOffset")), new SourcePredicateLiteral(4L))
+                }));
+        Assert.IsTrue(requirements.RetainByteCoordinates);
+    }
+
+    [TestMethod]
     public void Planner_ShouldCarryRequiredColumnsIntoExecutionPlan()
     {
         var requested = new SourceColumnRef[]
@@ -77,6 +93,7 @@ public sealed class SearchProjectionTests
                     AcceptedColumns = [new SourceColumnRef(nameof(SearchMatch.Path))]
                 }));
 
+        Assert.IsFalse(requirements.RetainByteCoordinates);
         Assert.IsFalse(requirements.RetainMatchText);
         Assert.IsFalse(requirements.RetainCaptures);
         Assert.IsFalse(requirements.RetainContext);

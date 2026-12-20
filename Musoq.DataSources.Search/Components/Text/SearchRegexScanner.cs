@@ -74,7 +74,11 @@ internal static class SearchRegexScanner
             {
                 readerOpened?.Invoke();
                 var bufferArray = buffer.Array;
-                var coordinateReader = reader as ISearchTextCoordinateReader;
+                var skipCoordinates = !sink.NeedsByteCoordinates &&
+                    recordBudgetBytes is SearchResourceLimits.Unlimited or >= MaxMultilineRecordBytes;
+                if (skipCoordinates)
+                    SearchTextReader.SkipCoordinates(reader);
+                var coordinateReader = skipCoordinates ? null : reader as ISearchTextCoordinateReader;
                 var coordinates = coordinateReader is null
                     ? null
                     : new List<SearchCharCoordinate>();
