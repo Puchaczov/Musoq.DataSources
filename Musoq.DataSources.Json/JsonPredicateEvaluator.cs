@@ -11,77 +11,96 @@ namespace Musoq.DataSources.Json;
 
 internal sealed class JsonPredicateEvaluator
 {
-    private static readonly JsonPredicateEvaluator Empty = new([]);
+    private static readonly JsonPredicateEvaluator Empty = new([], []);
     private readonly JsonPredicateTerm[] _terms;
+    private readonly JsonPropertyLookup _lookup;
+    private readonly int[][] _termsByProperty;
+    private readonly bool[] _missing;
 
-    private JsonPredicateEvaluator(JsonPredicateTerm[] terms)
+    private JsonPredicateEvaluator(JsonPredicateTerm[] terms, string[] outputs)
     {
         _terms = terms;
+        // Narrow projections can collect slices during filtering. Wide rows keep
+        // their separate projection pass so rejected rows avoid output bookkeeping.
+        CollectsFields = outputs.Length is 1 or 2;
+        var names = CollectsFields ? new List<string>(outputs) : new List<string>();
+        var groups = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        _missing = new bool[terms.Length];
+        for (var index = 0; index < terms.Length; index++)
+        {
+            var term = terms[index];
+            _missing[index] = term.MatchesMissing;
+            if (!groups.TryGetValue(term.Name, out var group))
+            {
+                groups.Add(term.Name, group = []);
+                if (!names.Contains(term.Name))
+                    names.Add(term.Name);
+            }
+            group.Add(index);
+        }
+
+        _lookup = new JsonPropertyLookup(names.ToArray());
+        _termsByProperty = new int[names.Count][];
+        for (var slot = 0; slot < names.Count; slot++)
+            _termsByProperty[slot] = groups.TryGetValue(names[slot], out var group) ? group.ToArray() : [];
     }
+
+    public bool CollectsFields { get; }
 
     public static JsonPredicateEvaluator Create(
         StructuredSchemaSnapshot snapshot,
         SourcePredicateExpression predicate,
-        JsonRowLayout layout, JsonStringReuse? reuse = null)
+        JsonRowLayout layout,
+        string[] outputs,
+        JsonStringReuse? reuse = null)
     {
         if (predicate is null)
             return Empty;
 
         var terms = new List<JsonPredicateTerm>();
         AddTerms(snapshot, predicate, layout, terms, reuse);
-        return terms.Count == 0 ? Empty : new JsonPredicateEvaluator(terms.ToArray());
+        return terms.Count == 0 ? Empty : new JsonPredicateEvaluator(terms.ToArray(), outputs);
     }
 
-    public bool Matches(ReadOnlySpan<byte> record, JsonReaderOptions options)
+    public bool Matches(ReadOnlySpan<byte> record, JsonReaderOptions options, Span<JsonFieldSlice> fields)
     {
         if (_terms.Length == 0)
             return true;
 
-        Span<bool> seen = _terms.Length <= 64
-            ? stackalloc bool[_terms.Length]
-            : new bool[_terms.Length];
         Span<bool> matched = _terms.Length <= 64
             ? stackalloc bool[_terms.Length]
             : new bool[_terms.Length];
-        Span<bool> propertyMatches = _terms.Length <= 64
-            ? stackalloc bool[_terms.Length]
-            : new bool[_terms.Length];
+        _missing.AsSpan().CopyTo(matched);
+        fields.Clear();
         var reader = new Utf8JsonReader(record, true, new JsonReaderState(options));
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
             throw new JsonException("A framed JSON row must be an object.");
 
-        while (reader.Read())
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
         {
-            if (reader.TokenType == JsonTokenType.EndObject)
-                break;
             if (reader.TokenType != JsonTokenType.PropertyName)
                 throw new JsonException("A JSON object must contain property names and values.");
 
-            var nameHash = reader.ValueIsEscaped ? 0 : JsonPropertyLookup.Hash(reader.ValueSpan);
-            propertyMatches.Clear();
-            for (var index = 0; index < _terms.Length; index++)
-                propertyMatches[index] = _terms[index].NameMatches(nameHash, ref reader);
-
+            var slot = _lookup.Find(ref reader);
             if (!reader.Read())
                 throw new JsonException("A JSON property has no value.");
 
-            for (var index = 0; index < _terms.Length; index++)
+            if (slot >= 0)
             {
-                ref readonly var term = ref _terms[index];
-                if (!propertyMatches[index])
-                    continue;
-                seen[index] = true;
-                matched[index] = term.Evaluate(ref reader);
+                // Repeated properties replace both the predicate result and the slice.
+                foreach (var index in _termsByProperty[slot])
+                    matched[index] = _terms[index].Evaluate(ref reader);
             }
 
+            var start = checked((int)reader.TokenStartIndex);
+            var escaped = reader.ValueIsEscaped;
             if (reader.TokenType is JsonTokenType.StartArray or JsonTokenType.StartObject)
                 reader.Skip();
+            if ((uint)slot < (uint)fields.Length)
+                fields[slot] = new JsonFieldSlice(start, checked((int)reader.BytesConsumed - start), escaped);
         }
 
-        for (var index = 0; index < _terms.Length; index++)
-            if (seen[index] ? !matched[index] : !_terms[index].MatchesMissing)
-                return false;
-        return true;
+        return !matched.Contains(false);
     }
 
     private static void AddTerms(
@@ -123,14 +142,12 @@ internal sealed class JsonPredicateEvaluator
 
 internal abstract class JsonPredicateTerm
 {
-    private readonly ulong _nameHash;
-    private readonly byte[] _nameUtf8;
+    public string Name { get; }
     protected readonly SourcePredicateComparisonOperator Operator;
 
     protected JsonPredicateTerm(string name, SourcePredicateComparisonOperator op)
     {
-        _nameUtf8 = Encoding.UTF8.GetBytes(name);
-        _nameHash = JsonPropertyLookup.Hash(_nameUtf8);
+        Name = name;
         Operator = op;
     }
 
@@ -144,11 +161,6 @@ internal abstract class JsonPredicateTerm
         StructuredValueKind.String => new StringTerm(name, op, (string)literal),
         _ => throw new InvalidOperationException($"JSON predicate type '{type}' is not supported.")
     };
-
-    public bool NameMatches(ulong unescapedHash, ref Utf8JsonReader propertyReader)
-        => propertyReader.ValueIsEscaped
-            ? propertyReader.ValueTextEquals(_nameUtf8)
-            : unescapedHash == _nameHash && propertyReader.ValueSpan.SequenceEqual(_nameUtf8);
 
     public virtual bool MatchesMissing => false;
 

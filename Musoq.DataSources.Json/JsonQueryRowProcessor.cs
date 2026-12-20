@@ -15,6 +15,8 @@ using Musoq.Schema.Optimization;
 
 namespace Musoq.DataSources.Json;
 
+internal readonly record struct JsonFieldSlice(int Start, int Length, bool Escaped);
+
 internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordProcessor
     where TMaterializer : struct, IQueryRowMaterializer<TRow>
 {
@@ -26,13 +28,13 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
 
     private readonly IChunkWriter<TRow> _writer;
     private readonly StructuredComputedPlan<FieldReader>? _computed;
-    private readonly JsonPropertyLookup _lookup;
+    private readonly JsonPropertyLookup? _lookup;
     private readonly JsonPredicateEvaluator _predicate;
     private readonly JsonStringReuse? _reuse;
     private readonly Musoq.Schema.Diagnostics.SourceDiagnostics _diagnostics;
     private readonly DataSourceProgressReporter? _progress;
     private readonly CancellationToken _cancellationToken;
-    private readonly FieldSlice[] _fields;
+    private readonly JsonFieldSlice[] _fields;
     private readonly int[] _sourceOrdinals;
     private readonly StructuredStringPool _stringPool;
     private readonly bool[] _nullable;
@@ -71,8 +73,7 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
         _cancellationToken = cancellationToken;
         _skipRemaining = context.Plan.AcceptedSkip ?? 0;
         _take = context.Plan.AcceptedTake;
-        _lookup = new JsonPropertyLookup(shape.Fields.Select(field => field.Name).ToArray());
-        _fields = new FieldSlice[shape.Fields.Count];
+        _fields = new JsonFieldSlice[shape.Fields.Count];
         _sourceOrdinals = new int[shape.Fields.Count];
         _stringPool = snapshot.StringPool;
         _nullable = shape.Fields.Select(field => field.IsNullable).ToArray();
@@ -87,7 +88,9 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
         }
 
         _predicate = JsonPredicateEvaluator.Create(snapshot, context.Plan.AcceptedPredicate,
-            JsonRowLayout.Create(snapshot, context), _reuse);
+            JsonRowLayout.Create(snapshot, context), _fieldNames, _reuse);
+        if (!_predicate.CollectsFields)
+            _lookup = new JsonPropertyLookup(_fieldNames);
     }
 
     internal int ReuseSlots => _reuse?.Strings.Slots ?? 0;
@@ -113,7 +116,7 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
         _cancellationToken.ThrowIfCancellationRequested();
         RowsRead++;
         _progress?.RowRead();
-        if (!_predicate.Matches(record, ReaderOptions))
+        if (!_predicate.Matches(record, ReaderOptions, _predicate.CollectsFields ? _fields : default))
             return true;
         if (_skipRemaining > 0)
         {
@@ -124,29 +127,8 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
         if (_take.HasValue && _emitted >= _take.Value)
             return false;
 
-        _fields.AsSpan().Clear();
-        var reader = new Utf8JsonReader(record, true, new JsonReaderState(ReaderOptions));
-        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
-            throw new JsonException("A framed JSON row must be an object.");
-        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
-        {
-            if (reader.TokenType != JsonTokenType.PropertyName)
-                throw new JsonException("A JSON object must contain property names and values.");
-            var slot = _lookup.Find(ref reader);
-            if (!reader.Read())
-                throw new JsonException("A JSON property has no value.");
-            if (slot < 0)
-            {
-                if (reader.TokenType is JsonTokenType.StartArray or JsonTokenType.StartObject)
-                    reader.Skip();
-                continue;
-            }
-            var start = checked((int)reader.TokenStartIndex);
-            var escaped = reader.ValueIsEscaped;
-            if (reader.TokenType is JsonTokenType.StartArray or JsonTokenType.StartObject)
-                reader.Skip();
-            _fields[slot] = new FieldSlice(start, checked((int)reader.BytesConsumed - start), escaped);
-        }
+        if (_lookup is not null)
+            ReadProjectedFields(record, _lookup);
 
         var fields = new FieldReader(record, this);
         TRow row;
@@ -164,6 +146,33 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
         return !_take.HasValue || _emitted < _take.Value;
     }
 
+    private void ReadProjectedFields(ReadOnlySpan<byte> record, JsonPropertyLookup lookup)
+    {
+        _fields.AsSpan().Clear();
+        var reader = new Utf8JsonReader(record, true, new JsonReaderState(ReaderOptions));
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            throw new JsonException("A framed JSON row must be an object.");
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName)
+                throw new JsonException("A JSON object must contain property names and values.");
+            var slot = lookup.Find(ref reader);
+            if (!reader.Read())
+                throw new JsonException("A JSON property has no value.");
+            if (slot < 0)
+            {
+                if (reader.TokenType is JsonTokenType.StartArray or JsonTokenType.StartObject)
+                    reader.Skip();
+                continue;
+            }
+            var start = checked((int)reader.TokenStartIndex);
+            var escaped = reader.ValueIsEscaped;
+            if (reader.TokenType is JsonTokenType.StartArray or JsonTokenType.StartObject)
+                reader.Skip();
+            _fields[slot] = new JsonFieldSlice(start, checked((int)reader.BytesConsumed - start), escaped);
+        }
+    }
+
     public void Complete()
     {
         if (_chunk is not { Count: > 0 })
@@ -171,8 +180,6 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
         _writer.Write(_chunk);
         _chunk = null;
     }
-
-    private readonly record struct FieldSlice(int Start, int Length, bool Escaped);
 
     private readonly ref struct FieldReader : IQuerySourceFieldReader
     {

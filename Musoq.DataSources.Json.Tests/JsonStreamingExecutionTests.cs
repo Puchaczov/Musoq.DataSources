@@ -22,6 +22,20 @@ namespace Musoq.DataSources.Json.Tests;
 public class JsonStreamingExecutionTests
 {
     [TestMethod]
+    public void FilteredProjectionResetsMissingFieldsAndChecksAllTermsBeforeSlicing()
+    {
+        WithJson("[{\"Name\":\"skip\",\"Id\":2},{\"Name\":\"reject\",\"Id\":8}," +
+                 "{\"\\u0049d\":3},{\"Name\":\"A\\u0064a\",\"Id\":4},{\"Id\":5}]", path =>
+        {
+            using var table = Compile($"select Name from json.file('{QueryPath(path)}') " +
+                "where Id >= 2 and Id < 6 skip 1 take 2").Run();
+            Assert.AreEqual(2, table.Count);
+            Assert.IsNull(table[0].ReadValue(0));
+            Assert.AreEqual("Ada", table[1].ReadValue(0));
+        });
+    }
+
+    [TestMethod]
     public void NarrowProjectionHandlesEscapedNamesAndMissingValuesInReorderedObjects()
     {
         WithJson("[{\"Other\":9,\"Name\":\"first\",\"\\u0049d\":1}," +
