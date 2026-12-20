@@ -59,7 +59,17 @@ incompatible indexes from the original capture.
 Generic event metadata omits payload values. To access one event field, specify
 the provider, event and field with exact casing. To retain that field in an index,
 include `--payload Diagnostics-Workload:Operation/Start:iteration` at creation.
-An index cannot supply fields omitted during indexing.
+Repeat `--payload` to retain additional fields. Identical selectors are stored once.
+The index and inspect receipts list each selector in `payloads` with its
+`MatchedRows`, optional `Warning` and any known `IndexedEvent` spelling.
+For example, if the TPL wait selector reports `TaskWait/Send`, rebuild using
+`--payload System.Threading.Tasks.TplEventSource:TaskWait/Send:Behavior`.
+
+Zero matches means no values were stored for that selector. Check spelling,
+provider settings and capture loss before drawing conclusions about event counts.
+A missing selector requires rebuilding from the capture. SQL reports
+`DOTNET.PayloadNotMaterialized` for omitted fields in indexes with coverage.
+A null `payloads` in inspect means the index has no selector coverage metadata.
 
 ```sql
 select e.EventIndex, e.FieldValue

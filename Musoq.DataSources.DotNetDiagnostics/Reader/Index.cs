@@ -16,6 +16,10 @@ internal sealed partial class Store
         Selection? fields,
         CancellationToken token
     )
+        => IndexSelected(path, output, overwrite, fields == null ? [] : [fields], token);
+
+    internal static PayloadCoverage[] IndexSelected(
+        string path, string output, bool overwrite, Selection[] fields, CancellationToken token)
     {
         if (path.EndsWith(".midx", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Index the original capture.");
@@ -27,7 +31,24 @@ internal sealed partial class Store
             )
         )
             throw new ArgumentException("Choose a different output file.");
-        WriteIndex(output, overwrite, token, db => db.Decode(path, fields));
+        PayloadCoverage[] result = [];
+        WriteIndex(output, overwrite, token, db =>
+        {
+            db.Decode(path, fields.Distinct().ToArray());
+            result = db.Coverage ?? [];
+            db.Execute("create table payloadCoverage(provider text,event text,field text,matched integer,hint text)");
+            foreach (var item in result)
+            {
+                using var cmd = db.Command("insert into payloadCoverage values (@p,@e,@f,@n,@h)");
+                cmd.Parameters.AddWithValue("@p", item.Provider);
+                cmd.Parameters.AddWithValue("@e", item.Event);
+                cmd.Parameters.AddWithValue("@f", item.Field);
+                cmd.Parameters.AddWithValue("@n", item.MatchedRows);
+                cmd.Parameters.AddWithValue("@h", (object?)item.IndexedEvent ?? DBNull.Value);
+                cmd.ExecuteNonQuery();
+            }
+        });
+        return result;
     }
 
     internal static void WriteIndex(
@@ -100,7 +121,9 @@ internal sealed partial class Store
         }
     }
 
-    private void Decode(string path, Selection? selection)
+    internal PayloadCoverage[]? Coverage { get; set; }
+
+    private void Decode(string path, Selection[] selections)
     {
         using var source = File.OpenRead(path);
         if (path.EndsWith(".gcdump", StringComparison.OrdinalIgnoreCase))
@@ -122,7 +145,7 @@ internal sealed partial class Store
         if (IsHeap)
             HeapReader.Decode(path, this);
         else
-            TraceReader.Decode(path, this, selection);
+            TraceReader.Decode(path, this, selections);
     }
 
     private static readonly string RequiredTables = string.Join(
@@ -147,6 +170,20 @@ internal sealed partial class Store
             );
         Fingerprint = reader.GetString(1);
         IsHeap = reader.GetBoolean(2);
+        reader.Close();
+        using var check = Command("select count(*) from sqlite_schema where type='table' and name='payloadCoverage'");
+        if ((long)check.ExecuteScalar()! == 0)
+            return;
+        using var query = Command("select provider,event,field,matched,hint from payloadCoverage");
+        using var rows = query.ExecuteReader();
+        var items = new List<PayloadCoverage>();
+        while (rows.Read())
+        {
+            Token.ThrowIfCancellationRequested();
+            items.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2),
+                rows.GetInt64(3), rows.IsDBNull(4) ? null : rows.GetString(4)));
+        }
+        Coverage = items.ToArray();
     }
 
     private void Commit()
@@ -178,4 +215,14 @@ internal sealed record ReadOptions(Selection? Selection, string[] Columns)
     internal long? Take { get; init; }
     internal string? Where { get; init; }
     internal IReadOnlyList<FilterValue> Parameters { get; init; } = [];
+}
+
+internal sealed record PayloadCoverage(
+    string Provider, string Event, string Field, long MatchedRows, string? IndexedEvent)
+{
+    public string? Warning => MatchedRows == 0
+        ? "No matching values indexed. Check the recorded provider, event and field names."
+        : null;
+
+    internal bool Matches(Selection s) => Provider == s.Provider && Event == s.Event && Field == s.Field;
 }

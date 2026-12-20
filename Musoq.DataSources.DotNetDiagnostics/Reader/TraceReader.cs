@@ -10,7 +10,7 @@ internal static class TraceReader
 
     internal static long Us(double ms) => checked((long)Math.Round(ms * 1000));
 
-    internal static void Decode(string path, Store store, Selection? selection)
+    internal static void Decode(string path, Store store, Selection[] selections)
     {
         var id = store.Fingerprint;
         var temp = Directory.CreateTempSubdirectory("musoq-events-");
@@ -46,6 +46,9 @@ internal static class TraceReader
                         "Capture lost events. Totals and intervals may be incomplete."
                     )
                 );
+            var selected = selections.ToLookup(s => (s.Provider, s.Event));
+            var counts = selections.ToDictionary(s => s, _ => 0L);
+            var indexedWait = false;
             var target = store.Target;
             if (target is "processes" or "threads" or "traces")
                 return;
@@ -113,24 +116,21 @@ internal static class TraceReader
                                 sid
                             )
                         );
-                    if (
-                        selection != null
-                        && selection.Provider == provider
-                        && selection.Event == name
-                        && Array.IndexOf(e.PayloadNames, selection.Field) is int field
-                        && field >= 0
-                    )
-                        store.Add(
-                            "eventPayloads",
-                            new PayloadRow(
-                                id,
-                                index,
-                                provider,
-                                name,
-                                selection.Field,
-                                e.PayloadString(field)
-                            )
-                        );
+                    if (selections.Length != 0)
+                    {
+                        if (provider == "System.Threading.Tasks.TplEventSource"
+                            && (int)e.ID == 10 && name == "TaskWait/Send")
+                            indexedWait = true;
+                        foreach (var selection in selected[(provider, name)])
+                        {
+                            var field = Array.IndexOf(e.PayloadNames, selection.Field);
+                            if (field < 0)
+                                continue;
+                            store.Add("eventPayloads", new PayloadRow(
+                                id, index, provider, name, selection.Field, e.PayloadString(field)));
+                            counts[selection]++;
+                        }
+                    }
                     if (target is null or "allocations" or "threadSamples")
                         switch (e)
                         {
@@ -205,10 +205,14 @@ internal static class TraceReader
                     store.Execute(
                         $"insert into diagnostics select '{table}','No matching observations. Check {source}.' where not exists(select 1 from [{table}])"
                     );
-            if (selection != null)
-                store.Execute(
-                    "insert into diagnostics select 'eventPayloads','No matching field. Check provider, event and field case.' where not exists(select 1 from eventPayloads)"
-                );
+            store.Coverage = selections.Select(s => new PayloadCoverage(
+                s.Provider, s.Event, s.Field, counts[s],
+                indexedWait && s.Provider == "System.Threading.Tasks.TplEventSource"
+                    && s.Event == "TaskWaitBegin/Transfer" ? "TaskWait/Send" : null
+            )).ToArray();
+            if (store.Coverage.Any(c => c.MatchedRows == 0))
+                store.Add("diagnostics", new DiagnosticRow("eventPayloads",
+                    "No matching field for one or more selectors. Check provider, event and field case."));
         }
         finally
         {

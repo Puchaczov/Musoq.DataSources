@@ -71,34 +71,33 @@ public sealed class DiagnosticsModule : ICommandModule
                         .Flag("--overwrite")
                         .Description("Replace an existing index after success.");
                     var field = command
-                        .Option<string?>("--payload", null)
-                        .Description("Include one explicit provider:event:field.");
+                        .OptionList<string>("--payload")
+                        .Description("Include provider:event:field. Repeat for more fields.");
                     command.HandleWithContext(
                         (context, token) => Handle(context.StandardError, async () =>
                             {
                                 var path = input.Get(context.Values);
                                 var target = output.Get(context.Values)
                                     ?? throw new ArgumentException("Supply --output <path.midx>.");
-                                var selection = field.Get(context.Values)?.Split(':') switch
+                                var selections = field.Get(context.Values).Select(value => value.Split(':') switch
                                 {
-                                    null => null,
                                     [var p, var e, var f]
                                         when p.Length > 0 && e.Length > 0 && f.Length > 0 =>
                                         new Selection(p, e, f),
                                     _ => throw new ArgumentException(
                                         "Use --payload provider:event:field."
                                     ),
-                                };
-                                Store.Index(
+                                }).Distinct().ToArray();
+                                var payloads = Store.IndexSelected(
                                     path,
                                     target,
                                     overwrite.Get(context.Values),
-                                    selection,
+                                    selections,
                                     token
                                 );
                                 await context.StandardOutput.WriteLineAsync(
                                     JsonSerializer.Serialize(
-                                        new { output = target, version = Store.Version }
+                                        new { output = target, version = Store.Version, payloads }
                                     )
                                 );
                                 return 0;
@@ -120,6 +119,7 @@ public sealed class DiagnosticsModule : ICommandModule
                                 {
                                     fingerprint = db.Fingerprint,
                                     counts = db.Counts(),
+                                    payloads = db.Coverage,
                                     traces = db.Rows<TraceRow>(Relation.Find("traces")),
                                     heaps = db.Rows<HeapRow>(Relation.Find("heaps")),
                                     diagnostics = db.Rows<DiagnosticRow>(

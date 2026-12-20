@@ -155,7 +155,7 @@ internal sealed partial class Store : IDisposable
         try
         {
             store.Target = target?.Name == "diagnostics" ? null : target?.Name;
-            store.Decode(path, selection);
+            store.Decode(path, selection == null ? [] : [selection]);
             store.Commit();
             return store;
         }

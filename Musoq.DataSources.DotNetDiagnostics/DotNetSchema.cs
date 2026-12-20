@@ -820,10 +820,18 @@ public sealed class DotNetSchema : SchemaBase
                 }
                 if (context.WarningReporter != null && relation.Name != "diagnostics")
                 {
+                    if (selection != null && store.Coverage is { } coverage
+                        && !coverage.Any(item => item.Matches(selection)))
+                        context.ReportWarning(new DataSourceDiagnostic(
+                            "DOTNET.PayloadNotMaterialized", "index", DataSourceDiagnosticSeverity.Warning,
+                            "This field was not indexed. Rebuild from the capture with the matching --payload selector."));
                     var warned = new HashSet<string>();
                     foreach (var warning in store.Rows<DiagnosticRow>(Relation.Find("diagnostics")))
                     {
                         var scope = warning.Relation;
+                        if (scope == "eventPayloads" && selection != null && store.Coverage is { } fields
+                            && !fields.Any(item => item.Matches(selection) && item.MatchedRows == 0))
+                            continue;
                         if (
                             scope != relation.Name
                             && !(scope == "events" && !relation.Heap)

@@ -168,6 +168,38 @@ public sealed class ModuleTests
     }
 
     [TestMethod]
+    public async Task PayloadCoverageSeparatesAliasesMissingAndOmittedFields()
+    {
+        var root = Environment.GetEnvironmentVariable("MUSOQ_TEST_CAPTURE");
+        if (root == null)
+            Assert.Inconclusive("Requires controlled Docker capture.");
+        var input = Path.Combine(root, "test.nettrace");
+        var output = PathOf("coverage.midx");
+        const string tpl = "System.Threading.Tasks.TplEventSource:";
+        var result = await Run("index", input, "--output", output,
+            "--payload", tpl + "TaskWaitBegin/Transfer:Behavior",
+            "--payload", tpl + "TaskWait/Send:Behavior",
+            "--payload", "Absent:Operation/Start:iteration",
+            "--payload", tpl + "TaskWait/Send:Behavior");
+        Assert.AreEqual(0, result.Exit, result.Error);
+        using var json = JsonDocument.Parse(result.Output);
+        var items = json.RootElement.GetProperty("payloads");
+        Assert.AreEqual(3, items.GetArrayLength());
+        Assert.AreEqual("TaskWait/Send", items[0].GetProperty("IndexedEvent").GetString());
+        Assert.AreEqual(0, items[0].GetProperty("MatchedRows").GetInt32());
+        Assert.IsNotNull(items[0].GetProperty("Warning").GetString());
+        var count = items[1].GetProperty("MatchedRows").GetInt64();
+        Assert.IsTrue(count > 0);
+        Assert.AreEqual(0, items[2].GetProperty("MatchedRows").GetInt32());
+        using var db = Store.Read(output, default);
+        Assert.AreEqual(count, db.Counts()["eventPayloads"]);
+        Assert.IsFalse(db.Coverage!.Any(c => c.Field == "iteration" && c.Provider == "Diagnostics-Workload"));
+        var inspect = await Run("inspect", output);
+        using var receipt = JsonDocument.Parse(inspect.Output);
+        Assert.AreEqual(items.GetRawText(), receipt.RootElement.GetProperty("payloads").GetRawText());
+    }
+
+    [TestMethod]
     public async Task RealIndex()
     {
         var path = Environment.GetEnvironmentVariable("MUSOQ_TEST_CAPTURE");
