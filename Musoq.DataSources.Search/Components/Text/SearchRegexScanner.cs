@@ -89,7 +89,9 @@ internal static class SearchRegexScanner
                 var physicalRecordBudget = recordBudgetBytes is SearchResourceLimits.Unlimited or >= MaxMultilineRecordBytes
                     ? null
                     : new SearchRecordByteBudget(recordBudgetBytes, encodingMode);
-                var pending = sink is SearchCountSink or SearchFileSink ? new ArrayBufferWriter<char>() : null;
+                var useSpans = sink is SearchCountSink or SearchFileSink ||
+                    (skipCoordinates && !sink.NeedsCaptures && sink is SearchOccurrenceSink or SearchLineSink);
+                var pending = useSpans ? new ArrayBufferWriter<char>() : null;
                 var line = new StringBuilder();
                 var lineNumber = 1L;
                 var lineStart = 0L;
@@ -117,7 +119,7 @@ internal static class SearchRegexScanner
                     if (pending is not null)
                     {
                         if (ScanBlock(bufferArray.AsSpan(0, charsRead), pending, regex,
-                                wholeWord, sink, ref lineNumber, cancellationToken))
+                                wholeWord, sink, matchSpans, ref lineStart, ref lineNumber, cancellationToken))
                             return;
                         sink.CompleteBlock();
                         continue;
@@ -186,7 +188,7 @@ internal static class SearchRegexScanner
                 }
 
                 if (pending is { WrittenCount: > 0 })
-                    ScanRecord(pending.WrittenSpan, regex, wholeWord, sink, lineNumber, cancellationToken);
+                    ScanRecord(pending.WrittenSpan, false, regex, wholeWord, sink, matchSpans, lineStart, lineNumber, cancellationToken);
 
                 if (line.Length > 0)
                 {
@@ -228,6 +230,8 @@ internal static class SearchRegexScanner
         Regex regex,
         bool wholeWord,
         ISearchTextScanSink sink,
+        List<MatchSpan> spans,
+        ref long lineStart,
         ref long lineNumber,
         CancellationToken token)
     {
@@ -248,10 +252,9 @@ internal static class SearchRegexScanner
                 fragment = pending.WrittenSpan;
             }
 
-            if (!fragment.IsEmpty && fragment[^1] == '\r')
-                fragment = fragment[..^1];
-            if (ScanRecord(fragment, regex, wholeWord, sink, lineNumber, token))
+            if (ScanRecord(fragment, true, regex, wholeWord, sink, spans, lineStart, lineNumber, token))
                 return true;
+            lineStart = checked(lineStart + fragment.Length + 1);
             pending.ResetWrittenCount();
             lineNumber = checked(lineNumber + 1);
             block = block[(newline + 1)..];
@@ -260,9 +263,11 @@ internal static class SearchRegexScanner
     }
 
     private static bool ScanRecord(
-        ReadOnlySpan<char> record, Regex regex, bool wholeWord, ISearchTextScanSink sink,
-        long lineNumber, CancellationToken token)
+        ReadOnlySpan<char> line, bool terminated, Regex regex, bool wholeWord, ISearchTextScanSink sink,
+        List<MatchSpan> spans, long lineStart, long lineNumber, CancellationToken token)
     {
+        var record = terminated && !line.IsEmpty && line[^1] == '\r' ? line[..^1] : line;
+        spans.Clear();
         try
         {
             Testing.SearchTestHooks.Measure("regex");
@@ -271,10 +276,17 @@ internal static class SearchRegexScanner
             {
                 if (sink is SearchCountSink counts)
                     counts.CountOccurrence(lineNumber);
+                else if (sink is SearchFileSink)
+                    return sink.AcceptMatch(default);
                 else
-                    return sink.AcceptMatch(default); // File discovery stops on the first hit.
+                {
+                    var match = matches.Current;
+                    spans.Add(new MatchSpan(checked(lineStart + match.Index), match.Length, lineNumber, match.Index)
+                    {
+                        MatchText = sink.NeedsMatchText ? record.Slice(match.Index, match.Length).ToString() : null
+                    });
+                }
             }
-            return false;
         }
         catch (RegexMatchTimeoutException exception)
         {
@@ -282,6 +294,20 @@ internal static class SearchRegexScanner
                 SearchDiagnosticCatalog.RegexMatchTimedOut(
                     checked((int)regex.MatchTimeout.TotalMilliseconds)), exception);
         }
+
+        // Publish only after matching completes, so a timeout cannot expose a partial record.
+        if (spans.Count != 0 && sink.AcceptMatches(spans, token))
+            return true;
+        if (sink.NeedsLineCompletion && (sink.HasMatchesOnLine(lineNumber) || sink.NeedsEveryLineCompletion))
+        {
+            string? text = null;
+            if (sink.NeedsLineText && sink.MaxLineTextLength > 0)
+                text = terminated && line.Length < sink.MaxLineTextLength
+                    ? string.Concat(line, "\n")
+                    : line[..Math.Min(line.Length, sink.MaxLineTextLength)].ToString();
+            sink.CompleteLine(lineNumber, text, null);
+        }
+        return false;
     }
 
     private static void ScanBoundedMultiline(

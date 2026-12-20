@@ -17,6 +17,26 @@ namespace Musoq.DataSources.Search.Tests.Sources;
 public sealed class TypedSearchSourceTests
 {
     [TestMethod]
+    public void RegexLinesKeepSplitCrLfAndUnterminatedTextWithoutOffsets()
+    {
+        var first = new string('x', 70000) + " TODO TODO\r\n";
+        var root = CreateFixture(("hit.txt", first + "TODO"));
+        try
+        {
+            using var lines = Compile($"select s.LineText, s.OccurrenceCount from search.lines(" +
+                $"'{EscapeSql(root)}', 'TODO', (Text:(Mode:'regex'))) s order by s.LineNumber").Run();
+            Assert.AreEqual(2, lines.Count);
+            Assert.AreEqual(first, lines.Rows[0].ReadValue(0));
+            Assert.AreEqual(2L, lines.Rows[0].ReadValue(1));
+            Assert.AreEqual("TODO", lines.Rows[1].ReadValue(0));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [TestMethod]
     public void WholeWordCountAndFilesRetryInsideRejectedMatches()
     {
         var root = CreateFixture(("hit.txt", "xa-a-a\r\nxa-a-a"), ("miss.txt", "xa-a"));
