@@ -358,7 +358,7 @@ internal static class SearchRegexScanner
                 readerOpened?.Invoke();
                 var bufferArray = buffer.Array;
                 var coordinateReader = reader as ISearchTextCoordinateReader;
-                var coordinates = coordinateReader is null
+                var coordinates = coordinateReader is null || !sink.NeedsByteCoordinates
                     ? null
                     : new List<SearchCharCoordinate>();
                 var unmappedEncoder = coordinateReader is null
@@ -514,7 +514,8 @@ internal static class SearchRegexScanner
                             matchSpans,
                             frame.Start,
                             frame.FirstLineNumber);
-                    });
+                    },
+                    retainCoordinates: sink.NeedsByteCoordinates);
                 var bufferArray = buffer.Array;
 
                 while (true)
@@ -579,6 +580,10 @@ internal static class SearchRegexScanner
         long firstLineNumber)
     {
         ArgumentNullException.ThrowIfNull(matchSpans);
+        if (!sink.NeedsCaptures && !sink.NeedsLineCompletion)
+            return ScanMultilineSpans(regex, record, coordinates, recordByteOffset, wholeWord,
+                cancellationToken, sink, matchSpans, sourceStart, firstLineNumber);
+
         var lineStarts = GetLineStarts(record);
         var captureGroups = sink.NeedsCaptures
             ? GetCaptureGroups(regex)
@@ -663,6 +668,67 @@ internal static class SearchRegexScanner
                 firstLineNumber);
 
         return false;
+    }
+
+    private static bool ScanMultilineSpans(
+        Regex regex,
+        ReadOnlySpan<char> record,
+        List<SearchCharCoordinate>? coordinates,
+        long? recordByteOffset,
+        bool wholeWord,
+        CancellationToken token,
+        ISearchTextScanSink sink,
+        List<MatchSpan> spans,
+        long sourceStart,
+        long lineNumber)
+    {
+        spans.Clear();
+        var lineStart = 0;
+        var scanned = 0;
+        try
+        {
+            Testing.SearchTestHooks.Measure("regex");
+            var matches = new SpanMatches(regex, record, wholeWord);
+            while (matches.MoveNext(token))
+            {
+                if (sink is SearchFileSink)
+                    return sink.AcceptMatch(default);
+
+                var match = matches.Current;
+                // Matches are ordered. Advance only through gaps that precede a hit.
+                // A trailing LF does not introduce another physical line at EOF.
+                var end = Math.Min(match.Index, Math.Max(0, record.Length - 1));
+                var gap = record[scanned..end];
+                var lastBreak = gap.LastIndexOf('\n');
+                if (lastBreak >= 0)
+                {
+                    lineNumber = checked(lineNumber + gap.Count('\n'));
+                    lineStart = scanned + lastBreak + 1;
+                }
+                scanned = end;
+                TryCreateByteRange(coordinates, record.Length, match.Index, match.Length, recordByteOffset,
+                    out var offset, out var length);
+                var span = new MatchSpan(checked(sourceStart + match.Index), match.Length,
+                    lineNumber, match.Index - lineStart, offset, length)
+                {
+                    MatchText = sink.NeedsMatchText ? record.Slice(match.Index, match.Length).ToString() : null
+                };
+                if (sink.RequiresImmediateMatchDelivery)
+                {
+                    if (sink.AcceptMatch(span))
+                        return true;
+                }
+                else
+                    spans.Add(span);
+            }
+        }
+        catch (RegexMatchTimeoutException exception)
+        {
+            throw new SearchResourceLimitException(
+                SearchDiagnosticCatalog.RegexMatchTimedOut(
+                    checked((int)regex.MatchTimeout.TotalMilliseconds)), exception);
+        }
+        return spans.Count != 0 && sink.AcceptMatches(spans, token);
     }
 
     private static Encoder CreateUnmappedEncoder(SearchEncodingMode encodingMode)

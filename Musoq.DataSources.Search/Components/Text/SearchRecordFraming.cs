@@ -79,6 +79,7 @@ internal sealed class SearchRecordFramer
     private readonly int _maxRecordBytes;
     private readonly Encoder? _unmappedEncoder;
     private readonly bool _hasCoordinateReader;
+    private readonly bool _retainCoordinates;
     private readonly CancellationToken _cancellationToken;
     private readonly Func<SearchRecordFrame, bool> _recordCompleted;
     private readonly StringBuilder _line = new();
@@ -105,7 +106,8 @@ internal sealed class SearchRecordFramer
         SearchEncodingMode encodingMode,
         bool hasCoordinateReader,
         CancellationToken cancellationToken,
-        Func<SearchRecordFrame, bool> recordCompleted)
+        Func<SearchRecordFrame, bool> recordCompleted,
+        bool retainCoordinates = true)
     {
         _origin = string.IsNullOrEmpty(origin)
             ? throw new ArgumentException("Value cannot be null or empty.", nameof(origin))
@@ -121,6 +123,7 @@ internal sealed class SearchRecordFramer
 
         _maxRecordBytes = maxRecordBytes;
         _hasCoordinateReader = hasCoordinateReader;
+        _retainCoordinates = retainCoordinates;
         _cancellationToken = cancellationToken;
         _unmappedEncoder = hasCoordinateReader
             ? null
@@ -233,7 +236,7 @@ internal sealed class SearchRecordFramer
     {
         _insideRecord = true;
         _record = new StringBuilder();
-        _recordCoordinates = _hasCoordinateReader ? [] : null;
+        _recordCoordinates = _hasCoordinateReader && _retainCoordinates ? [] : null;
         _recordByteCount = 0;
         _recordHasUnmappedCoordinates = false;
         _recordStart = _sourceOffset;
@@ -254,10 +257,12 @@ internal sealed class SearchRecordFramer
             var coordinate = _lineCoordinates is null
                 ? default
                 : _lineCoordinates[index];
-            line.Append(_line[index]);
-            _recordCoordinates?.Add(coordinate);
             UpdateRecordByteCount(_line[index], coordinate);
         }
+
+        line.Append(_line);
+        if (_recordCoordinates is not null)
+            _recordCoordinates.AddRange(_lineCoordinates!);
     }
 
     private void UpdateRecordByteCount(

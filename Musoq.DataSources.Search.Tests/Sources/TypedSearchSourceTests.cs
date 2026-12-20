@@ -17,6 +17,26 @@ namespace Musoq.DataSources.Search.Tests.Sources;
 public sealed class TypedSearchSourceTests
 {
     [TestMethod]
+    public void MultilineSpansTrackPhysicalLinesAcrossRecordsAndGaps()
+    {
+        var root = CreateFixture(("hit.txt", "BEGIN\n\nxTODO\nTODO\nEND\nBEGIN\nTODO\nEND\n"));
+        try
+        {
+            using var rows = Compile($"select s.LineNumber, s.Utf16Column from search.matches(" +
+                $"'{EscapeSql(root)}', 'TODO', (Text:(Mode:'regex'), Records:(Mode:'bounded-multiline'," +
+                "MaxBytes:512, StartDelimiter:'BEGIN', EndDelimiter:'END'))) s order by s.LineNumber").Run();
+            CollectionAssert.AreEqual(new long[] { 3, 4, 7 },
+                rows.Rows.Select(r => (long)r.ReadValue(0)).ToArray());
+            CollectionAssert.AreEqual(new long[] { 1, 0, 0 },
+                rows.Rows.Select(r => (long)r.ReadValue(1)).ToArray());
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [TestMethod]
     public void ManyRegexSpansKeepLabelsAndOriginalByteOffsetsAcrossBuffers()
     {
         var root = CreateFixture(("hit.txt", new string('x', 70000) + "ŻTODO\r\nhi"));
