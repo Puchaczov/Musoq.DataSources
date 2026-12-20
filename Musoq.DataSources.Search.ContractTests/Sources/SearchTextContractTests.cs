@@ -12,6 +12,48 @@ namespace Musoq.DataSources.Search.ContractTests.Sources;
 [TestClass]
 public sealed class SearchTextContractTests : SearchContractTestBase
 {
+    [DataTestMethod]
+    [DataRow("xa-a-a", 3L)]
+    [DataRow("a-a-a", 0L)]
+    [DataRow("\U0001F600xa-a-a", 7L)]
+    public void WholeWordRegexRetriesRejectedCandidates(string text, long expected)
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, text);
+            const string options = "(Text: (Mode: 'regex', WholeWord: true))";
+            foreach (var source in new[]
+            {
+                $"matches('@', 'a-a', {options})",
+                "many('@', array { (Id: 'p', Pattern: 'a-a', Mode: 'regex') }, (Text: (WholeWord: true)))"
+            })
+            {
+                var hits = Sql.ExecuteForRoot(file, root =>
+                    $"select m.ByteOffset from search.{source.Replace("@", root)} m");
+                Assert.AreEqual(1, hits.Count, source);
+                Assert.AreEqual(expected, hits.Value<long>(0, 0));
+            }
+
+            var counts = Sql.ExecuteForRoot(file, root =>
+                $"select c.OccurrenceCount, c.MatchingLineCount from search.counts('{root}', 'a-a', {options}) c");
+            Assert.AreEqual(1L, counts.Value<long>(0, 0));
+            Assert.AreEqual(1L, counts.Value<long>(0, 1));
+
+            File.WriteAllText(file, "BEGIN\n" + text + "\nEND");
+            var bounded = Sql.ExecuteForRoot(file, root =>
+                $"select m.ByteOffset from search.matches('{root}', 'a-a', " +
+                "(Text: (Mode: 'regex', WholeWord: true), Records: (Mode: 'bounded-multiline', " +
+                "MaxBytes: 1024, StartDelimiter: 'BEGIN', EndDelimiter: 'END'))) m");
+            Assert.AreEqual(1, bounded.Count);
+            Assert.AreEqual(6 + expected, bounded.Value<long>(0, 0));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     [TestMethod]
     [TestCategory("SearchContractFast")]
     public void AutoEncoding_ShouldReadSupportedBomFamilies()

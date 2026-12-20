@@ -481,12 +481,8 @@ internal static class SearchRegexScanner
         try
         {
             Testing.SearchTestHooks.Measure("regex");
-            foreach (Match match in regex.Matches(record))
+            foreach (var match in AcceptedMatches(regex, record, wholeWord, cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (wholeWord && !HasWholeWordBoundaries(record, match.Index, match.Length))
-                    continue;
-
                 var (relativeLineNumber, utf16Column) = GetLinePosition(lineStarts, match.Index);
                 var lineNumber = checked(
                     firstLineNumber + relativeLineNumber - 1);
@@ -699,12 +695,8 @@ internal static class SearchRegexScanner
         try
         {
             Testing.SearchTestHooks.Measure("regex");
-            foreach (Match match in regex.Matches(record))
+            foreach (var match in AcceptedMatches(regex, record, wholeWord, cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (wholeWord && !HasWholeWordBoundaries(record, match.Index, match.Length))
-                    continue;
-
                 var span = new MatchSpan(
                     checked(lineStart + match.Index),
                     match.Length,
@@ -826,12 +818,8 @@ internal static class SearchRegexScanner
         try
         {
             Testing.SearchTestHooks.Measure("regex");
-            foreach (Match match in regex.Matches(record))
+            foreach (var match in AcceptedMatches(regex, record, wholeWord, cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (wholeWord && !HasWholeWordBoundaries(record, match.Index, match.Length))
-                    continue;
-
                 var span = new MatchSpan(
                     checked(sourceStart + match.Index),
                     match.Length,
@@ -974,6 +962,28 @@ internal static class SearchRegexScanner
         return captures.Count == 0
             ? Array.Empty<SearchCapture>()
             : Array.AsReadOnly(captures.ToArray());
+    }
+
+    private static IEnumerable<Match> AcceptedMatches(
+        Regex regex, string record, bool wholeWord, CancellationToken cancellationToken)
+    {
+        var match = regex.Match(record);
+        while (match.Success)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!wholeWord || HasWholeWordBoundaries(record, match.Index, match.Length))
+            {
+                yield return match;
+                match = match.NextMatch();
+                continue;
+            }
+
+            // Retry inside a rejected span without changing the meaning of anchors.
+            if (match.Index == record.Length)
+                yield break;
+            var next = match.Index + (char.IsSurrogatePair(record, match.Index) ? 2 : 1);
+            match = regex.Match(record, next);
+        }
     }
 
     private static bool HasWholeWordBoundaries(
