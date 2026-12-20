@@ -15,6 +15,39 @@ namespace Musoq.DataSources.Search.ContractTests.Sources;
 [TestClass]
 public sealed class SearchTypedManyContractTests : SearchContractTestBase
 {
+    [DataTestMethod]
+    [DataRow(1_048_575)]
+    [DataRow(1_048_576)]
+    [DataRow(1_048_577)]
+    public void LiteralManyStreamsAcrossRegexBoundary(int length)
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, new string('x', length - 4) + "TODO");
+            const string literal = "(Id: 't', Pattern: 'TODO', Mode: 'literal')";
+            const string regex = "(Id: 'r', Pattern: 'absent', Mode: 'regex')";
+            var rows = Sql.ExecuteForRoot(file, root =>
+                $"select m.ByteOffset from search.many('{root}', array {{ {literal} }}) m");
+            Assert.AreEqual(1, rows.Count);
+            Assert.AreEqual(length - 4L, rows.Value<long>(0, 0));
+            if (length > 1_048_576)
+            {
+                foreach (var patterns in new[] { regex, literal + ", " + regex })
+                {
+                    var error = Assert.ThrowsException<QueryExecutionException>(() =>
+                        Sql.ExecuteForRoot(file, root =>
+                            $"select m.Path from search.many('{root}', array {{ {patterns} }}) m"));
+                    Assert.IsInstanceOfType<SearchResourceLimitException>(error.GetBaseException());
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     [TestMethod]
     [TestCategory("SearchContractFast")]
     public void LiteralOnlyMany_ShouldStreamLongLinesUnlessByteLimitIsExplicit()
