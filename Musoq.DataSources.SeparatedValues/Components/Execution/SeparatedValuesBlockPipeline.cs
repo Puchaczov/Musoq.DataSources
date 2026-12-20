@@ -358,7 +358,9 @@ internal sealed class QuoteParitySeparatedValuesRecordBoundaryAnalyzer : ISepara
             dialect.RecordEndingMode == SeparatedValuesRecordEndingMode.LfCrLf)
             return Analyze(block);
 
-        return AnalyzeGeneral(block, dialect);
+        return dialect.EscapeMode == SeparatedValuesEscapeMode.Backslash
+            ? AnalyzeGeneral(block, dialect)
+            : AnalyzeBoundaries(block, dialect.Quote);
     }
 
     public SeparatedValuesBlockAnalysis AnalyzeFraming(
@@ -693,7 +695,10 @@ internal sealed class QuoteParitySeparatedValuesRecordBoundaryAnalyzer : ISepara
             validationErrorTailRow);
     }
 
-    public SeparatedValuesBlockAnalysis Analyze(SeparatedValuesByteBlock block)
+    public SeparatedValuesBlockAnalysis Analyze(SeparatedValuesByteBlock block) =>
+        AnalyzeBoundaries(block, (byte)'"');
+
+    private static SeparatedValuesBlockAnalysis AnalyzeBoundaries(SeparatedValuesByteBlock block, byte? quote)
     {
         var capacity = Math.Max(16, block.Length / 16 + 1);
         var newlines = ArrayPool<int>.Shared.Rent(capacity);
@@ -703,17 +708,22 @@ internal sealed class QuoteParitySeparatedValuesRecordBoundaryAnalyzer : ISepara
         try
         {
             var bytes = block.Span;
+            // The incoming quote state is unknown until blocks are joined. Keep
+            // every LF with its local parity, including potential embedded LFs.
             for (var offset = 0; offset < bytes.Length; offset++)
             {
-                var value = bytes[offset];
-                if (value == (byte)'"')
+                var remaining = bytes[offset..];
+                var next = quote.HasValue
+                    ? remaining.IndexOfAny(quote.Value, (byte)'\n')
+                    : remaining.IndexOf((byte)'\n');
+                if (next < 0)
+                    break;
+                offset += next;
+                if (bytes[offset] != (byte)'\n')
                 {
                     quoted = !quoted;
                     continue;
                 }
-
-                if (value != (byte)'\n')
-                    continue;
 
                 if (count == newlines.Length)
                 {

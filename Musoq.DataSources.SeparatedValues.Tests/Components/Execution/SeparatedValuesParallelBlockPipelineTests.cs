@@ -31,6 +31,23 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Execution;
 public class SeparatedValuesParallelBlockPipelineTests
 {
     [TestMethod]
+    public void LongQuotedRunsKeepConditionalNewlinesAcrossVectorAndBlockBoundaries()
+    {
+        var padding = new string('x', 8191);
+        WithCsv($"A,B,C\r\n1,\"{padding}\n\"\"{padding}\"\"\",end\r\n2,plain,tail\n", path =>
+        {
+            var plan = Plan(path);
+            var expected = ReadRows(path, plan, "1", null);
+            foreach (var size in new[] { 63, 64, 65, 4096, 8192 })
+            {
+                var scan = new SeparatedValuesScanPipeline(
+                    new SeparatedValuesParallelBlockScanPipeline(blockSize: size), forceParallel: true);
+                CollectionAssert.AreEqual(expected, ReadRows(path, plan, "4", scan));
+            }
+        });
+    }
+
+    [TestMethod]
     public void ParallelScan_UnterminatedFinalQuotedField_ShouldIncludeSafeByteOffset()
     {
         const string contents = "A,B\n1,2\n3,\"unterminated-private-record";
