@@ -24,6 +24,8 @@ provider instances. Check the actual execution plan for selection.
 | Search | `SearchOrderingAndSlicingTests` covers per-method field selection, residual order and filtering. The audit method accepts no predicate fields. `SearchOrderingAndSlicingTests` checks both order policies, in-flight reads and global demand. A short accepted window bounds published prefixes after filtering. Exhaustion and cancellation have distinct outcomes. |
 | CSV | `SeparatedValuesRuntimeV2ProjectionTests` and `ComputedProjectionIntegrationTests` require compatible typed slots. Only complete discovery can establish a total. `CsvProbeTests` checks optional hash membership for unsliced declared scans with one nullable Int32 and string outputs. Keep numeric validation even on rejected rows. |
 | JSON | `JsonRuntimeV2ProjectionTests` and `ComputedProjectionIntegrationTests` require a compatible layout. A filter can reduce the discovery count to zero. `JsonTraversalMeasurements` checks last-value replacement during filtering and projection. Verify selective and dense inputs independently. |
+| Git payload | `GitPayloadMeasurements` separates raw paths, counts, patch text and blob reads for both backends. `DetachedReadTests` checks query cancellation after outer disposal. Text-first native reads share up to 64 KiB with byte access per blob. |
+| OS payload | `OsPayloadMeasurements` compares Name and Length with explicit image metadata. Metadata getters can run before a bounded sort. Repeated reads on one file entity share successful metadata. |
 | Volatile | Check the dynamic constructor exclusions. Model calls can observe external state and must retain their invocation count. |
 
 Clean paging requires a valid nonnegative window and no outstanding filter

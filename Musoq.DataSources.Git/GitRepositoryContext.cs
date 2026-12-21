@@ -45,6 +45,19 @@ internal sealed partial class GitRepositoryContext
         });
     }
 
+    private GitRepositoryContext(GitRepositoryContext source, CancellationToken token)
+    {
+        Location = source.Location;
+        _settings = source._settings;
+        _requiresCli = source._requiresCli;
+        _forceCli = source._forceCli;
+        Diagnostics = source.Diagnostics;
+        Token = token;
+    }
+
+    internal GitRepositoryContext ForDetachedRows(CancellationToken queryToken) =>
+        queryToken == Token ? this : new GitRepositoryContext(this, queryToken);
+
     internal bool TryEnableCli(LibGit2SharpException exception)
     {
         if (!exception.Message.StartsWith("unsupported extension name extensions.relativeworktrees", StringComparison.OrdinalIgnoreCase))

@@ -18,6 +18,7 @@ internal abstract class GitDiagnosticRowsSourceBase<T> : DiagnosticChunkedRowSou
     private readonly string _sourceName;
     private readonly string? _repositoryPath;
     private GitRepositoryContext? _readContext;
+    private GitRepositoryContext? _detachedContext;
     private long _writtenRows;
     internal GitRepositoryLocation? RepositoryLocation { get; set; }
 
@@ -39,6 +40,7 @@ internal abstract class GitDiagnosticRowsSourceBase<T> : DiagnosticChunkedRowSou
         try
         {
             _writtenRows = 0;
+            _detachedContext = null;
             if (_context.Plan.AcceptedTake == 0) return;
             if (_repositoryPath is not null)
                 _readContext = new GitRepositoryContext(RepositoryLocation ?? GitRepositoryLocation.Resolve(_repositoryPath),
@@ -95,17 +97,19 @@ internal abstract class GitDiagnosticRowsSourceBase<T> : DiagnosticChunkedRowSou
             return 0;
 
         var count = rows.Count;
+        // Disposing the outer iterator stops just its producer. Nested reads still belong to the query.
+        _detachedContext ??= _readContext?.ForDetachedRows(_context.EndWorkToken);
         _writtenRows += count;
         foreach (var row in rows)
         {
             switch (row)
             {
-                case RepositoryEntity entity: entity.ReadContext = _readContext; break;
-                case CommitEntity entity: entity.ReadContext = _readContext; break;
-                case BranchEntity entity: entity.ReadContext = _readContext; break;
-                case TagEntity entity: entity.ReadContext = _readContext; break;
-                case StashEntity entity: entity.ReadContext = _readContext; break;
-                case BlameHunkEntity entity: entity.ReadContext = _readContext; break;
+                case RepositoryEntity entity: entity.ReadContext = _detachedContext; break;
+                case CommitEntity entity: entity.ReadContext = _detachedContext; break;
+                case BranchEntity entity: entity.ReadContext = _detachedContext; break;
+                case TagEntity entity: entity.ReadContext = _detachedContext; break;
+                case StashEntity entity: entity.ReadContext = _detachedContext; break;
+                case BlameHunkEntity entity: entity.ReadContext = _detachedContext; break;
             }
         }
         writer.Write(rows.ToArray());

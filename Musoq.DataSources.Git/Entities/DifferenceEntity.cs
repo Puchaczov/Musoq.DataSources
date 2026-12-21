@@ -112,17 +112,23 @@ public class DifferenceEntity
         if (string.IsNullOrWhiteSpace(sha))
             return null;
         if (ReadContext?.RequiresCli == true || bytesCache.TryGet(out _))
-        {
-            var bytes = bytesCache.GetOrCreate(() => ReadBytes(sha));
-            if (bytes is null) return null;
-            using var content = new MemoryStream(bytes, writable: false);
-            using var reader = new StreamReader(content);
-            return reader.ReadToEnd();
-        }
+            return Decode(bytesCache.GetOrCreate(() => ReadBytes(sha)));
 
         ReadContext?.Diagnostics.AddMetric("Git.BlobReads", 1);
         using var repository = ReadContext?.OpenNative() ?? new Repository(_repositoryPath);
-        return repository.Lookup<Blob>(sha)?.GetContentText();
+        var blob = repository.Lookup<Blob>(sha);
+        if (blob is null) return null;
+        // Bound additional retention for text-only projections. Larger blobs still stream as text.
+        if (blob.Size > 64 * 1024) return blob.GetContentText();
+        return Decode(bytesCache.GetOrCreate(() => ReadPayload(blob)));
+    }
+
+    private static string? Decode(byte[]? bytes)
+    {
+        if (bytes is null) return null;
+        using var content = new MemoryStream(bytes, writable: false);
+        using var reader = new StreamReader(content);
+        return reader.ReadToEnd();
     }
 
     private byte[]? ReadBytes(string? sha)
@@ -135,12 +141,14 @@ public class DifferenceEntity
         ReadContext?.Diagnostics.AddMetric("Git.BlobReads", 1);
         using var repository = ReadContext?.OpenNative() ?? new Repository(_repositoryPath);
         var blob = repository.Lookup<Blob>(sha);
-        if (blob is null)
-            return null;
+        return blob is null ? null : ReadPayload(blob);
+    }
 
+    private static byte[] ReadPayload(Blob blob)
+    {
         using var content = blob.GetContentStream();
-        using var output = new MemoryStream();
-        content.CopyTo(output);
-        return output.ToArray();
+        var bytes = new byte[checked((int)blob.Size)];
+        content.ReadExactly(bytes);
+        return bytes;
     }
 }
