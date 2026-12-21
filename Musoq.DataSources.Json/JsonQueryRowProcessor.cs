@@ -29,7 +29,10 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
     private readonly IChunkWriter<TRow> _writer;
     private readonly StructuredComputedPlan<FieldReader>? _computed;
     private readonly JsonPropertyLookup? _lookup;
-    private readonly JsonPredicateEvaluator _predicate;
+    private readonly JsonPredicateEvaluator _filter;
+    private JsonPredicateEvaluator _predicate;
+    private JsonPredicateEvaluator? _combined;
+    private long _previousEmitted;
     private readonly JsonStringReuse? _reuse;
     private readonly Musoq.Schema.Diagnostics.SourceDiagnostics _diagnostics;
     private readonly DataSourceProgressReporter? _progress;
@@ -87,12 +90,13 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
                 throw new InvalidOperationException($"JSON column '{field.Name}' needs a concrete declared type.");
         }
 
-        _predicate = JsonPredicateEvaluator.Create(snapshot, context.Plan.AcceptedPredicate,
+        _filter = _predicate = JsonPredicateEvaluator.Create(snapshot, context.Plan.AcceptedPredicate,
             JsonRowLayout.Create(snapshot, context), _fieldNames, _reuse);
         if (!_predicate.CollectsFields)
             _lookup = new JsonPropertyLookup(_fieldNames);
     }
 
+    internal bool CollectsFields => _predicate.CollectsFields;
     internal int ReuseSlots => _reuse?.Strings.Slots ?? 0;
     internal int RetainedDecodedStrings => _reuse?.Strings.Retained ?? 0;
     public long RowsRead { get; private set; }
@@ -114,6 +118,15 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
     private bool ProcessRecord(ReadOnlySpan<byte> record)
     {
         _cancellationToken.ThrowIfCancellationRequested();
+        // Use the preceding block's emitted rows so an accepted SKIP doesn't encourage collection.
+        if (_fields.Length is >= 3 and <= 8 && _filter.HasTerms && RowsRead != 0 && RowsRead % 32 == 0)
+        {
+            _predicate = _emitted - _previousEmitted >= 8
+                ? _combined ??= _filter.CollectOutputs(_fieldNames)
+                : _filter;
+            _previousEmitted = _emitted;
+        }
+
         RowsRead++;
         _progress?.RowRead();
         if (!_predicate.Matches(record, ReaderOptions, _predicate.CollectsFields ? _fields : default))
@@ -127,7 +140,7 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
         if (_take.HasValue && _emitted >= _take.Value)
             return false;
 
-        if (_lookup is not null)
+        if (!_predicate.CollectsFields && _lookup is not null)
             ReadProjectedFields(record, _lookup);
 
         var fields = new FieldReader(record, this);

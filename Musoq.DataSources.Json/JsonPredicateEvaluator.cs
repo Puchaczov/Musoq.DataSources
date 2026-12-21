@@ -20,9 +20,7 @@ internal sealed class JsonPredicateEvaluator
     private JsonPredicateEvaluator(JsonPredicateTerm[] terms, string[] outputs)
     {
         _terms = terms;
-        // Narrow projections can collect slices during filtering. Wide rows keep
-        // their separate projection pass so rejected rows avoid output bookkeeping.
-        CollectsFields = outputs.Length is 1 or 2;
+        CollectsFields = outputs.Length != 0;
         var names = CollectsFields ? new List<string>(outputs) : new List<string>();
         var groups = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         _missing = new bool[terms.Length];
@@ -47,6 +45,10 @@ internal sealed class JsonPredicateEvaluator
 
     public bool CollectsFields { get; }
 
+    public bool HasTerms => _terms.Length != 0;
+
+    public JsonPredicateEvaluator CollectOutputs(string[] names) => new(_terms, names);
+
     public static JsonPredicateEvaluator Create(
         StructuredSchemaSnapshot snapshot,
         SourcePredicateExpression predicate,
@@ -59,7 +61,7 @@ internal sealed class JsonPredicateEvaluator
 
         var terms = new List<JsonPredicateTerm>();
         AddTerms(snapshot, predicate, layout, terms, reuse);
-        return terms.Count == 0 ? Empty : new JsonPredicateEvaluator(terms.ToArray(), outputs);
+        return terms.Count == 0 ? Empty : new JsonPredicateEvaluator(terms.ToArray(), outputs.Length <= 2 ? outputs : []);
     }
 
     public bool Matches(ReadOnlySpan<byte> record, JsonReaderOptions options, Span<JsonFieldSlice> fields)
