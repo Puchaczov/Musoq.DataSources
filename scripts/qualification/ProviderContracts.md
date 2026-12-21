@@ -2,6 +2,53 @@
 
 Use these checks alongside schema discovery, parameter binding, empty input, multi-chunk reads, cancellation and early disposal for each method and its overloads. Compare accepted plans with engine-side evaluation before declaring new guarantees.
 
+## Check a method
+
+Find the complete overload in the [capability matrix](ProviderCapabilities.md).
+S means supported, C means conditional, N means intentionally unsupported
+and ? means unverified. A missing row is a registration error. An unknown
+row count gives the optimizer no usable bound. Unique applies to the whole
+natural key. Replay describes the stream, Share permits a single complete
+read on first demand, and Identity concerns preparation across stock
+provider instances. Check the actual execution plan for selection.
+
+| Evidence | Condition and executable checks |
+| --- | --- |
+| Inventory | `RegisteredConstructors_HaveExactly112ConcreteAnd15DynamicCases` verifies signatures. Leave untested cells unverified. Live inputs cannot be shared. |
+| Range | `SystemRuntimeV2PushdownTests` and `EnumerationReuseTests` cover comparisons on Value, fixed integral bounds and the separate dual path. |
+| Time | `TimeRuntimeV2PushdownTests` covers DateTime comparisons. Sharing requires complete round-trip instants and a known resolution. |
+| Flat | `FlatFileRuntimeV2PushdownTests` covers LineNumber comparisons and natural ascending order. |
+| Path | `CapabilityPlans_RespectKeysAndResidualWork` and `GraphTests` cover retentionPath. Both order keys must survive projection. Ties are allowed. |
+| Index | `PlanningTests` and `SqlTests` check relation-specific fields, compatible scalar types and integral ordering. |
+| Search | `SearchOrderingAndSlicingTests` covers per-method field selection, residual order and filtering. The audit method accepts no predicate fields. |
+| CSV | `SeparatedValuesRuntimeV2ProjectionTests` and `ComputedProjectionIntegrationTests` require compatible typed slots. Only complete discovery can establish a total. |
+| JSON | `JsonRuntimeV2ProjectionTests` and `ComputedProjectionIntegrationTests` require a compatible layout. A filter can reduce the discovery count to zero. |
+| Volatile | Check the dynamic constructor exclusions. Model calls can observe external state and must retain their invocation count. |
+
+Clean paging requires a valid nonnegative window and no outstanding filter
+or order. Fixed sharing excludes accepted predicates and slices. Check
+`CompilationIdentityTests` before relying on a stock provider identity.
+
+## Maintain the matrix
+
+Register new packages in the release catalog and the conformance schema map.
+Add a concrete signature with arguments or a dynamic exclusion with a reason.
+Define capability conditions in `ProviderCapabilityTests`, splitting overloads
+when their contracts differ. Add an executable positive and refusal case
+for each new guarantee. Regenerate from the repository root and inspect the
+diff. CI checks the file without writing it.
+
+```powershell
+$previous = $env:MUSOQ_WRITE_CAPABILITIES
+try {
+    $env:MUSOQ_WRITE_CAPABILITIES = '1'
+    dotnet test Musoq.DataSources.RepresentativeTests -c Release --filter FullyQualifiedName~CapabilityMatrix
+} finally { $env:MUSOQ_WRITE_CAPABILITIES = $previous }
+dotnet test Musoq.DataSources.RepresentativeTests -c Release --filter FullyQualifiedName~ConcreteDatasourceConformanceTests
+```
+
+## Provider checks
+
 | Package slug | Source methods | Focus |
 | --- | --- | --- |
 | archives | file | Bounded archive and entry lifetimes |

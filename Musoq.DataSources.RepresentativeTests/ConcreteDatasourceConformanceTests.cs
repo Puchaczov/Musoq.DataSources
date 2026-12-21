@@ -26,7 +26,7 @@ using Musoq.Schema.Reflection;
 namespace Musoq.DataSources.RepresentativeTests;
 
 [TestClass]
-public sealed class ConcreteDatasourceConformanceTests
+public sealed partial class ConcreteDatasourceConformanceTests
 {
     private static readonly ConstructorCase[] ConcreteCases =
     [
@@ -222,12 +222,7 @@ public sealed class ConcreteDatasourceConformanceTests
         Assert.AreEqual(0, duplicateExpected.Length,
             $"Expected constructor classifications must be unique: {string.Join(", ", duplicateExpected)}");
 
-        var unclassified = actual.Where(signature => !expectedAll.Contains(signature)).OrderBy(signature => signature).ToArray();
-        var missing = expectedAll.Except(actual, StringComparer.Ordinal).OrderBy(signature => signature).ToArray();
-        Assert.IsTrue(unclassified.Length == 0,
-            $"Unclassified registered constructors: {string.Join(", ", unclassified)}");
-        Assert.IsTrue(missing.Length == 0,
-            $"Missing registered constructors: {string.Join(", ", missing)}");
+        AssertInventory(expectedAll, actual);
 
         var actualConcrete = actual.Where(signature => expectedConcrete.Contains(signature, StringComparer.Ordinal)).ToArray();
         var actualDynamic = actual.Where(signature => expectedDynamic.Contains(signature, StringComparer.Ordinal)).ToArray();
