@@ -1,5 +1,8 @@
 using System.IO.Compression;
+using System.Reflection;
 using System.Reflection.Metadata;
+using System.Runtime.Loader;
+using Musoq.Schema;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -16,6 +19,8 @@ public class PluginPackageSmokeTests
     [
         "Musoq.Schema.dll",
         "Musoq.Plugins.dll",
+        "Musoq.Abstractions.dll",
+        "Musoq.Runtime.dll",
         "Musoq.Parser.dll",
         "Musoq.Converter.dll",
         "Musoq.Evaluator.dll",
@@ -24,6 +29,8 @@ public class PluginPackageSmokeTests
 
     private static readonly string[] ForbiddenDirectHostReferences =
     [
+        "Musoq.Abstractions",
+        "Musoq.Runtime",
         "Musoq.Parser",
         "Musoq.Converter",
         "Musoq.Evaluator",
@@ -151,11 +158,57 @@ public class PluginPackageSmokeTests
                 ValidateRoslynCommandLineModule(outerDirectory, packagePath);
 
             ValidateCompatibilityManifest(pluginDirectory, packagePath);
+            VerifySchemaDiscovery(entryPointPath);
         }
         finally
         {
             if (Directory.Exists(tempDirectory))
                 Directory.Delete(tempDirectory, true);
+        }
+    }
+
+    [TestMethod]
+    public void SchemaDiscovery_SharesHostContractsAcrossLoadContexts() =>
+        VerifySchemaDiscovery(typeof(Musoq.DataSources.System.SystemSchema).Assembly.Location);
+
+    private static void VerifySchemaDiscovery(string entryPointPath)
+    {
+        var context = new PluginLoadContext(Path.GetDirectoryName(entryPointPath)!);
+        try
+        {
+            using var stream = File.OpenRead(entryPointPath);
+            var entry = context.LoadFromStream(stream);
+            foreach (var reference in entry.GetReferencedAssemblies()
+                         .Where(name => name.Name!.StartsWith("Musoq.DataSources.", StringComparison.Ordinal)))
+                Assert.AreSame(context, AssemblyLoadContext.GetLoadContext(context.LoadFromAssemblyName(reference)));
+            Assert.IsTrue(entry.GetExportedTypes().Any(type =>
+                    !type.IsAbstract && typeof(ISchema).IsAssignableFrom(type)),
+                $"No public schema compatible with the host in {entryPointPath}");
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    private sealed class PluginLoadContext(string directory) : AssemblyLoadContext(isCollectible: true)
+    {
+        protected override Assembly? Load(AssemblyName assemblyName)
+        {
+            var name = assemblyName.Name!;
+            if (HostProvidedAssemblies.Contains(name + ".dll", StringComparer.OrdinalIgnoreCase))
+                return null;
+            var path = Path.Combine(directory, name + ".dll");
+            if (!File.Exists(path))
+            {
+                if (name.StartsWith("Musoq.DataSources.", StringComparison.Ordinal))
+                    throw new FileNotFoundException("Missing private dependency", path);
+                return null;
+            }
+
+            // Avoid locking extracted files while the collectible context awaits collection.
+            using var stream = File.OpenRead(path);
+            return LoadFromStream(stream);
         }
     }
 

@@ -11,6 +11,9 @@ namespace Musoq.DataSources.Common;
 internal class ProviderRowSource<T>(RowSource<T> source, ProviderDiagnostics diagnostics,
     CancellationToken cancellationToken) : RowSource<T>
 {
+    protected ProviderDiagnostics Diagnostics => diagnostics;
+    protected CancellationToken QueryToken => cancellationToken;
+
     public override IEnumerable<IReadOnlyList<T>> Chunks
     {
         get
@@ -71,10 +74,10 @@ internal sealed class AsyncProviderRowSource<T>(RowSource<T> source, IAsyncRowSo
     private async IAsyncEnumerable<IReadOnlyList<T>> ReadAsync(
         [global::System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken readerToken = default)
     {
-        using var session = CancellationTokenSource.CreateLinkedTokenSource(queryToken, readerToken);
+        using var session = CancellationTokenSource.CreateLinkedTokenSource(QueryToken, readerToken);
         var token = session.Token;
         token.ThrowIfCancellationRequested();
-        var reader = diagnostics.Run(() => asyncSource.ChunksAsync.GetAsyncEnumerator(token), token);
+        var reader = Diagnostics.Run(() => asyncSource.ChunksAsync.GetAsyncEnumerator(token), token);
         var failed = false;
         try
         {
@@ -90,7 +93,7 @@ internal sealed class AsyncProviderRowSource<T>(RowSource<T> source, IAsyncRowSo
                 catch (Exception error)
                 {
                     failed = true;
-                    if (diagnostics.TryMap(error, token, out var failure)) throw failure;
+                    if (Diagnostics.TryMap(error, token, out var failure)) throw failure;
                     throw;
                 }
                 yield return chunk;
@@ -100,7 +103,7 @@ internal sealed class AsyncProviderRowSource<T>(RowSource<T> source, IAsyncRowSo
         {
             try { await reader.DisposeAsync().ConfigureAwait(false); }
             catch (Exception) when (failed) { /* Preserve the original read error. */ }
-            catch (Exception error) when (diagnostics.TryMap(error, token, out var failure)) { throw failure; }
+            catch (Exception error) when (Diagnostics.TryMap(error, token, out var failure)) { throw failure; }
         }
     }
 }

@@ -289,6 +289,10 @@ function Test-PluginCompatibilityManifestGeneration {
 
     $systemProject = Join-Path $PSScriptRoot "../Musoq.DataSources.System/Musoq.DataSources.System.csproj"
     $evaluated = Get-MusoqPluginCompatibility -ProjectPath $systemProject
+    foreach ($assembly in 'Musoq.Runtime.dll', 'Musoq.Abstractions.dll') {
+        Assert-True ($script:MusoqHostOwnedAssemblyPatterns -contains $assembly) "$assembly must come from the host."
+    }
+    Assert-Equal "19.0.0" $evaluated.hostPackages.'Musoq.Schema'.maximumVersionExclusive "Next major is excluded."
     Assert-Equal "18.0.0-alpha.1" $evaluated.hostPackages.'Musoq.Schema'.minimumVersionInclusive "Evaluated Schema version should be used."
     Assert-Equal "18.0.0-alpha.1" $evaluated.hostPackages.'Musoq.Plugins'.minimumVersionInclusive "Evaluated Plugins version should be used."
 }

@@ -95,14 +95,6 @@ function Test-PluginPackage {
         [string]$PackagePath
     )
 
-    $hostProvidedAssemblies = @(
-        "Musoq.Schema.dll",
-        "Musoq.Plugins.dll",
-        "Musoq.Parser.dll",
-        "Musoq.Converter.dll",
-        "Musoq.Evaluator.dll"
-    )
-
     $tempDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "musoq-plugin-smoke-$([guid]::NewGuid().ToString('N'))"
     $outerDirectory = Join-Path $tempDirectory "outer"
     $pluginDirectory = Join-Path $tempDirectory "plugin"
@@ -159,16 +151,12 @@ function Test-PluginPackage {
             throw "Plugin.zip is missing XML documentation '$xmlDocumentation': $PackagePath"
         }
 
-        foreach ($assembly in $hostProvidedAssemblies) {
+        foreach ($assembly in $script:MusoqHostOwnedAssemblyPatterns) {
             if (@(Get-ChildItem -LiteralPath $pluginDirectory -Recurse -File -Filter $assembly).Count -gt 0) {
                 throw "Plugin.zip contains host-provided assembly '$assembly': $PackagePath"
             }
         }
 
-        $targetsAssemblies = @(Get-ChildItem -LiteralPath $pluginDirectory -Recurse -File -Filter "Musoq.Targets.*.dll")
-        if ($targetsAssemblies.Count -gt 0) {
-            throw "Plugin.zip contains host-provided Musoq.Targets assembly '$($targetsAssemblies[0].Name)': $PackagePath"
-        }
         $embeddedCommandLineFiles = @(Get-ChildItem -LiteralPath $pluginDirectory -Recurse -File | Where-Object {
             $_.Name -eq 'Musoq.CommandLine.dll' -or $_.Name -like '*.CommandLineArguments.*'
         })

@@ -6,6 +6,8 @@ $script:MusoqPluginAbiPackages = @("Musoq.Schema", "Musoq.Plugins")
 $script:MusoqHostOwnedAssemblyPatterns = @(
     "Musoq.Schema.dll",
     "Musoq.Plugins.dll",
+    "Musoq.Abstractions.dll",
+    "Musoq.Runtime.dll",
     "Musoq.Parser.dll",
     "Musoq.Converter.dll",
     "Musoq.Evaluator.dll",
@@ -234,6 +236,8 @@ function Assert-MusoqPluginDirectAssemblyReferences {
     )
 
     $forbiddenExactNames = @(
+        "Musoq.Abstractions",
+        "Musoq.Runtime",
         "Musoq.Parser",
         "Musoq.Converter",
         "Musoq.Evaluator",
