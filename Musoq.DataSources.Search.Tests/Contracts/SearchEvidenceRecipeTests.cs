@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
@@ -42,19 +42,19 @@ public sealed class SearchEvidenceRecipeTests
                     $"m.LineNumber, m.Utf16Column, m.Utf16Length " +
                     $"from search.matches('{escapedRoot}', 'TODO') m " +
                     "order by m.Path, m.MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, result.Count);
-            Assert.AreEqual("fixture.txt", result.Rows[0].ReadValue(0));
-            Assert.AreEqual(0L, result.Rows[0].ReadValue(1));
-            Assert.AreEqual(7L, result.Rows[0].ReadValue(2));
-            Assert.AreEqual(4L, result.Rows[0].ReadValue(3));
-            Assert.AreEqual(2L, result.Rows[0].ReadValue(4));
-            Assert.AreEqual(17L, result.Rows[1].ReadValue(2));
-            Assert.AreEqual(1L, result.Rows[1].ReadValue(1));
-            Assert.AreEqual(2L, result.Rows[1].ReadValue(4));
-            Assert.AreEqual(4L, result.Rows[1].ReadValue(3));
-            Assert.AreEqual(4L, result.Rows[1].ReadValue(6));
+            Assert.AreEqual("fixture.txt", result[0].ReadValue(0));
+            Assert.AreEqual(0L, result[0].ReadValue(1));
+            Assert.AreEqual(7L, result[0].ReadValue(2));
+            Assert.AreEqual(4L, result[0].ReadValue(3));
+            Assert.AreEqual(2L, result[0].ReadValue(4));
+            Assert.AreEqual(17L, result[1].ReadValue(2));
+            Assert.AreEqual(1L, result[1].ReadValue(1));
+            Assert.AreEqual(2L, result[1].ReadValue(4));
+            Assert.AreEqual(4L, result[1].ReadValue(3));
+            Assert.AreEqual(4L, result[1].ReadValue(6));
         }
         finally
         {
@@ -75,13 +75,13 @@ public sealed class SearchEvidenceRecipeTests
             var result = Compile(
                     $"select m.Path, m.LineNumber, m.Utf16Column, m.MatchText " +
                     $"from search.matches('{escapedRoot}', 'TODO') m")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, result.Count);
-            Assert.AreEqual("fixture.txt", result.Rows[0].ReadValue(0));
-            Assert.AreEqual(1L, result.Rows[0].ReadValue(1));
-            Assert.AreEqual(7L, result.Rows[0].ReadValue(2));
-            Assert.AreEqual("TODO", result.Rows[0].ReadValue(3));
+            Assert.AreEqual("fixture.txt", result[0].ReadValue(0));
+            Assert.AreEqual(1L, result[0].ReadValue(1));
+            Assert.AreEqual(7L, result[0].ReadValue(2));
+            Assert.AreEqual("TODO", result[0].ReadValue(3));
         }
         finally
         {
@@ -203,13 +203,13 @@ public sealed class SearchEvidenceRecipeTests
                     $"c.BytesScanned, c.Complete " +
                     $"from search.counts('{escapedRoot}', 'TODO') c " +
                     "where c.OccurrenceCount = 0 order by c.Path")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(0, matchRows.Length);
             Assert.AreEqual(2, countRows.Length);
             Assert.AreEqual(2, report.Count);
-            Assert.IsTrue(report.Rows.All(static row => (bool)row.ReadValue(4)!));
-            Assert.IsTrue(report.Rows.All(static row => (long)row.ReadValue(1)! == 0));
+            Assert.IsTrue(report.All(static row => (bool)row.ReadValue(4)!));
+            Assert.IsTrue(report.All(static row => (long)row.ReadValue(1)! == 0));
             Assert.IsTrue(countRows.All(static row => row.Complete));
             Assert.IsTrue(countRows.All(static row => row.OccurrenceCount == 0));
             Assert.IsTrue(countRows.All(static row => row.MatchingLineCount == 0));

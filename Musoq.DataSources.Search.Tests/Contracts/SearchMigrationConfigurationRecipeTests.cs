@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 using Musoq.DataSources.Search.Entities;
 
@@ -180,7 +180,7 @@ public sealed class SearchMigrationConfigurationRecipeTests
                 "group by deprecated.Path order by deprecated.Path")
             .Run();
 
-        return result.Rows.Select(static row => (string)row.ReadValue(0)).ToArray();
+        return result.Select(static row => (string)row.ReadValue(0)).ToArray();
     }
 
     private static MigrationFinding[] ReadFindings(string root, string patterns)
@@ -193,7 +193,7 @@ public sealed class SearchMigrationConfigurationRecipeTests
                 "order by m.Path, m.PatternId, m.LineNumber, m.Utf16Column, m.MatchIndex")
             .Run();
 
-        return result.Rows
+        return result
             .Select(row =>
             {
                 var path = NormalizePath((string)row.ReadValue(0));
@@ -220,7 +220,7 @@ public sealed class SearchMigrationConfigurationRecipeTests
         var result = Compile(
                 $"select p.Path from search.paths('{escapedRoot}') p order by p.Path")
             .Run();
-        return result.Rows.Select(static row => NormalizePath((string)row.ReadValue(0))).ToArray();
+        return result.Select(static row => NormalizePath((string)row.ReadValue(0))).ToArray();
     }
 
     private static string EvidenceFor(string category, string line, int utf16Column)

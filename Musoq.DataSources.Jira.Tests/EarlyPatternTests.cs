@@ -13,6 +13,7 @@ using Musoq.Schema;
 using Musoq.Schema.Diagnostics;
 using Musoq.Schema.Optimization;
 using Musoq.DataSources.Common;
+using Musoq.Runtime;
 using Musoq.Evaluator;
 
 namespace Musoq.DataSources.Jira.Tests;

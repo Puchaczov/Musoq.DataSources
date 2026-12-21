@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.Archives.Tests;
 
@@ -22,7 +22,7 @@ public class ArchivesTests
 
         var vm = CreateAndRunVirtualMachine(script);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 4, "Table should have 4 entries");
 
@@ -59,7 +59,7 @@ public class ArchivesTests
 
         var vm = CreateAndRunVirtualMachine(script);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 4, "Table should have 4 entries");
 

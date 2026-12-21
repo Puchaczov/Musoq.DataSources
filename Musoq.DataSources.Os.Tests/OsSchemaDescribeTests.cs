@@ -8,7 +8,7 @@ using Musoq.DataSources.Os.Dlls;
 using Musoq.DataSources.Os.Files;
 using Musoq.DataSources.Os.Metadata;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.Os.Tests;
 
@@ -26,13 +26,14 @@ public class OsSchemaDescribeTests
         var query = "desc os";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count(), "Should have 4 columns: Name and up to 3 parameters");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual("Param 1", table.Columns.ElementAt(2).ColumnName);
-        Assert.AreEqual("Param 2", table.Columns.ElementAt(3).ColumnName);
+        Assert.AreEqual(4, tableStream.Columns.Count(), "Should have 4 columns: Name and up to 3 parameters");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual("Param 1", tableStream.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual("Param 2", tableStream.Columns.ElementAt(3).ColumnName);
 
         Assert.AreEqual(20, table.Count, "Should have 20 rows (17 single-overload methods + 3 metadata overloads)");
 
@@ -96,12 +97,13 @@ public class OsSchemaDescribeTests
         var query = "desc os.files";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count(), "Should have 3 columns");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual("Param 1", table.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual(3, tableStream.Columns.Count(), "Should have 3 columns");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual("Param 1", tableStream.Columns.ElementAt(2).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -117,11 +119,12 @@ public class OsSchemaDescribeTests
         var query = "desc os.file";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -136,9 +139,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.directories";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.AreEqual(1, table.Count);
 
         var row = table.First();
@@ -154,9 +158,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.zip";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns (Name, Param 0)");
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns (Name, Param 0)");
         Assert.AreEqual(1, table.Count);
 
         var row = table.First();
@@ -171,9 +176,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.processes";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count(), "Should have only 1 column (Name)");
+        Assert.AreEqual(1, tableStream.Columns.Count(), "Should have only 1 column (Name)");
         Assert.AreEqual(1, table.Count);
 
         var row = table.First();
@@ -186,9 +192,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.dlls";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.AreEqual(1, table.Count);
 
         var row = table.First();
@@ -203,9 +210,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.dirscompare";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.AreEqual(1, table.Count);
 
         var row = table.First();
@@ -222,9 +230,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.metadata";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count(), "Should have 4 columns (Name, Param 0, Param 1, Param 2)");
+        Assert.AreEqual(4, tableStream.Columns.Count(), "Should have 4 columns (Name, Param 0, Param 1, Param 2)");
         Assert.AreEqual(3, table.Count, "Should have 3 rows for 3 overloads");
 
         var methodNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -372,9 +381,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.files('./Files', false)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
 
         Assert.IsTrue(table.Count > 0, "Should have rows describing the table columns");
 
@@ -409,11 +419,13 @@ public class OsSchemaDescribeTests
         var fileQuery = "desc os.file('./Files/File1.txt')";
         var filesQuery = "desc os.files('./Files', false)";
 
-        var fileTable = CreateAndRunVirtualMachine(fileQuery).Run();
-        var filesTable = CreateAndRunVirtualMachine(filesQuery).Run();
+        var fileTableStream = CreateAndRunVirtualMachine(fileQuery).Run();
+        var fileTable = fileTableStream.ToList();
+        var filesTableStream = CreateAndRunVirtualMachine(filesQuery).Run();
+        var filesTable = filesTableStream.ToList();
 
         Assert.AreEqual(filesTable.Count, fileTable.Count);
-        Assert.AreEqual(filesTable.Columns.Count(), fileTable.Columns.Count());
+        Assert.AreEqual(filesTableStream.Columns.Count(), fileTableStream.Columns.Count());
 
         for (var i = 0; i < filesTable.Count; i++)
         {
@@ -429,9 +441,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.directories('./Directories', false)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0);
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -464,9 +477,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.processes()";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0);
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -504,9 +518,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.dirscompare('./Directories', './Directories')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0);
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -532,9 +547,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.metadata('./Images')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0);
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -557,9 +573,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.zip('./TestZip.zip')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0);
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -585,9 +602,10 @@ public class OsSchemaDescribeTests
         var query = "desc os.dlls('./TestDll.dll')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0);
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -608,11 +626,11 @@ public class OsSchemaDescribeTests
     {
         var queryNoArgs = "desc os.files";
         var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-        var tableNoArgs = vmNoArgs.Run();
+        var tableNoArgs = vmNoArgs.Run().ToList();
 
         var queryWithArgs = "desc os.files('./Files', false)";
         var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
-        var tableWithArgs = vmWithArgs.Run();
+        var tableWithArgs = vmWithArgs.Run().ToList();
 
         Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,
             "Method signature vs table schema should have different row counts");

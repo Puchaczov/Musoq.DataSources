@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.DotNetDiagnostics.Reader;
 using Musoq.DataSources.Tests.Common;
@@ -31,7 +32,7 @@ internal sealed class Fixture : IDisposable
             planning ? new DotNetSchemaProvider() : new ResidualProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()
         );
-        var result = query.Run();
+        var result = query.Run().ToList();
         return Enumerable.Range(0, result.Count).Select(i => result[i].ReadValues()).ToArray();
     }
 

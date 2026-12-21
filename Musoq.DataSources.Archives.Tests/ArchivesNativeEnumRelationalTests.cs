@@ -33,8 +33,8 @@ public sealed class ArchivesNativeEnumRelationalTests
 
         foreach (var query in queries)
         {
-            using var table = Run(query);
-            var enumColumn = table.Columns.SingleOrDefault(column => column.EnumType is not null);
+            var (tableColumns, table) = Run(query);
+            var enumColumn = tableColumns.SingleOrDefault(column => column.EnumType is not null);
             Assert.IsNotNull(enumColumn, $"No enum metadata for query: {query}");
             Assert.AreEqual(typeof(int), enumColumn!.ColumnType, query);
             Assert.AreEqual(typeof(int), enumColumn.SourceReadType, query);
@@ -46,13 +46,13 @@ public sealed class ArchivesNativeEnumRelationalTests
     [TestMethod]
     public void CompressionType_RelationalAliasesDoNotLeakClrEnums()
     {
-        using var table = Run(
+        var (tableColumns, table) = Run(
             "select e.CompressionType as Kind, e.Key as Entry " +
             "from archives.file('./Files/Example1/archives.zip') e " +
             "order by Entry");
 
         PortableEnumAssertions.AssertEnumColumn(
-            table,
+            tableColumns,
             "Kind",
             typeof(int),
             typeof(int),
@@ -62,13 +62,14 @@ public sealed class ArchivesNativeEnumRelationalTests
         PortableEnumAssertions.AssertNoClrEnumValues(table);
     }
 
-    private static Evaluator.Tables.Table Run(string query)
+    private static (System.Collections.Generic.IReadOnlyList<Musoq.Schema.ISchemaColumn>, System.Collections.Generic.List<Musoq.Schema.IReadOnlyRow>) Run(string query)
     {
-        var compiled = InstanceCreatorHelpers.CompileForExecution(
+        using var compiled = InstanceCreatorHelpers.CompileForExecution(
             query,
             $"ArchivesNativeEnumRelational_{Guid.NewGuid():N}",
             new ArchivesSchemaProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        return compiled.Run();
+        var stream = compiled.Run();
+        return (stream.Columns, stream.ToList());
     }
 }

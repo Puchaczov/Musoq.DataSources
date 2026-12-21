@@ -4,7 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.CANBus.Messages;
 using Musoq.DataSources.CANBus.Signals;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.CANBus.Tests;
 
@@ -31,14 +31,15 @@ public class CANBusSchemaDescribeTests
         var query = "desc can";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(5, table.Columns.Count(), "Should have 5 columns: Name and up to 4 parameters");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual("Param 1", table.Columns.ElementAt(2).ColumnName);
-        Assert.AreEqual("Param 2", table.Columns.ElementAt(3).ColumnName);
-        Assert.AreEqual("Param 3", table.Columns.ElementAt(4).ColumnName);
+        Assert.AreEqual(5, tableStream.Columns.Count(), "Should have 5 columns: Name and up to 4 parameters");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual("Param 1", tableStream.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual("Param 2", tableStream.Columns.ElementAt(3).ColumnName);
+        Assert.AreEqual("Param 3", tableStream.Columns.ElementAt(4).ColumnName);
 
         Assert.AreEqual(5, table.Count, "Should have 5 rows (messages, signals, and 3 separatedvalues overloads)");
 
@@ -64,11 +65,12 @@ public class CANBusSchemaDescribeTests
         var query = "desc can.messages";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns: Name and Param 0");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns: Name and Param 0");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -83,11 +85,12 @@ public class CANBusSchemaDescribeTests
         var query = "desc can.signals";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns: Name and Param 0");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns: Name and Param 0");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -102,9 +105,10 @@ public class CANBusSchemaDescribeTests
         var query = "desc can.separatedvalues";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(5, table.Columns.Count(), "Should have 5 columns (Name, Param 0-3)");
+        Assert.AreEqual(5, tableStream.Columns.Count(), "Should have 5 columns (Name, Param 0-3)");
         Assert.AreEqual(3, table.Count, "Should have 3 rows for 3 overloads");
 
         var methodNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -139,9 +143,10 @@ public class CANBusSchemaDescribeTests
         var query = "desc can.messages('./Data/1/1.dbc')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0, "Should have rows describing the table columns");
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -168,9 +173,10 @@ public class CANBusSchemaDescribeTests
         var query = "desc can.signals('./Data/1/1.dbc')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0, "Should have rows describing the table columns");
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -243,11 +249,11 @@ public class CANBusSchemaDescribeTests
     {
         var queryNoArgs = "desc can.messages";
         var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-        var tableNoArgs = vmNoArgs.Run();
+        var tableNoArgs = vmNoArgs.Run().ToList();
 
         var queryWithArgs = "desc can.messages('./Data/1/1.dbc')";
         var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
-        var tableWithArgs = vmWithArgs.Run();
+        var tableWithArgs = vmWithArgs.Run().ToList();
 
         Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,
             "Method signature vs table schema should have different row counts");

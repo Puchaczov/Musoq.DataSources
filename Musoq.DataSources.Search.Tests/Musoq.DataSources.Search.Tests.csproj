@@ -15,6 +15,7 @@
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
         <PackageReference Include="MSTest.TestAdapter" Version="3.8.2" />
         <PackageReference Include="MSTest.TestFramework" Version="3.8.2" />
+        <PackageReference Include="Musoq.Abstractions" Version="$(MusoqAbstractionsVersion)" />
         <PackageReference Include="Musoq.Converter" Version="$(MusoqConverterVersion)" />
         <PackageReference Include="Musoq.Evaluator" Version="$(MusoqEvaluatorVersion)" />
         <PackageReference Include="Musoq.Plugins" Version="$(MusoqPluginsVersion)" />

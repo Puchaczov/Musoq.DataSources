@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using Musoq.DataSources.DotNetDiagnostics;
@@ -288,7 +289,7 @@ internal static class Lab
                 usePrimitiveTypeValidation: true
             )
         );
-        var rows = query.Run();
+        var rows = query.Run().ToList();
         // Lab recipes return one numeric observation per row. Keep multiplicity
         // and compare the entire sorted result before aggregating regression scores.
         return Enumerable

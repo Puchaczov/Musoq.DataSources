@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema.Optimization;
 
 using Musoq.DataSources.Search.Sources;
@@ -278,10 +278,10 @@ public sealed class SearchOrderingAndSlicingTests
             var result = Compile(
                     $"select l.LineNumber from search.lines('{escapedRoot}', 'TODO') l " +
                     "where l.LineText = 'second TODO' take 1")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, result.Count);
-            Assert.AreEqual(2L, result.Rows[0].ReadValue(0));
+            Assert.AreEqual(2L, result[0].ReadValue(0));
         }
         finally
         {
@@ -307,7 +307,7 @@ public sealed class SearchOrderingAndSlicingTests
 
             CollectionAssert.AreEqual(
                 new[] { "beta.txt:0", "alpha.txt:1", "alpha.txt:0" },
-                result.Rows.Select(row => $"{row.ReadValue(0)}:{row.ReadValue(1)}").ToArray());
+                result.Select(row => $"{row.ReadValue(0)}:{row.ReadValue(1)}").ToArray());
         }
         finally
         {
@@ -342,7 +342,7 @@ public sealed class SearchOrderingAndSlicingTests
                         $"select m.Path, m.MatchIndex from search.matches('{escapedRoot}', 'TODO') m " +
                         "order by m.Path, m.MatchIndex")
                     .Run();
-                var actual = result.Rows
+                var actual = result
                     .Select(row => $"{row.ReadValue(0)}:{row.ReadValue(1)}")
                     .ToArray();
 
@@ -370,13 +370,13 @@ public sealed class SearchOrderingAndSlicingTests
             var result = Compile(
                     $"select m.MatchIndex, m.LineNumber from search.matches('{escapedRoot}', 'TODO') m " +
                     "order by m.LineNumber")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             CollectionAssert.AreEqual(
                 new long[] { 0, 1 },
-                result.Rows.Select(row => (long)row.ReadValue(0)).ToArray());
-            Assert.IsTrue(result.Rows.All(row => (long)row.ReadValue(1) == 1));
+                result.Select(row => (long)row.ReadValue(0)).ToArray());
+            Assert.IsTrue(result.All(row => (long)row.ReadValue(1) == 1));
         }
         finally
         {
@@ -396,7 +396,7 @@ public sealed class SearchOrderingAndSlicingTests
 
             var result = Compile(
                     $"select m.Path from search.matches('{escapedRoot}', 'TODO') m take 0")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(0, result.Count);
         }
@@ -434,11 +434,11 @@ public sealed class SearchOrderingAndSlicingTests
                     $"select p.Path, m.Path from search.paths('{escapedRoot}') p " +
                     $"inner join search.matches('{escapedRoot}', 'TODO') m on p.Path = m.Path " +
                     "take 1")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, result.Count);
-            Assert.AreEqual(sourceOrder[1], result.Rows[0].ReadValue(0));
-            Assert.AreEqual(sourceOrder[1], result.Rows[0].ReadValue(1));
+            Assert.AreEqual(sourceOrder[1], result[0].ReadValue(0));
+            Assert.AreEqual(sourceOrder[1], result[0].ReadValue(1));
         }
         finally
         {

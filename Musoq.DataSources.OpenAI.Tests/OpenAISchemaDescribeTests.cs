@@ -3,7 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.OpenAI.Tests;
@@ -34,15 +34,16 @@ public class OpenAISchemaDescribeTests
         var query = "desc openai";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(6, table.Columns.Count(), "Should have 6 columns: Name and up to 5 parameters");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual("Param 1", table.Columns.ElementAt(2).ColumnName);
-        Assert.AreEqual("Param 2", table.Columns.ElementAt(3).ColumnName);
-        Assert.AreEqual("Param 3", table.Columns.ElementAt(4).ColumnName);
-        Assert.AreEqual("Param 4", table.Columns.ElementAt(5).ColumnName);
+        Assert.AreEqual(6, tableStream.Columns.Count(), "Should have 6 columns: Name and up to 5 parameters");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual("Param 1", tableStream.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual("Param 2", tableStream.Columns.ElementAt(3).ColumnName);
+        Assert.AreEqual("Param 3", tableStream.Columns.ElementAt(4).ColumnName);
+        Assert.AreEqual("Param 4", tableStream.Columns.ElementAt(5).ColumnName);
 
         Assert.AreEqual(5, table.Count, "Should have 5 rows (5 gpt overloads)");
 
@@ -56,9 +57,10 @@ public class OpenAISchemaDescribeTests
         var query = "desc openai.gpt";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(6, table.Columns.Count(), "Should have 6 columns (Name, Param 0-4)");
+        Assert.AreEqual(6, tableStream.Columns.Count(), "Should have 6 columns (Name, Param 0-4)");
         Assert.AreEqual(5, table.Count, "Should have 5 rows for 5 overloads");
 
         var methodNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -137,7 +139,7 @@ public class OpenAISchemaDescribeTests
     {
         var queryNoArgs = "desc openai.gpt";
         var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-        var tableNoArgs = vmNoArgs.Run();
+        var tableNoArgs = vmNoArgs.Run().ToList();
 
         Assert.AreEqual(5, tableNoArgs.Count, "Should have 5 overloads");
         var methodNames = tableNoArgs.Select(row => (string)row.ReadValue(0)).ToList();

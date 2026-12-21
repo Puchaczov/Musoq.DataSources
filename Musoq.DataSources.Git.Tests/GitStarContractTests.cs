@@ -1,11 +1,12 @@
+using System.Linq;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using Musoq.DataSources.Git.Entities;
 using Microsoft.Extensions.Logging.Abstractions;
 using Musoq.DataSources.Git.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
-using Musoq.Evaluator.Helpers;
+using Musoq.Runtime;
+using Musoq.Runtime.Helpers;
 using Musoq.Schema.Optimization;
 
 namespace Musoq.DataSources.Git.Tests;
@@ -65,7 +66,7 @@ public sealed class GitStarContractTests
 
         foreach (var pair in queries)
         {
-            var result = Compile(pair.Value).Run();
+            var result = Compile(pair.Value).Run().ToList();
             Assert.IsTrue(result.Count > 0, $"Git apply '{pair.Key}' returned no rows.");
         }
     }
@@ -115,7 +116,7 @@ public sealed class GitStarContractTests
         var sql = $"select t.FriendlyName, t.Ordinal from git.repository('{linked.Escape()}') r " +
                   "cross apply r.Tags t with ordinality";
         using var query = Compile(sql);
-        using var result = query.Run();
+        var result = query.Run().ToList();
         CollectionAssert.AreEqual(new[] { "aaa-lightweight", "annotated", "second-lightweight" },
             result.Select(row => (string)row.ReadValue(0)).ToArray());
         CollectionAssert.AreEqual(new[] { 0, 1, 2 }, result.Select(row => (int)row.ReadValue(1)).ToArray());
@@ -127,7 +128,7 @@ public sealed class GitStarContractTests
         using var fixture = OfflineGitFixture.Create();
         using var query = Compile($"select t.FriendlyName, t.Ordinal from git.repository('{fixture.SeedPath.Escape()}') r " +
                                   "outer apply r.Tags t with ordinality");
-        using var result = query.Run();
+        var result = query.Run().ToList();
 
         Assert.HasCount(1, result);
         Assert.IsNull(result[0].ReadValue(0));
@@ -165,7 +166,7 @@ public sealed class GitStarContractTests
         using var blameRepository = Unpack("BlameTestRepo.zip");
         var escapedBlamePath = blameRepository.Path.Escape();
         var blameQuery = $"select l.LineNumber, l.Content from git.blame('{escapedBlamePath}', 'test_file.txt') h cross apply h.Lines l order by l.LineNumber";
-        var blameResult = Compile(blameQuery).Run();
+        var blameResult = Compile(blameQuery).Run().ToList();
 
         Assert.AreEqual(4, blameResult.Count);
         Assert.AreEqual(1, blameResult[0].ReadValue(0));
@@ -176,8 +177,8 @@ public sealed class GitStarContractTests
         var oldBytesQuery = $"select b.Value from git.repository('{escapedDifferencePath}') r cross apply r.DifferenceBetween(r.CommitFrom('bf85425'), r.CommitFrom('3250d89')) d cross apply d.OldContentBytes b";
         var newBytesQuery = $"select b.Value from git.repository('{escapedDifferencePath}') r cross apply r.DifferenceBetween(r.CommitFrom('3250d89'), r.CommitFrom('bf85425')) d cross apply d.NewContentBytes b";
 
-        var oldBytes = Compile(oldBytesQuery).Run();
-        var newBytes = Compile(newBytesQuery).Run();
+        var oldBytes = Compile(oldBytesQuery).Run().ToList();
+        var newBytes = Compile(newBytesQuery).Run().ToList();
 
         Assert.IsTrue(oldBytes.Count > 0, "OldContentBytes should expose bytes for a deleted blob.");
         Assert.IsTrue(newBytes.Count > 0, "NewContentBytes should expose bytes for an added blob.");

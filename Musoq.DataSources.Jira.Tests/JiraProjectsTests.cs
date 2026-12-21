@@ -1,9 +1,10 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Jira.Entities;
 using Musoq.DataSources.Jira.Tests.TestHelpers;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Jira.Tests;
@@ -32,7 +33,7 @@ public class JiraProjectsTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
         Assert.IsTrue(table.Any(row => (string)row.ReadValue(0) == "PROJ1" && (string)row.ReadValue(1) == "Project One"));
@@ -60,7 +61,7 @@ public class JiraProjectsTests
         var query = "select Id, Key, Name, Description, Lead, Category from jira.projects()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         var row = table[0];
@@ -88,7 +89,7 @@ public class JiraProjectsTests
         var query = "select Key, Name from jira.projects() where Key = 'PROJ1'";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("PROJ1", table[0].ReadValue(0));
@@ -105,7 +106,7 @@ public class JiraProjectsTests
         var query = "select Key, Name from jira.projects()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }

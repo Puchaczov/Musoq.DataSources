@@ -15,10 +15,10 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Converter;
 using Musoq.Converter.Exceptions;
-using Musoq.Parser.Diagnostics;
+using Musoq.Abstractions.Diagnostics;
 using Musoq.Evaluator;
-using Musoq.Evaluator.Exceptions;
-using Musoq.Evaluator.Tables;
+using Musoq.Runtime.Exceptions;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
@@ -448,32 +448,34 @@ public sealed class SearchSchemaTests
     [TestMethod]
     public void Captures_ShouldBeExpandableWithCrossApply()
     {
-        var result = Compile(
+        var resultStream = Compile(
                 $"select c.GroupName as GroupName, c.GroupIndex as GroupIndex, " +
                 "c.CaptureIndex as CaptureIndex, c.Success as Success, c.Text as Text " +
                 $"from search.matches('{EscapedFixtureRoot}', 'TODO') m " +
                 "cross apply m.Captures c")
             .Run();
+        var result = resultStream.ToList();
 
         CollectionAssert.AreEqual(
             new[] { "GroupName", "GroupIndex", "CaptureIndex", "Success", "Text" },
-            result.Columns.Select(column => column.ColumnName).ToArray());
+            resultStream.Columns.Select(column => column.ColumnName).ToArray());
         Assert.AreEqual(0, result.Count);
     }
 
     [TestMethod]
     public void Context_ShouldBeExpandableWithCrossApply()
     {
-        var result = Compile(
+        var resultStream = Compile(
                 $"select c.RelativeLine as RelativeLine, c.LineNumber as LineNumber, " +
                 "c.LineText as LineText " +
                 $"from search.matches('{EscapedFixtureRoot}', 'TODO') m " +
                 "cross apply m.Context c")
             .Run();
+        var result = resultStream.ToList();
 
         CollectionAssert.AreEqual(
             new[] { "RelativeLine", "LineNumber", "LineText" },
-            result.Columns.Select(column => column.ColumnName).ToArray());
+            resultStream.Columns.Select(column => column.ColumnName).ToArray());
         Assert.AreEqual(0, result.Count);
     }
 
@@ -501,14 +503,15 @@ public sealed class SearchSchemaTests
     [TestMethod]
     public void CompiledPathsQuery_ShouldReturnEligiblePathsWithoutContentColumns()
     {
-        var result = Compile(
+        var resultStream = Compile(
                 $"select Path, Origin, EntryKind from search.paths('{EscapedFixtureRoot}') " +
                 "order by Path")
             .Run();
+        var result = resultStream.ToList();
 
         CollectionAssert.AreEqual(
             new[] { "Path", "Origin", "EntryKind" },
-            result.Columns.Select(column => column.ColumnName).ToArray());
+            resultStream.Columns.Select(column => column.ColumnName).ToArray());
         Assert.AreEqual(2, result.Count);
         Assert.AreEqual("first.txt", result[0].ReadValue(0));
         Assert.IsNull(result[0].ReadValue(1));
@@ -674,7 +677,7 @@ public sealed class SearchSchemaTests
         var escapedRoot = missingRoot.Replace("\\", "\\\\", StringComparison.Ordinal);
         var exception = Assert.ThrowsException<QueryExecutionException>(() =>
         {
-            var result = Compile($"select * from search.matches('{escapedRoot}', 'TODO')").Run();
+            var result = Compile($"select * from search.matches('{escapedRoot}', 'TODO')").Run().ToList();
             _ = result.Count;
         });
 
@@ -692,7 +695,7 @@ public sealed class SearchSchemaTests
     {
         var exception = Assert.ThrowsException<QueryExecutionException>(() =>
         {
-            var result = Compile("select * from search.matches(NULL, 'TODO')").Run();
+            var result = Compile("select * from search.matches(NULL, 'TODO')").Run().ToList();
             _ = result.Count;
         });
 
@@ -758,14 +761,15 @@ public sealed class SearchSchemaTests
         var query =
             $"select Path, MatchIndex, LineNumber, Utf16Column, MatchText " +
             $"from search.matches('{EscapedFixtureRoot}', 'TODO') order by MatchIndex";
-        var result = Compile(query).Run();
+        var resultStream = Compile(query).Run();
+        var result = resultStream.ToList();
 
         CollectionAssert.AreEqual(
             new[] { "Path", "MatchIndex", "LineNumber", "Utf16Column", "MatchText" },
-            result.Columns.Select(column => column.ColumnName).ToArray());
+            resultStream.Columns.Select(column => column.ColumnName).ToArray());
         CollectionAssert.AreEqual(
             new[] { typeof(string), typeof(long), typeof(long), typeof(long), typeof(string) },
-            result.Columns.Select(column => column.ColumnType).ToArray());
+            resultStream.Columns.Select(column => column.ColumnType).ToArray());
 
         Assert.AreEqual(2, result.Count);
         Assert.AreEqual("first.txt", result[0].ReadValue(0));
@@ -789,7 +793,7 @@ public sealed class SearchSchemaTests
         var capture = new DataSourceProgressCapture();
         compiled.DataSourceProgress += capture.Handler;
 
-        var result = compiled.Run();
+        var result = compiled.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
         CollectionAssert.AreEqual(
@@ -829,7 +833,7 @@ public sealed class SearchSchemaTests
             $"inner join Stage('{EscapedFixtureRoot}', 'TODO') s on 1 = 1";
 
         using var compiled = CompileWithOptions(query, options);
-        var result = compiled.Run();
+        var result = compiled.Run().ToList();
 
         Assert.AreEqual(4, result.Count);
         var requests = resolver.Requests.ToArray();
@@ -1306,9 +1310,9 @@ public sealed class SearchSchemaTests
             row.MatchText);
     }
 
-    private static string[] Snapshot(Table table)
+    private static string[] Snapshot(IQueryResult<Musoq.Schema.IReadOnlyRow> table)
     {
-        return table.Rows
+        return table
             .Select(row => string.Join(
                 "\u001f",
                 row.ReadValues().Select(value => value?.ToString() ?? string.Empty)))

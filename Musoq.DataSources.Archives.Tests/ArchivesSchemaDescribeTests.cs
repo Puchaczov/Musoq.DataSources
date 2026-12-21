@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.Archives.Tests;
 
@@ -29,11 +29,12 @@ public class ArchivesSchemaDescribeTests
         var query = "desc archives";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns: Name and Param 0");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns: Name and Param 0");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have 1 row (file method)");
 
@@ -48,11 +49,12 @@ public class ArchivesSchemaDescribeTests
         var query = "desc archives.file";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns: Name and Param 0");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns: Name and Param 0");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -67,9 +69,10 @@ public class ArchivesSchemaDescribeTests
         var query = "desc archives.file('./Files/Example1/archives.zip')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0, "Should have rows describing the table columns");
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -141,11 +144,11 @@ public class ArchivesSchemaDescribeTests
     {
         var queryNoArgs = "desc archives.file";
         var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-        var tableNoArgs = vmNoArgs.Run();
+        var tableNoArgs = vmNoArgs.Run().ToList();
 
         var queryWithArgs = "desc archives.file('./Files/Example1/archives.zip')";
         var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
-        var tableWithArgs = vmWithArgs.Run();
+        var tableWithArgs = vmWithArgs.Run().ToList();
 
         Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,
             "Method signature vs table schema should have different row counts");

@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.DotNetDiagnostics.Reader;
 using Musoq.DataSources.Tests.Common;
@@ -184,7 +185,7 @@ public sealed class HeapTests
                 new DotNetSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()
             );
-            var chain = paths.Run();
+            var chain = paths.Run().ToList();
             Assert.AreEqual(3, chain.Count);
             Assert.AreEqual(1L, chain[0].ReadValue(0));
             Assert.AreEqual(4L, chain[2].ReadValue(0));
@@ -200,7 +201,7 @@ public sealed class HeapTests
                 new DotNetSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()
             );
-            Assert.AreEqual(2, query.Run().Count);
+            Assert.AreEqual(2, query.Run().Count());
         }
         finally
         {

@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.CANBus.Tests;
 
@@ -27,7 +27,7 @@ where Engine is not null";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should contain exactly 2 records");
 
@@ -55,7 +55,7 @@ where Engine is not null";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should have 2 entries");
 
@@ -80,7 +80,7 @@ where Exhaust_System is not null";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -100,7 +100,7 @@ where IsWellKnown = false";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -119,7 +119,7 @@ where IsWellKnown = false";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -138,7 +138,7 @@ from can.separatedvalues('./Data/1/1.csv', './Data/1/1.dbc') s";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 4, "Table should have 4 entries");
 
@@ -177,7 +177,7 @@ where FromTimestamp(Timestamp, 's') >= ToDateTimeOffset('2023-10-08T18:19:00','e
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should have 2 entries");
 
@@ -200,7 +200,7 @@ where FromTimestamp(Timestamp, 's') < ToDateTimeOffset('2023-10-08T18:19:00', 'e
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should have 2 entries");
 
@@ -219,7 +219,7 @@ from can.separatedvalues('./Data/6/6.csv', './Data/6/6.dbc')";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 4, "Table should have 4 entries");
 
@@ -241,7 +241,7 @@ where Engine is not null";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should have 2 entries");
 
@@ -268,7 +268,7 @@ from can.separatedvalues('./Data/8/8.csv', './Data/8/8.dbc', 'dec')";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -286,7 +286,7 @@ from can.separatedvalues('./Data/9/9.csv', './Data/9/9.dbc', 'dec', 'big')";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -305,7 +305,7 @@ inner join can.messages('./Data/10/10.dbc') m on s.ID = m.Id";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should have 2 entries");
 
@@ -329,7 +329,7 @@ inner join can.messages('./Data/11/11.dbc') m on s.ID = m.Id";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -347,7 +347,7 @@ inner join can.messages('./Data/11/11.dbc') m on s.ID = m.Id";
         const string query = "select Timestamp as Timestamp, Engine.Oil_Temperature as Temperature " +
             "from can.separatedvalues('./Data/1/1.csv', './Data/1/1.dbc', 'dec', 'big') order by Timestamp";
         using var compiled = CreateAndRunVirtualMachine(query);
-        using var table = compiled.Run();
+        var table = compiled.Run();
         var columns = table.Columns.ToArray();
         Assert.AreEqual(2, columns.Length);
         Assert.AreEqual("Timestamp", columns[0].ColumnName);

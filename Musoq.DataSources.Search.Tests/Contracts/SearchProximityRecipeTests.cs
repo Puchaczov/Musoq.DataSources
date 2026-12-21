@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 using Musoq.DataSources.Search.Tests.Infrastructure;
 
@@ -198,7 +198,7 @@ public sealed class SearchProximityRecipeTests
                 "order by m.Path, m.PatternId, m.LineNumber, m.Utf16Column, m.MatchIndex")
             .Run();
 
-        return result.Rows
+        return result
             .Select(row => new ProximityOccurrence(
                 NormalizePath((string)row.ReadValue(0)),
                 (string)row.ReadValue(1),

@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.DataSources.Search.Tests.Infrastructure;
 
 namespace Musoq.DataSources.Search.Tests.Components.Text;
@@ -24,10 +24,11 @@ public sealed class SearchInterpretationCompositionTests
             WriteFixture(root, content);
             using var compiled = Compile(BuildQuery(root, "Parse<LogEntry>(candidates.LineText) log"));
 
-            var result = compiled.Run();
+            var resultStream = compiled.Run();
+            var result = resultStream.ToList();
             Assert.AreEqual(1, result.Count);
 
-            var actualColumns = result.Columns.Select(column => column.ColumnName).ToArray();
+            var actualColumns = resultStream.Columns.Select(column => column.ColumnName).ToArray();
             CollectionAssert.AreEqual(
                 new[]
                 {
@@ -59,7 +60,7 @@ public sealed class SearchInterpretationCompositionTests
             WriteFixture(root, "2026-09-07 ERROR missing-separator");
             using var compiled = Compile(BuildQuery(root, "Parse<LogEntry>(candidates.LineText) log"));
 
-            Assert.ThrowsException<Schema.Interpreters.ParseException>(() => _ = compiled.Run().Count);
+            Assert.ThrowsException<Schema.Interpreters.ParseException>(() => _ = compiled.Run().Count());
         }
         finally
         {
@@ -78,7 +79,7 @@ public sealed class SearchInterpretationCompositionTests
             using var compiled = Compile(
                 BuildQuery(root, "TryParse<LogEntry>(candidates.LineText) log", outerApply: true));
 
-            var result = compiled.Run();
+            var result = compiled.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("fixture.log", result[0].ReadValue(0));
@@ -105,7 +106,7 @@ public sealed class SearchInterpretationCompositionTests
             using var compiled = Compile(
                 BuildQuery(root, "PartialParse<LogEntry>(candidates.LineText) parsed"));
 
-            var result = compiled.Run();
+            var result = compiled.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("fixture.log", result[0].ReadValue(0));
@@ -132,7 +133,7 @@ public sealed class SearchInterpretationCompositionTests
             WriteFixture(root, "2026-09-07 INFO: valid-without-error");
             using var compiled = Compile(BuildQuery(root, "Parse<LogEntry>(candidates.LineText) log"));
 
-            var result = compiled.Run();
+            var result = compiled.Run().ToList();
 
             Assert.AreEqual(0, result.Count);
         }

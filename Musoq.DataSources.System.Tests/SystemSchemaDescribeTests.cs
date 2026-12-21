@@ -3,7 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.System.Tests;
@@ -35,12 +35,13 @@ public class SystemSchemaDescribeTests
         var query = "desc system";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count(), "Should have 3 columns: Name and up to 2 parameters");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual("Param 1", table.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual(3, tableStream.Columns.Count(), "Should have 3 columns: Name and up to 2 parameters");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual("Param 1", tableStream.Columns.ElementAt(2).ColumnName);
 
         Assert.AreEqual(3, table.Count, "Should have 3 rows (dual + 2 range overloads)");
 
@@ -60,10 +61,11 @@ public class SystemSchemaDescribeTests
         var query = "desc system.dual";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count(), "Should have only 1 column (Name)");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(1, tableStream.Columns.Count(), "Should have only 1 column (Name)");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -77,9 +79,10 @@ public class SystemSchemaDescribeTests
         var query = "desc system.range";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count(), "Should have 3 columns (Name, Param 0, Param 1)");
+        Assert.AreEqual(3, tableStream.Columns.Count(), "Should have 3 columns (Name, Param 0, Param 1)");
         Assert.AreEqual(2, table.Count, "Should have 2 rows for 2 overloads");
 
         var methodNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -138,11 +141,11 @@ public class SystemSchemaDescribeTests
     {
         var queryNoArgs = "desc system.range";
         var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-        var tableNoArgs = vmNoArgs.Run();
+        var tableNoArgs = vmNoArgs.Run().ToList();
 
         var queryWithArgs = "desc system.range(100l)";
         var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
-        var tableWithArgs = vmWithArgs.Run();
+        var tableWithArgs = vmWithArgs.Run().ToList();
 
         Assert.AreEqual(2, tableNoArgs.Count, "Should have 2 overloads");
 

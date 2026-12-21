@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 using Musoq.DataSources.Search.Sources;
 
@@ -87,20 +87,20 @@ public sealed class SearchCountTests
             var result = Compile(
                     $"select Path, OccurrenceCount, MatchingLineCount, BytesScanned, Complete " +
                     $"from search.counts('{escapedRoot}', 'TODO') order by Path")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, result.Count);
-            Assert.AreEqual("empty.txt", result.Rows[0].ReadValue(0));
-            Assert.AreEqual(0L, result.Rows[0].ReadValue(1));
-            Assert.AreEqual(0L, result.Rows[0].ReadValue(2));
-            Assert.AreEqual(0L, result.Rows[0].ReadValue(3));
-            Assert.AreEqual(true, result.Rows[0].ReadValue(4));
+            Assert.AreEqual("empty.txt", result[0].ReadValue(0));
+            Assert.AreEqual(0L, result[0].ReadValue(1));
+            Assert.AreEqual(0L, result[0].ReadValue(2));
+            Assert.AreEqual(0L, result[0].ReadValue(3));
+            Assert.AreEqual(true, result[0].ReadValue(4));
 
-            Assert.AreEqual("first.txt", result.Rows[1].ReadValue(0));
-            Assert.AreEqual(3L, result.Rows[1].ReadValue(1));
-            Assert.AreEqual(2L, result.Rows[1].ReadValue(2));
-            Assert.AreEqual((long)Encoding.UTF8.GetByteCount("TODO TODO\nTODO\n"), result.Rows[1].ReadValue(3));
-            Assert.AreEqual(true, result.Rows[1].ReadValue(4));
+            Assert.AreEqual("first.txt", result[1].ReadValue(0));
+            Assert.AreEqual(3L, result[1].ReadValue(1));
+            Assert.AreEqual(2L, result[1].ReadValue(2));
+            Assert.AreEqual((long)Encoding.UTF8.GetByteCount("TODO TODO\nTODO\n"), result[1].ReadValue(3));
+            Assert.AreEqual(true, result[1].ReadValue(4));
         }
         finally
         {

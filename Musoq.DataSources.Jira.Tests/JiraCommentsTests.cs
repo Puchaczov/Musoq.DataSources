@@ -1,9 +1,10 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Jira.Entities;
 using Musoq.DataSources.Jira.Tests.TestHelpers;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Jira.Tests;
@@ -32,7 +33,7 @@ public class JiraCommentsTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
         Assert.IsTrue(table.Any(row => (string)row.ReadValue(0) == "1" && (string)row.ReadValue(2) == "First comment"));
@@ -50,7 +51,7 @@ public class JiraCommentsTests
         var query = "select Id, Body from jira.comments('TEST-999')";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }
@@ -71,7 +72,7 @@ public class JiraCommentsTests
         var query = "select Id, Body, Author from jira.comments('TEST-123') where Author = 'user1'";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
         Assert.IsTrue(table.All(row => (string)row.ReadValue(2) == "user1"));

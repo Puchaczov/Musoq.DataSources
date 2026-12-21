@@ -1,3 +1,4 @@
+using System.Linq;
 #nullable enable
 
 using System.Buffers;
@@ -8,7 +9,7 @@ using System.Text;
 using System.Text.Json;
 using Musoq.DataSources.Tests.Common;
 using Musoq.DataSources.SeparatedValues.Components.Execution;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.SeparatedValues.Playground;
@@ -78,7 +79,7 @@ internal static class SeparatedValuesLargeProfile
                     1,
                     LargeCacheMode.BufferedUnprimed);
                 var result = operation.Run();
-                Console.WriteLine($"{ToText(shape)}: rows={result.Rows:N0}; checksum={result.Checksum}");
+                Console.WriteLine($"{ToText(shape)}: rows={result:N0}; checksum={result.Checksum}");
             }
 
             return 0;
@@ -198,7 +199,7 @@ internal static class SeparatedValuesLargeProfile
 
     private static ProfileOperationResult RunCompiled(CompiledQuery query, long bytes)
     {
-        var table = query.Run();
+        var table = query.Run().ToList();
         long checksum = table.Count;
         var visitor = new NativeHashVisitor { Checksum = checksum };
         foreach (var row in table) row.VisitColumns(ref visitor);

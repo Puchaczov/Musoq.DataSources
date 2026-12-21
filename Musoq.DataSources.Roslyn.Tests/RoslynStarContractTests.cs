@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -5,7 +6,7 @@ using Musoq.DataSources.Roslyn.Components.NuGet;
 using Musoq.DataSources.Roslyn.Entities;
 using Musoq.DataSources.Roslyn.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Plugins.Attributes;
 using Musoq.Schema.Optimization;
 
@@ -40,7 +41,7 @@ public sealed class RoslynStarContractTests
         Assert.AreEqual(typeof(ProjectEntity[]), projectsColumn.ColumnType);
 
         var result = Compile(Cases[0].Query).Run();
-        Assert.AreEqual(1, result.Count);
+        Assert.AreEqual(1, result.Count());
         StarContractAssertions.AssertResult(result, Cases[0]);
     }
 
@@ -102,7 +103,8 @@ public sealed class RoslynStarContractTests
         {
             try
             {
-                var result = Compile(pair.Value.Query).Run();
+                var resultStream = Compile(pair.Value.Query).Run();
+                var result = resultStream.ToList();
 
                 if (pair.Value.HasRows)
                     Assert.IsTrue(result.Count > 0, $"Roslyn apply '{pair.Key}' returned no rows.");
@@ -110,7 +112,7 @@ public sealed class RoslynStarContractTests
                     Assert.AreEqual(0, result.Count, $"Roslyn apply '{pair.Key}' returned unexpected rows.");
 
                 if (result.Count > 0)
-                    Assert.AreEqual(typeof(string), result.Columns.Single().ColumnType);
+                    Assert.AreEqual(typeof(string), resultStream.Columns.Single().ColumnType);
             }
             catch (AssertFailedException)
             {
@@ -130,14 +132,14 @@ public sealed class RoslynStarContractTests
         var sql = Query("cross apply d.Classes c cross apply c.Methods m with ordinality where c.Name = 'Class1'",
             "m.Name, m.Ordinal");
         using var fullQuery = Compile(sql);
-        using var full = fullQuery.Run();
+        var full = fullQuery.Run().ToList();
 
         CollectionAssert.AreEqual(new[] { "Method1Async", "Method2", "Method3", "Method3", "Method4" },
             full.Select(row => (string)row.ReadValue(0)).ToArray());
         CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4 }, full.Select(row => (int)row.ReadValue(1)).ToArray());
 
         using var limitedQuery = Compile(sql + " take 1");
-        using var limited = limitedQuery.Run();
+        var limited = limitedQuery.Run().ToList();
         Assert.HasCount(1, limited);
         Assert.AreEqual("Method1Async", limited[0].ReadValue(0));
         Assert.AreEqual(0, limited[0].ReadValue(1));

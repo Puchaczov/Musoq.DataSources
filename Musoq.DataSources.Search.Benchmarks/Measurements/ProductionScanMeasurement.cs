@@ -128,8 +128,7 @@ internal static class ProductionScanMeasurement
                     }
                     break;
                 case "sql":
-                    using (var table = compiled!.Run())
-                    foreach (var row in table) { first ??= timer.Elapsed.TotalMilliseconds; rows++; }
+                    foreach (var row in compiled!.Run()) { first ??= timer.Elapsed.TotalMilliseconds; rows++; }
                     break;
                 case "files":
                     Consume(new SearchFilesSource(root, "Needle", context).Chunks);

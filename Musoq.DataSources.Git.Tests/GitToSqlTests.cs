@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Compression;
@@ -6,8 +7,8 @@ using LibGit2Sharp;
 using Musoq.DataSources.Git.Entities;
 using Musoq.DataSources.Git.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
-using Musoq.Evaluator.Exceptions;
+using Musoq.Runtime;
+using Musoq.Runtime.Exceptions;
 
 namespace Musoq.DataSources.Git.Tests;
 
@@ -74,7 +75,7 @@ public class GitToSqlTests
 
         var exception = Assert.ThrowsExactly<QueryExecutionException>(() =>
         {
-            var table = vm.Run();
+            var table = vm.Run().ToList();
             _ = table.Count;
         });
 
@@ -115,7 +116,7 @@ public class GitToSqlTests
 
             var vm = CreateAndRunVirtualMachine(query);
 
-            var result = vm.Run();
+            var result = vm.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
 
@@ -175,7 +176,7 @@ public class GitToSqlTests
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 2, "Result should have 2 entries");
 
@@ -233,7 +234,7 @@ public class GitToSqlTests
             from git.repository('{RepositoryPath}') repository cross apply repository.Commits as Commit";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 5, "Result should have 5 entries");
 
@@ -293,7 +294,7 @@ public class GitToSqlTests
             where Tag.IsAnnotated = false";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 1);
 
@@ -321,7 +322,7 @@ public class GitToSqlTests
 
         vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
-        result = vm.Run();
+        result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 1);
 
@@ -355,7 +356,7 @@ public class GitToSqlTests
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 2);
 
@@ -386,7 +387,7 @@ public class GitToSqlTests
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 1);
 
@@ -408,7 +409,7 @@ public class GitToSqlTests
             from git.stashes('{RepositoryPath}') s";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
         Assert.AreEqual("stash@{0}", (string)result[0].ReadValue(0));
@@ -434,7 +435,7 @@ public class GitToSqlTests
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 1);
 
@@ -467,7 +468,7 @@ public class GitToSqlTests
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 1);
 
@@ -614,7 +615,7 @@ public class GitToSqlTests
             from Commits;".Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
         var vm = CreateAndRunVirtualMachine(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 1);
 
@@ -638,7 +639,7 @@ public class GitToSqlTests
             where c.Author = 'anonymous'";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0);
 
@@ -661,7 +662,7 @@ public class GitToSqlTests
             from git.branches('{RepositoryPath}') b";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0);
 
@@ -687,7 +688,7 @@ public class GitToSqlTests
             from git.filehistory('{RepositoryPath}', '*') h";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 0);
 
@@ -713,7 +714,7 @@ public class GitToSqlTests
             from git.filehistory('{RepositoryPath}', 'README.md') h";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 0);
 
@@ -737,7 +738,7 @@ public class GitToSqlTests
             cross apply c.Parents as p";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 0);
     }
@@ -754,7 +755,7 @@ public class GitToSqlTests
             from git.remotes('{RepositoryPath}') r";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 0);
     }
@@ -772,7 +773,7 @@ public class GitToSqlTests
             from git.filehistory('{RepositoryPath}', 'README.md')";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, "README.md should have at least 1 change");
     }
@@ -790,7 +791,7 @@ public class GitToSqlTests
             from git.filehistory('{RepositoryPath}', 'README.md', 1)";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should return exactly 1 change (most recent)");
     }
@@ -807,7 +808,7 @@ public class GitToSqlTests
 
         var vmAll = CreateAndRunVirtualMachine(queryAll.Replace("{RepositoryPath}",
             unpackedRepositoryPath.Path.Escape()));
-        var allResults = vmAll.Run();
+        var allResults = vmAll.Run().ToList();
 
         if (allResults.Count <= 1)
             Assert.Inconclusive("Repository does not have enough file changes to test skip/take");
@@ -820,7 +821,7 @@ public class GitToSqlTests
             from git.filehistory('{RepositoryPath}', '*', 1, 1)";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should return exactly 1 change");
 
@@ -840,7 +841,7 @@ public class GitToSqlTests
 
         var vmAll = CreateAndRunVirtualMachine(queryAll.Replace("{RepositoryPath}",
             unpackedRepositoryPath.Path.Escape()));
-        var allResults = vmAll.Run();
+        var allResults = vmAll.Run().ToList();
 
         Assert.IsTrue(allResults.Count >= 1, "Should have at least 1 change");
         var oldestCommitSha = (string)allResults[allResults.Count - 1].ReadValue(0);
@@ -854,7 +855,7 @@ public class GitToSqlTests
 
         var vm = CreateAndRunVirtualMachine(queryOldest.Replace("{RepositoryPath}",
             unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should return exactly 1 change (oldest)");
         Assert.AreEqual(oldestCommitSha, (string)result[0].ReadValue(0), "Should return the oldest commit");

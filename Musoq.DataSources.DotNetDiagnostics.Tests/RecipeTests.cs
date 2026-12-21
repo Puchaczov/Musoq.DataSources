@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.DotNetDiagnostics.Reader;
 using Musoq.DataSources.Tests.Common;
@@ -20,7 +21,7 @@ public sealed class RecipeTests
             new DotNetSchemaProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()
         );
-        var result = query.Run();
+        var result = query.Run().ToList();
         if (name == "compare")
             Assert.IsTrue(Convert.ToDouble(result[0].ReadValue(3)) > 0);
         return result.Count;

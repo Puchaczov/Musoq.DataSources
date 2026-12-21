@@ -168,7 +168,7 @@ public sealed class SqlTests
     {
         using var f = new Fixture();
         var path = f.Index(HeapTests.Populate);
-        var ex = Assert.ThrowsException<Musoq.Evaluator.Exceptions.QueryExecutionException>(() =>
+        var ex = Assert.ThrowsException<Musoq.Runtime.Exceptions.QueryExecutionException>(() =>
             Fixture.Query("select * from #dotnet." + invocation.Replace("@", path))
         );
         StringAssert.Contains(ex.Message, "MQ7010");
@@ -194,7 +194,7 @@ public sealed class SqlTests
             if (heap)
                 HeapTests.Populate(db);
         });
-        var ex = Assert.ThrowsException<Musoq.Evaluator.Exceptions.QueryExecutionException>(() =>
+        var ex = Assert.ThrowsException<Musoq.Runtime.Exceptions.QueryExecutionException>(() =>
             Fixture.Query($"select * from #dotnet.{table}(r'{path}')")
         );
         StringAssert.Contains(ex.Message, "DOTNET.ArtifactKind");

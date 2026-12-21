@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.DotNetDiagnostics.Reader;
 using Musoq.DataSources.Tests.Common;
@@ -52,7 +53,7 @@ public sealed class IndexTests
                 new DotNetSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()
             );
-            var rows = query.Run();
+            var rows = query.Run().ToList();
             Assert.AreEqual(2, rows.Count);
             Assert.IsNull(rows[0].ReadValue(0));
             Assert.AreEqual(7L, rows[1].ReadValue(1));

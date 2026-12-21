@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Musoq.Converter;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Evaluator;
-using Musoq.Evaluator.Tables;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.DataSources.SeparatedValues.Components.Execution;
 using Musoq.DataSources.SeparatedValues.Components.Planning;
@@ -146,7 +146,7 @@ public class SeparatedValuesQueryScopedCompiledExecutionBenchmarks
 
     private static CompiledOutcome Execute(CompiledQuery query)
     {
-        using var table = query.Run();
+        var table = query.Run();
         return CompiledOutcome.Create(table);
     }
 
@@ -261,12 +261,14 @@ public class SeparatedValuesQueryScopedCompiledExecutionBenchmarks
     {
         public long Consumer => unchecked(Checksum + RowCount + (long)OrderHash);
 
-        public static CompiledOutcome Create(Table table)
+        public static CompiledOutcome Create(IQueryResult<Musoq.Schema.IReadOnlyRow> table)
         {
             var checksum = 0L;
             var orderHash = 0UL;
+            var count = 0;
             foreach (var row in table)
             {
+                count++;
                 var visitor = new NativeChecksumVisitor();
                 row.VisitColumns(ref visitor);
                 var rowChecksum = visitor.Value;
@@ -274,7 +276,7 @@ public class SeparatedValuesQueryScopedCompiledExecutionBenchmarks
                 orderHash = unchecked((orderHash ^ (ulong)rowChecksum) * 1099511628211UL);
             }
 
-            return new CompiledOutcome(table.Count, checksum, orderHash);
+            return new CompiledOutcome(count, checksum, orderHash);
         }
 
         private struct NativeChecksumVisitor : IColumnValueVisitor

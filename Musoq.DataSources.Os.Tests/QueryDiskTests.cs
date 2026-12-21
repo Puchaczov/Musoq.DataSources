@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -13,7 +13,7 @@ using Musoq.DataSources.Os.Dlls;
 using Musoq.DataSources.Os.Files;
 using Musoq.DataSources.Os.Tests.Utils;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Os.Tests;
@@ -39,11 +39,12 @@ public class QueryDiskTests
         var query = "select Parent.Name from disk.directories('./Directories', false)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count());
-        Assert.AreEqual("Parent.Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual(1, tableStream.Columns.Count());
+        Assert.AreEqual("Parent.Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(0).ColumnType);
 
         Assert.AreEqual(2, table.Count);
         Assert.AreEqual("Directories", table[0].ReadValues()[0]);
@@ -56,9 +57,10 @@ public class QueryDiskTests
         var query = "desc os.files('./', false)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
 
         Assert.IsTrue(table.Any(row =>
             (string)row.ReadValue(0) == nameof(FileEntity.Name) && (string)row.ReadValue(2) == typeof(string).FullName));
@@ -90,9 +92,10 @@ public class QueryDiskTests
         var query = "desc os.dlls('./', false)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
 
         Assert.IsTrue(table.Any(row =>
             (string)row.ReadValue(0) == nameof(DllInfo.FileInfo) && (string)row.ReadValue(2) == typeof(FileInfo).FullName));
@@ -233,7 +236,7 @@ public class QueryDiskTests
         var query = "select ToHex(GetFileBytes(2), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -247,7 +250,7 @@ public class QueryDiskTests
             "select ToHex(EnumerableToArray(Take(Skip(GetFileBytes(), 2), 5)), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -261,7 +264,7 @@ public class QueryDiskTests
             "select ToHex(EnumerableToArray(SkipAndTake(GetFileBytes(), 2, 5)), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -274,7 +277,7 @@ public class QueryDiskTests
         var query = "select ToHex(Head(2), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -287,7 +290,7 @@ public class QueryDiskTests
         var query = "select ToHex(Tail(2), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -300,7 +303,7 @@ public class QueryDiskTests
         var query = "select Base64File() from disk.files('./Files', false) where Name = 'File1.txt'";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -417,7 +420,7 @@ with IntersectedFiles as (
 select * from IntersectedFiles";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should contain exactly 2 records");
 
@@ -454,7 +457,7 @@ union all (RelativeName)
 select RelativeName, 'added' as state from ThoseInRight";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 3, "Table should contain exactly 3 records");
 

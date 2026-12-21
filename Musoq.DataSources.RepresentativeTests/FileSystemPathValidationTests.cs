@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Archives;
@@ -16,7 +17,7 @@ using Musoq.Schema;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
 using Musoq.Schema.Diagnostics;
-using Musoq.Parser.Diagnostics;
+using Musoq.Abstractions.Diagnostics;
 
 namespace Musoq.DataSources.RepresentativeTests;
 
@@ -136,7 +137,7 @@ public sealed class FileSystemPathValidationTests
         try
         {
             var table = InstanceCreatorHelpers.CompileForExecution("select * from " + source + " s", Guid.NewGuid().ToString(),
-                new ValidationSchemaProvider(), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()).Run();
+                new ValidationSchemaProvider(), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()).Run().ToList();
             _ = table.Count;
             Assert.Fail("The query should reject its path.");
         }
@@ -174,14 +175,14 @@ public sealed class FileSystemPathValidationTests
             {
                 var escaped = EscapeSql(value);
                 var result = Compile($"select p.InputPath from os.pathinfo('{escaped}') p").Run();
-                Assert.AreEqual(value, result.Rows.Single().ReadValue(0));
-                Assert.AreEqual(1, Compile($"select * from flat.file('{escaped}') f").Run().Count);
-                Assert.AreEqual(1, Compile($"select * from search.matches('{escaped}', 'first\tsecond') m").Run().Count);
+                Assert.AreEqual(value, result.Single().ReadValue(0));
+                Assert.AreEqual(1, Compile($"select * from flat.file('{escaped}') f").Run().Count());
+                Assert.AreEqual(1, Compile($"select * from search.matches('{escaped}', 'first\tsecond') m").Run().Count());
             }
 
             var csv = Path.Combine(root, "sample file.csv");
             File.WriteAllText(csv, "Name|Value\nAlice|first\tsecond\n");
-            Assert.AreEqual(1, Compile($"select * from separatedvalues.delimited('{EscapeSql(csv)}', '|', true, 0) r").Run().Count);
+            Assert.AreEqual(1, Compile($"select * from separatedvalues.delimited('{EscapeSql(csv)}', '|', true, 0) r").Run().Count());
         }
         finally
         {
@@ -200,7 +201,7 @@ public sealed class FileSystemPathValidationTests
 
     private static string EscapeSql(string value) => value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "''", StringComparison.Ordinal);
 
-    private static Musoq.Evaluator.CompiledQuery Compile(string query) => InstanceCreatorHelpers.CompileForExecution(
+    private static Musoq.Runtime.CompiledQuery Compile(string query) => InstanceCreatorHelpers.CompileForExecution(
         query, Guid.NewGuid().ToString(), new ValidationSchemaProvider(), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
 
     private sealed class ValidationSchemaProvider : ISchemaProvider

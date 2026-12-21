@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
 using Musoq.DataSources.Os.Compare.Directories;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.Optimization;
 

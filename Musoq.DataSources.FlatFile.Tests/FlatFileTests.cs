@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Threading;
 using Microsoft.Extensions.Logging;
@@ -6,7 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.FlatFile;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.Schema.FlatFile.Tests;
 
@@ -24,13 +24,14 @@ public class FlatFileTests
         var query = @"select LineNumber, Line from FlatFile.file('./TestMultilineFile.txt')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count());
-        Assert.AreEqual("LineNumber", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(int), table.Columns.ElementAt(0).ColumnType);
-        Assert.AreEqual("Line", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(1).ColumnType);
+        Assert.AreEqual(2, tableStream.Columns.Count());
+        Assert.AreEqual("LineNumber", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(int), tableStream.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual("Line", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(1).ColumnType);
 
         Assert.IsTrue(table.Count == 6, "Table should have 6 entries");
 

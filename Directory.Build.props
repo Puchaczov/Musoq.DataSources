@@ -1,6 +1,7 @@
 <Project>
     <PropertyGroup>
-        <MusoqTypedCoreVersion>17.2.0</MusoqTypedCoreVersion>
+        <MusoqTypedCoreVersion>18.0.0-alpha.1</MusoqTypedCoreVersion>
+        <MusoqAbstractionsVersion>$(MusoqTypedCoreVersion)</MusoqAbstractionsVersion>
         <MusoqConverterVersion>$(MusoqTypedCoreVersion)</MusoqConverterVersion>
         <MusoqEvaluatorVersion>$(MusoqTypedCoreVersion)</MusoqEvaluatorVersion>
         <MusoqParserVersion>$(MusoqTypedCoreVersion)</MusoqParserVersion>

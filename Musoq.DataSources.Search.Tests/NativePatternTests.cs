@@ -10,6 +10,7 @@ using Musoq.DataSources.Search.Sources;
 using Musoq.DataSources.Search.Components.Contracts;
 using Musoq.DataSources.Search.Components.Planning;
 using Musoq.DataSources.Tests.Common;
+using Musoq.Runtime;
 using Musoq.Evaluator;
 using Musoq.Schema;
 using Musoq.Schema.Optimization;

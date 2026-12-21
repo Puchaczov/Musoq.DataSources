@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -194,7 +195,7 @@ public sealed class Alpha14IntegrationTests
             foreach (var culture in new[] { "en-US", "tr-TR", "en-US" })
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-                using var table = compiled.Run();
+                var table = compiled.Run().ToList();
                 Assert.AreEqual(culture == "tr-TR" ? 0 : 1, table.Count);
             }
         }
@@ -210,12 +211,12 @@ public sealed class Alpha14IntegrationTests
             $"select d.Id from {Source("json")} d where d.Name rlike '^(?=(a+)+$)a+$'",
             "Timeout_" + Guid.NewGuid().ToString("N"), new Provider(probe), new SilentLoggerResolver(),
             new Evaluator.CompilationOptions().WithRegexMatchTimeout(TimeSpan.FromMilliseconds(1)));
-        var failure = Assert.ThrowsException<Evaluator.Exceptions.QueryExecutionException>(() =>
+        var failure = Assert.ThrowsException<Runtime.Exceptions.QueryExecutionException>(() =>
         {
-            using var table = compiled.Run();
+            var table = compiled.Run().ToList();
             _ = table.Count;
         });
-        Assert.AreEqual(Parser.Diagnostics.DiagnosticCode.MQ7017_RegexMatchTimeout, failure.Envelope!.Code);
+        Assert.AreEqual(Abstractions.Diagnostics.DiagnosticCode.MQ7017_RegexMatchTimeout, failure.Envelope!.Code);
         Exception? cause = failure;
         while (cause is not null && cause is not global::System.Text.RegularExpressions.RegexMatchTimeoutException) cause = cause.InnerException;
         Assert.IsNotNull(cause);
@@ -233,8 +234,8 @@ public sealed class Alpha14IntegrationTests
             new Provider(new Probe()), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        Assert.ThrowsException<OperationCanceledException>(() => { using var table = compiled.Run(cancellation.Token); _ = table.Count; });
-        using var result = compiled.Run();
+        Assert.ThrowsException<OperationCanceledException>(() => { var table = compiled.Run(cancellation.Token).ToList(); _ = table.Count; });
+        var result = compiled.Run().ToList();
         Assert.IsTrue(result.Count > 0);
     }
 
@@ -462,7 +463,7 @@ public sealed class Alpha14IntegrationTests
         var expectedBudget = budget ?? TimeSpan.FromSeconds(2);
         var query = $"select d.Id from {Source("json")} d where d.Name {(negated ? "not " : "")}rlike 'a' order by d.Id";
         var expected = Names.Select((value, id) => (value, id))
-            .Where(row => Evaluator.Operators.RLikeDynamic(row.value, "a") != negated).Select(row => row.id.ToString()).ToArray();
+            .Where(row => Musoq.Runtime.Operators.RLikeDynamic(row.value, "a") != negated).Select(row => row.id.ToString()).ToArray();
         foreach (var mode in new[] { "enabled", "disabled", "rejected" })
         {
             var probe = CreateProbe(mode);
@@ -530,8 +531,8 @@ public sealed class Alpha14IntegrationTests
     public void OrdinaryProviderReadFailure_RetainsDatasourceDiagnostic()
     {
         using var compiled = CompileWithBudget($"select d.Id from {Source("json")} d", new Provider(new Probe { FailReads = true }), null);
-        var failure = Assert.ThrowsException<Evaluator.Exceptions.QueryExecutionException>(() => Read(compiled));
-        Assert.AreEqual(Parser.Diagnostics.DiagnosticCode.MQ7011_DataSourceReadFailed, failure.Envelope!.Code);
+        var failure = Assert.ThrowsException<Runtime.Exceptions.QueryExecutionException>(() => Read(compiled));
+        Assert.AreEqual(Abstractions.Diagnostics.DiagnosticCode.MQ7011_DataSourceReadFailed, failure.Envelope!.Code);
         Exception? cause = failure;
         while (cause is not null && cause is not IOException) cause = cause.InnerException;
         Assert.IsNotNull(cause);
@@ -540,16 +541,16 @@ public sealed class Alpha14IntegrationTests
 
     private static Probe CreateProbe(string mode) => new() { Enabled = mode != "disabled", RejectPredicates = mode == "rejected" };
 
-    private static Evaluator.CompiledQuery CompileWithBudget(string query, ISchemaProvider provider, TimeSpan? budget)
+    private static Runtime.CompiledQuery CompileWithBudget(string query, ISchemaProvider provider, TimeSpan? budget)
     {
         var options = new Evaluator.CompilationOptions(Evaluator.ParallelizationMode.Full, usePrimitiveTypeValidation: true);
         if (budget.HasValue) options = options.WithRegexMatchTimeout(budget.Value);
         return Converter.InstanceCreator.CompileForExecution(query, "Alpha14Fixes_" + Guid.NewGuid().ToString("N"), provider, new SilentLoggerResolver(), options);
     }
 
-    private static string[] Read(Evaluator.CompiledQuery compiled)
+    private static string[] Read(Runtime.CompiledQuery compiled)
     {
-        using var table = compiled.Run();
+        var table = compiled.Run();
         return table.Select(row => string.Join("|", row.ReadValues().Select(value => value is null ? "<null>" : Convert.ToString(value, CultureInfo.InvariantCulture)))).ToArray();
     }
 
@@ -580,7 +581,7 @@ public sealed class Alpha14IntegrationTests
     {
         using var compiled = InstanceCreatorHelpers.CompileForExecution(query, "Alpha14_" + Guid.NewGuid().ToString("N"),
             provider, EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        using var table = compiled.Run();
+        var table = compiled.Run();
         return table.Select(row => string.Join("|", row.ReadValues().Select(value =>
             value is null ? "<null>" : Convert.ToString(value, CultureInfo.InvariantCulture)))).ToArray();
     }

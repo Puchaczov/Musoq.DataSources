@@ -3,7 +3,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Search.ContractTests.Infrastructure;
 using Musoq.DataSources.Search.Testing;
-using Musoq.Evaluator.Exceptions;
+using Musoq.Runtime.Exceptions;
 
 namespace Musoq.DataSources.Search.ContractTests.Sources;
 

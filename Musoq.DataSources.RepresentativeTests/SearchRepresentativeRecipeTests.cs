@@ -1,9 +1,10 @@
+using System.Linq;
 #nullable enable
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.RepresentativeTests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.RepresentativeTests;
 
@@ -42,7 +43,7 @@ public sealed class SearchRepresentativeRecipeTests
                     "select m.Path, m.PatternId, m.MatchText " +
                     $"from search.many('{EscapeSql(root)}', {TraceabilityPatterns}) m " +
                     "order by m.Path, m.PatternId, m.MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -52,8 +53,8 @@ public sealed class SearchRepresentativeRecipeTests
                     "src/diagnostics.cs|emission-1001|EmitDiagnostic(\"MQ1001\")",
                     "src/missing-emission.cs|declaration-1001|public const string MQ1001"
                 },
-                result.Rows.Select(row => $"{NormalizePath((string)row.ReadValue(0))}|{row.ReadValue(1)}|{row.ReadValue(2)}").ToArray());
-            Assert.IsFalse(result.Rows.Any(row =>
+                result.Select(row => $"{NormalizePath((string)row.ReadValue(0))}|{row.ReadValue(1)}|{row.ReadValue(2)}").ToArray());
+            Assert.IsFalse(result.Any(row =>
                 NormalizePath((string)row.ReadValue(0)) == "src/missing-emission.cs" &&
                 (string)row.ReadValue(1) == "emission-1001"));
         }
@@ -98,7 +99,7 @@ public sealed class SearchRepresentativeRecipeTests
                 select Path, LeftLine, RightLine, SameLineGap
                 from pairs
                 order by Path, LeftLine, RightLine")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -108,9 +109,9 @@ public sealed class SearchRepresentativeRecipeTests
                     "alpha.log|1|3|",
                     "alpha.log|2|3|"
                 },
-                result.Rows.Select(row =>
+                result.Select(row =>
                     $"{NormalizePath((string)row.ReadValue(0))}|{row.ReadValue(1)}|{row.ReadValue(2)}|{row.ReadValue(3)}").ToArray());
-            Assert.IsFalse(result.Rows.Any(row => NormalizePath((string)row.ReadValue(0)) != "alpha.log"));
+            Assert.IsFalse(result.Any(row => NormalizePath((string)row.ReadValue(0)) != "alpha.log"));
         }
         finally
         {
@@ -143,26 +144,26 @@ public sealed class SearchRepresentativeRecipeTests
                     "where deprecated.PatternId = 'deprecated' and replacement.Path is null " +
                     "group by deprecated.Path, deprecated.MatchText " +
                     "order by deprecated.Path")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, migration.Count);
             CollectionAssert.AreEqual(
                 new[] { "src/comments.cs|OldApi()", "src/legacy.cs|OldApi()" },
-                migration.Rows.Select(row => $"{NormalizePath((string)row.ReadValue(0))}|{row.ReadValue(1)}").ToArray());
+                migration.Select(row => $"{NormalizePath((string)row.ReadValue(0))}|{row.ReadValue(1)}").ToArray());
 
             var configuration = Compile(
                     "select m.Path, m.MatchIndex, m.MatchText " +
                     $"from search.many('{EscapeSql(root)}', {ConfigurationPatterns}) m " +
                     "order by m.Path, m.MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, configuration.Count);
-            Assert.IsTrue(configuration.Rows.All(row => NormalizePath((string)row.ReadValue(0)) == "config/app.json"));
-            CollectionAssert.AreEqual(new[] { 0L, 1L }, configuration.Rows.Select(row => (long)row.ReadValue(1)).ToArray());
+            Assert.IsTrue(configuration.All(row => NormalizePath((string)row.ReadValue(0)) == "config/app.json"));
+            CollectionAssert.AreEqual(new[] { 0L, 1L }, configuration.Select(row => (long)row.ReadValue(1)).ToArray());
 
-            var paths = Compile($"select p.Path from search.paths('{EscapeSql(root)}') p order by p.Path").Run();
-            Assert.IsFalse(paths.Rows.Any(row => NormalizePath((string)row.ReadValue(0)) == "config/missing.json"));
-            Assert.IsTrue(paths.Rows.Any(row => NormalizePath((string)row.ReadValue(0)) == "config/legacy.json"));
+            var paths = Compile($"select p.Path from search.paths('{EscapeSql(root)}') p order by p.Path").Run().ToList();
+            Assert.IsFalse(paths.Any(row => NormalizePath((string)row.ReadValue(0)) == "config/missing.json"));
+            Assert.IsTrue(paths.Any(row => NormalizePath((string)row.ReadValue(0)) == "config/legacy.json"));
         }
         finally
         {
@@ -204,15 +205,15 @@ public sealed class SearchRepresentativeRecipeTests
                 from candidates
                 outer apply TryParse<LogRecord>(candidates.LineText) log
                 order by candidates.LineNumber")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(3, result.Count);
-            Assert.AreEqual(5L, result.Rows.Sum(row => (long)row.ReadValue(2)));
-            Assert.AreEqual("evt-1", result.Rows[0].ReadValue(4));
-            Assert.AreEqual("café 🚀 ERROR", result.Rows[1].ReadValue(5));
-            Assert.IsNull(result.Rows[2].ReadValue(4));
-            StringAssert.Contains((string)result.Rows[2].ReadValue(3), "missing-separator");
-            Assert.IsFalse(result.Rows.Any(row => (long)row.ReadValue(1) == 4));
+            Assert.AreEqual(5L, result.Sum(row => (long)row.ReadValue(2)));
+            Assert.AreEqual("evt-1", result[0].ReadValue(4));
+            Assert.AreEqual("café 🚀 ERROR", result[1].ReadValue(5));
+            Assert.IsNull(result[2].ReadValue(4));
+            StringAssert.Contains((string)result[2].ReadValue(3), "missing-separator");
+            Assert.IsFalse(result.Any(row => (long)row.ReadValue(1) == 4));
         }
         finally
         {

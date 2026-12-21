@@ -1,3 +1,4 @@
+using System.Linq;
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -9,7 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
 using Musoq.DataSources.Ollama.Tests.Components;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema.Diagnostics;
 
 namespace Musoq.DataSources.Ollama.Tests;
@@ -142,7 +143,7 @@ public sealed class OllamaDiagnosticTests
         using var compiled = InstanceCreatorHelpers.CompileForExecution("select SummarizeContent('text') from ollama.llm() s",
             Guid.NewGuid().ToString("N"), new TestsOllamaSchemaProvider(api.Object), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
         var warnings = new DataSourceWarningCollector();
-        Assert.AreEqual(1, compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings }).Count);
+        Assert.AreEqual(1, compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings }).Count());
         var report = System.Linq.Enumerable.Single(warnings.Snapshot());
         Assert.AreEqual("OLLAMA.Unavailable.Fallback", report.Arguments["providerCode"]);
         Assert.AreEqual("s", report.Arguments["alias"]);

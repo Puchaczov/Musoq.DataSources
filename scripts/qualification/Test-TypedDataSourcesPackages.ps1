@@ -27,7 +27,7 @@ $configuration = @"
  </packageSources>
  <packageSourceMapping><clear />
   <packageSource key="typed-providers"><package pattern="Musoq.DataSources.*" /></packageSource>
-  <packageSource key="typed-core"><package pattern="Musoq.Converter" /><package pattern="Musoq.Evaluator" /><package pattern="Musoq.Parser" /><package pattern="Musoq.Plugins" /><package pattern="Musoq.Schema" /></packageSource>
+  <packageSource key="typed-core"><package pattern="Musoq.Converter" /><package pattern="Musoq.Evaluator" /><package pattern="Musoq.Parser" /><package pattern="Musoq.Abstractions" /><package pattern="Musoq.Plugins" /><package pattern="Musoq.Schema" /></packageSource>
   <packageSource key="external-cache"><package pattern="*" /></packageSource>
  </packageSourceMapping>
 </configuration>

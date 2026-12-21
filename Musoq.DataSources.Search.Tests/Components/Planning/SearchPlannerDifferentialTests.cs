@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
@@ -184,23 +184,23 @@ public sealed class SearchPlannerDifferentialTests
                     $"inner join search.matches('{escapedRoot}', '{Literal}') m on p.Path = m.Path " +
                     "where p.EntryKind = 'file' and m.LineNumber >= 2 " +
                     "order by p.Path desc, m.MatchIndex desc take 2")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             CollectionAssert.AreEqual(
                 new[] { "nested/gamma.txt", "alpha.txt" },
-                result.Rows.Select(static row => (string)row.ReadValue(0)!).ToArray());
+                result.Select(static row => (string)row.ReadValue(0)!).ToArray());
             CollectionAssert.AreEqual(
                 new long[] { 1, 1 },
-                result.Rows.Select(static row => (long)row.ReadValue(4)).ToArray());
-            Assert.IsTrue(result.Rows.All(row => row.ReadValue(1) is null));
-            Assert.IsTrue(result.Rows.All(row => (string)row.ReadValue(2)! == "file"));
-            Assert.IsTrue(result.Rows.All(row => row.ReadValue(3) is null));
-            Assert.IsTrue(result.Rows.All(row => (long)row.ReadValue(7) == 2));
+                result.Select(static row => (long)row.ReadValue(4)).ToArray());
+            Assert.IsTrue(result.All(row => row.ReadValue(1) is null));
+            Assert.IsTrue(result.All(row => (string)row.ReadValue(2)! == "file"));
+            Assert.IsTrue(result.All(row => row.ReadValue(3) is null));
+            Assert.IsTrue(result.All(row => (long)row.ReadValue(7) == 2));
             CollectionAssert.AreEqual(
                 new long[] { 0, 5 },
-                result.Rows.Select(static row => (long)row.ReadValue(8)).ToArray());
-            Assert.IsTrue(result.Rows.All(row => (long)row.ReadValue(9) == 4));
+                result.Select(static row => (long)row.ReadValue(8)).ToArray());
+            Assert.IsTrue(result.All(row => (long)row.ReadValue(9) == 4));
         }
         finally
         {

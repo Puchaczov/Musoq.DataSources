@@ -6,7 +6,7 @@ using Moq;
 using Musoq.DataSources.GitHub.Entities;
 using Musoq.DataSources.GitHub.Tests.TestHelpers;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.GitHub.Tests;
@@ -37,7 +37,7 @@ public class GitHubBranchesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(3, table.Count);
 
@@ -75,7 +75,7 @@ public class GitHubBranchesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
 

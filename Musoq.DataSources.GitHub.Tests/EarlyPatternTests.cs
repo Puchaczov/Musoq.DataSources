@@ -15,6 +15,7 @@ using Musoq.Schema.Diagnostics;
 using Musoq.Schema.Optimization;
 using Octokit;
 using Musoq.DataSources.Common;
+using Musoq.Runtime;
 using Musoq.Evaluator;
 using System.Diagnostics;
 

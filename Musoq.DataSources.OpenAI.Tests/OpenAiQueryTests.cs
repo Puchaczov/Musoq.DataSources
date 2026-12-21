@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.OpenAI.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using OpenAI.Chat;
 
 namespace Musoq.DataSources.OpenAI.Tests;
@@ -24,7 +24,7 @@ public class OpenAiQueryTests
         const string script = "select IsContentAbout('abc', 'abc') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "yes");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual(true, table[0].ReadValue(0));
@@ -36,7 +36,7 @@ public class OpenAiQueryTests
         const string script = "select IsContentAbout('abc', 'abc') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "no");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual(false, table[0].ReadValue(0));
@@ -48,7 +48,7 @@ public class OpenAiQueryTests
         const string script = "select Sentiment('abc') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "POSITIVE");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("POSITIVE", table[0].ReadValue(0));
@@ -60,7 +60,7 @@ public class OpenAiQueryTests
         const string script = "select Sentiment('abc') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "NEGATIVE");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("NEGATIVE", table[0].ReadValue(0));
@@ -72,7 +72,7 @@ public class OpenAiQueryTests
         const string script = "select Sentiment('abc') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "NEUTRAL");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("NEUTRAL", table[0].ReadValue(0));
@@ -84,7 +84,7 @@ public class OpenAiQueryTests
         const string script = "select Sentiment('abc') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "UNKNOWN");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("UNKNOWN", table[0].ReadValue(0));
@@ -96,7 +96,7 @@ public class OpenAiQueryTests
         const string script = "select SummarizeContent('abc') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "summarized");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("summarized", table[0].ReadValue(0));
@@ -108,7 +108,7 @@ public class OpenAiQueryTests
         const string script = "select TranslateContent('abc', 'en', 'pl') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "translated");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("translated", table[0].ReadValue(0));
@@ -132,7 +132,7 @@ public class OpenAiQueryTests
             "select LlmPerform('extract email from text', 'example email is me@you.com and here is something else') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "me@you.com");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("me@you.com", table[0].ReadValue(0));
@@ -145,7 +145,7 @@ public class OpenAiQueryTests
             "select DescribeImage('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k=') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "image description");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("image description", table[0].ReadValue(0));
@@ -158,7 +158,7 @@ public class OpenAiQueryTests
             "select AskImage('what color is the water in the picture?', '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k=') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "dirty blue");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("dirty blue", table[0].ReadValue(0));
@@ -171,7 +171,7 @@ public class OpenAiQueryTests
             "select IsQuestionApplicableToImage('does it contain plane in the background?', '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k=') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, "{ \"result\": true }");
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual(true, table[0].ReadValue(0));
@@ -185,7 +185,7 @@ public class OpenAiQueryTests
         var script = $"select {function}('Hello world!') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, string.Empty);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -198,7 +198,7 @@ public class OpenAiQueryTests
         const string script = "select CountTokens('cl100k_base', 'Hello world!') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, string.Empty);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -211,7 +211,7 @@ public class OpenAiQueryTests
         const string script = "select CountTokens('p50k_base', 'Hello world!') from openai.gpt()";
 
         var vm = CreateAndRunVirtualMachineWithResponse(script, string.Empty);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 

@@ -1,9 +1,10 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Jira.Entities;
 using Musoq.DataSources.Jira.Tests.TestHelpers;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Jira.Tests;
@@ -32,7 +33,7 @@ public class JiraIssuesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
         Assert.IsTrue(table.Any(row => (string)row.ReadValue(0) == "TEST-1"));
@@ -54,7 +55,7 @@ public class JiraIssuesTests
         var query = "select Key, Summary, Status from jira.issues('TEST') where Status = 'Open'";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("TEST-1", table[0].ReadValue(0));
@@ -76,7 +77,7 @@ public class JiraIssuesTests
         var query = "select Key, Assignee from jira.issues('TEST') where Assignee = 'john.doe'";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("john.doe", table[0].ReadValue(1));
@@ -97,7 +98,7 @@ public class JiraIssuesTests
         var query = "select Key, Type from jira.issues('TEST') where Type = 'Bug'";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("Bug", table[0].ReadValue(1));
@@ -119,7 +120,7 @@ public class JiraIssuesTests
         var query = "select Key from jira.issues('TEST') where Status = 'Open' and Priority = 'High'";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("TEST-1", table[0].ReadValue(0));
@@ -181,7 +182,7 @@ public class JiraIssuesTests
             from jira.issues('TEST')";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         var row = table[0];
@@ -210,7 +211,7 @@ public class JiraIssuesTests
         var query = "select Key, Summary from jira.issues('EMPTY')";
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }

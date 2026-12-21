@@ -5,7 +5,7 @@ using Docker.DotNet.Models;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Docker.Tests;
@@ -55,10 +55,11 @@ public class DockerSchemaDescribeTests
         var query = "desc docker";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count(), "Should have 1 column: Name");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(1, tableStream.Columns.Count(), "Should have 1 column: Name");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
 
         Assert.AreEqual(4, table.Count, "Should have 4 rows (4 unique methods)");
 
@@ -76,9 +77,10 @@ public class DockerSchemaDescribeTests
         var query = "desc docker.containers";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count(), "Should have only 1 column (Name)");
+        Assert.AreEqual(1, tableStream.Columns.Count(), "Should have only 1 column (Name)");
         Assert.AreEqual(1, table.Count);
 
         var row = table.First();
@@ -91,9 +93,10 @@ public class DockerSchemaDescribeTests
         var query = "desc docker.images";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count(), "Should have only 1 column (Name)");
+        Assert.AreEqual(1, tableStream.Columns.Count(), "Should have only 1 column (Name)");
         Assert.AreEqual(1, table.Count);
 
         var row = table.First();
@@ -106,9 +109,10 @@ public class DockerSchemaDescribeTests
         var query = "desc docker.networks";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count(), "Should have only 1 column (Name)");
+        Assert.AreEqual(1, tableStream.Columns.Count(), "Should have only 1 column (Name)");
         Assert.AreEqual(1, table.Count);
 
         var row = table.First();
@@ -121,9 +125,10 @@ public class DockerSchemaDescribeTests
         var query = "desc docker.volumes";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count(), "Should have only 1 column (Name)");
+        Assert.AreEqual(1, tableStream.Columns.Count(), "Should have only 1 column (Name)");
         Assert.AreEqual(1, table.Count);
 
         var row = table.First();
@@ -136,9 +141,10 @@ public class DockerSchemaDescribeTests
         var query = "desc docker.containers()";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0, "Should have rows describing the table columns");
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -172,9 +178,10 @@ public class DockerSchemaDescribeTests
         var query = "desc docker.images()";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0);
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -203,9 +210,10 @@ public class DockerSchemaDescribeTests
         var query = "desc docker.networks()";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0);
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -241,9 +249,10 @@ public class DockerSchemaDescribeTests
         var query = "desc docker.volumes()";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count());
+        Assert.AreEqual(3, tableStream.Columns.Count());
         Assert.IsTrue(table.Count > 0);
 
         var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -307,11 +316,11 @@ public class DockerSchemaDescribeTests
     {
         var queryNoArgs = "desc docker.containers";
         var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-        var tableNoArgs = vmNoArgs.Run();
+        var tableNoArgs = vmNoArgs.Run().ToList();
 
         var queryWithArgs = "desc docker.containers()";
         var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
-        var tableWithArgs = vmWithArgs.Run();
+        var tableWithArgs = vmWithArgs.Run().ToList();
 
         Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,
             "Method signature vs table schema should have different row counts");

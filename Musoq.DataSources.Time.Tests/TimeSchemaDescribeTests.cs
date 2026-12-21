@@ -3,7 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Time.Tests;
@@ -35,13 +35,14 @@ public class TimeSchemaDescribeTests
         var query = "desc time";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count(), "Should have 4 columns: Name and 3 parameters");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual("Param 1", table.Columns.ElementAt(2).ColumnName);
-        Assert.AreEqual("Param 2", table.Columns.ElementAt(3).ColumnName);
+        Assert.AreEqual(4, tableStream.Columns.Count(), "Should have 4 columns: Name and 3 parameters");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual("Param 1", tableStream.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual("Param 2", tableStream.Columns.ElementAt(3).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have 1 row for interval method");
 
@@ -58,13 +59,14 @@ public class TimeSchemaDescribeTests
         var query = "desc time.interval";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count(), "Should have 4 columns");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual("Param 1", table.Columns.ElementAt(2).ColumnName);
-        Assert.AreEqual("Param 2", table.Columns.ElementAt(3).ColumnName);
+        Assert.AreEqual(4, tableStream.Columns.Count(), "Should have 4 columns");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual("Param 1", tableStream.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual("Param 2", tableStream.Columns.ElementAt(3).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -117,11 +119,11 @@ public class TimeSchemaDescribeTests
     {
         var queryNoArgs = "desc time.interval";
         var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-        var tableNoArgs = vmNoArgs.Run();
+        var tableNoArgs = vmNoArgs.Run().ToList();
 
         var queryWithArgs = "desc time.interval('2024-01-01', '2024-01-02', 'hours')";
         var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
-        var tableWithArgs = vmWithArgs.Run();
+        var tableWithArgs = vmWithArgs.Run().ToList();
 
         Assert.AreEqual(1, tableNoArgs.Count);
         Assert.AreEqual("interval", (string)tableNoArgs.First().ReadValue(0));

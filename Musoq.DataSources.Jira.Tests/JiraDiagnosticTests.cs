@@ -8,8 +8,8 @@ using System.Security.Authentication;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator.Exceptions;
-using Musoq.Parser.Diagnostics;
+using Musoq.Runtime.Exceptions;
+using Musoq.Abstractions.Diagnostics;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Jira.Tests;
@@ -30,7 +30,7 @@ public sealed class JiraDiagnosticTests
         api.Setup(x => x.GetCommentsAsync("TEST-1")).ThrowsAsync(cause);
         using var compiled = InstanceCreatorHelpers.CompileForExecution($"select * from jira.{source} j",
             Guid.NewGuid().ToString("N"), new Provider(api.Object), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        var error = Assert.ThrowsException<QueryExecutionException>(() => _ = compiled.Run().Count);
+        var error = Assert.ThrowsException<QueryExecutionException>(() => _ = compiled.Run().Count());
         Assert.AreEqual(DiagnosticCode.MQ7020_ReportedDataSourceFailure, error.Envelope!.Code);
         Assert.AreEqual("JIRA.AccessDenied", error.Envelope.Arguments["providerCode"]);
         Assert.IsFalse(MusoqErrorEnvelopeFormatter.FormatJson(error.Envelope).Contains("PRIVATE-JIRA-BODY", StringComparison.Ordinal));

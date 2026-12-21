@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
@@ -219,26 +219,26 @@ public sealed class SearchProjectionTests
             var compact = Compile(
                     $"select Path, MatchIndex, ByteOffset, ByteLength, LineNumber, Utf16Column, Utf16Length " +
                     $"from search.matches('{escapedRoot}', 'TODO') order by MatchIndex")
-                .Run();
+                .Run().ToList();
             var withText = Compile(
                     $"select Path, MatchIndex, ByteOffset, ByteLength, LineNumber, Utf16Column, Utf16Length, MatchText " +
                     $"from search.matches('{escapedRoot}', 'TODO') order by MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(3, compact.Count);
             Assert.AreEqual(3, withText.Count);
             CollectionAssert.AreEqual(
-                withText.Rows
+                withText
                     .Select(row => string.Join(
                         '|',
                         Enumerable.Range(0, 7).Select(index => row.ReadValue(index))))
                     .ToArray(),
-                compact.Rows
+                compact
                     .Select(row => string.Join(
                         '|',
                         Enumerable.Range(0, 7).Select(index => row.ReadValue(index))))
                     .ToArray());
-            Assert.IsTrue(withText.Rows.All(row => (string)row.ReadValue(7)! == "TODO"));
+            Assert.IsTrue(withText.All(row => (string)row.ReadValue(7)! == "TODO"));
         }
         finally
         {
@@ -260,12 +260,12 @@ public sealed class SearchProjectionTests
             var result = Compile(
                     $"select m.Path from search.matches('{escapedRoot}', 'TODO') m " +
                     "where m.MatchText = 'TODO' order by m.MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             CollectionAssert.AreEqual(
                 new[] { "fixture.txt", "fixture.txt" },
-                result.Rows.Select(static row => (string)row.ReadValue(0)!).ToArray());
+                result.Select(static row => (string)row.ReadValue(0)!).ToArray());
         }
         finally
         {
@@ -332,10 +332,10 @@ public sealed class SearchProjectionTests
 
             var result = Compile(
                     $"select * from search.matches('{escapedRoot}', 'TODO')")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, result.Count);
-            Assert.AreEqual("TODO", result.Rows[0].ReadValue(8));
+            Assert.AreEqual("TODO", result[0].ReadValue(8));
         }
         finally
         {
@@ -357,12 +357,12 @@ public sealed class SearchProjectionTests
             var result = Compile(
                     $"select m.Path from search.matches('{escapedRoot}', 'TODO') m " +
                     "order by m.MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             CollectionAssert.AreEqual(
                 new[] { "fixture.txt", "fixture.txt" },
-                result.Rows.Select(static row => (string)row.ReadValue(0)!).ToArray());
+                result.Select(static row => (string)row.ReadValue(0)!).ToArray());
         }
         finally
         {

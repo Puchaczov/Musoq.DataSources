@@ -38,13 +38,13 @@ public sealed class OsNativeEnumRelationalTests
 
         foreach (var query in queries)
         {
-            using var table = Run(query);
-            var enumColumn = table.Columns.SingleOrDefault(column => column.EnumType is not null);
+            var (tableColumns, table) = Run(query);
+            var enumColumn = tableColumns.SingleOrDefault(column => column.EnumType is not null);
             if (query.Contains("left outer join", StringComparison.Ordinal))
             {
                 // A nullable outer-join projection deliberately drops the
                 // nominal descriptor while retaining the primitive carrier.
-                var outerColumn = table.Columns.Single(column => column.ColumnName == "State");
+                var outerColumn = tableColumns.Single(column => column.ColumnName == "State");
                 Assert.AreEqual(typeof(int), outerColumn.ColumnType, query);
                 Assert.AreEqual(typeof(int), outerColumn.SourceReadType, query);
             }
@@ -62,12 +62,12 @@ public sealed class OsNativeEnumRelationalTests
     [TestMethod]
     public void State_CteAndDerivedProjectionRetainStateDescriptor()
     {
-        using var table = Run(
+        var (tableColumns, table) = Run(
             $"with states as (select c.State as ComparisonState from {CompareSource} c) " +
             "select s.ComparisonState from states s where s.ComparisonState in ('Added', 'Removed')");
 
         PortableEnumAssertions.AssertEnumColumn(
-            table,
+            tableColumns,
             "ComparisonState",
             typeof(int),
             typeof(int),
@@ -83,13 +83,14 @@ public sealed class OsNativeEnumRelationalTests
         }));
     }
 
-    private static Evaluator.Tables.Table Run(string query)
+    private static (System.Collections.Generic.IReadOnlyList<Musoq.Schema.ISchemaColumn>, System.Collections.Generic.List<Musoq.Schema.IReadOnlyRow>) Run(string query)
     {
-        var compiled = InstanceCreatorHelpers.CompileForExecution(
+        using var compiled = InstanceCreatorHelpers.CompileForExecution(
             query,
             $"OsNativeEnumRelational_{Guid.NewGuid():N}",
             new OsSchemaProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        return compiled.Run();
+        var stream = compiled.Run();
+        return (stream.Columns, stream.ToList());
     }
 }

@@ -1,6 +1,7 @@
+using System.Linq;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Roslyn.Tests;
@@ -31,11 +32,12 @@ public class CSharpSchemaDescribeTests
         var query = "desc csharp";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns: Name and Param 0");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns: Name and Param 0");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have 1 row (solution method)");
 
@@ -52,11 +54,12 @@ public class CSharpSchemaDescribeTests
         var query = "desc csharp.solution";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -107,7 +110,7 @@ public class CSharpSchemaDescribeTests
     {
         var queryNoArgs = "desc csharp.solution";
         var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-        var tableNoArgs = vmNoArgs.Run();
+        var tableNoArgs = vmNoArgs.Run().ToList();
 
         Assert.AreEqual(1, tableNoArgs.Count);
         Assert.AreEqual("solution", (string)tableNoArgs.First().ReadValue(0));

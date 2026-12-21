@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.Os.Tests;
 
@@ -28,11 +28,12 @@ public class ZipTests
         var query = @"select FullName from disk.zip('./Files.zip')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count());
-        Assert.AreEqual("FullName", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual(1, tableStream.Columns.Count());
+        Assert.AreEqual("FullName", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(0).ColumnType);
 
         Assert.IsTrue(table.Count == 3, "Table should have 3 entries");
 

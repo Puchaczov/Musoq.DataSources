@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.DotNetDiagnostics.Reader;
 using Musoq.DataSources.Tests.Common;
@@ -136,7 +137,7 @@ public class QueryTests
                 new DotNetSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()
             );
-            var rows = query.Run();
+            var rows = query.Run().ToList();
             return Enumerable
                 .Range(0, rows.Count)
                 .Select(i => string.Join("|", rows[i].ReadValues()))
@@ -249,7 +250,7 @@ public class QueryTests
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()
             )
         )
-            Assert.IsTrue(Convert.ToInt64(gc.Run()[0].ReadValue(0)) > 0);
+            Assert.IsTrue(Convert.ToInt64(gc.Run().First().ReadValue(0)) > 0);
         var payloadSql =
             $"select FieldValue from #dotnet.eventPayloads(r'{trace}', 'Diagnostics-Workload', 'Operation/Start', 'iteration') take 1";
         using (
@@ -260,7 +261,7 @@ public class QueryTests
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()
             )
         )
-            Assert.AreEqual("0", payload.Run()[0].ReadValue(0));
+            Assert.AreEqual("0", payload.Run().First().ReadValue(0));
         foreach (
             var name in new[]
             {
@@ -290,7 +291,7 @@ public class QueryTests
                 new DotNetSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()
             );
-            Assert.AreEqual(1, query.Run().Count, name);
+            Assert.AreEqual(1, query.Run().Count(), name);
         }
     }
 }

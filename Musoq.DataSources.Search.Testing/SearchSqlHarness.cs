@@ -27,7 +27,7 @@ public sealed class SearchSqlHarness
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables(effectiveSettings));
 
             var result = compiled.Run();
-            var rows = result.Rows
+            var rows = result
                 .Select(row => (IReadOnlyList<object?>)row.ReadValues().Cast<object?>().ToArray())
                 .ToArray();
 

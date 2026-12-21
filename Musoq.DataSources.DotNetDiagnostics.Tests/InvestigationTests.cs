@@ -17,7 +17,7 @@ public sealed class InvestigationTests
         var path = f.FilePath(name);
         if (!name.StartsWith("missing"))
             File.WriteAllText(path, "bad");
-        var error = Assert.ThrowsException<Musoq.Evaluator.Exceptions.QueryExecutionException>(() =>
+        var error = Assert.ThrowsException<Musoq.Runtime.Exceptions.QueryExecutionException>(() =>
             Fixture.Query($"select * from #dotnet.diagnostics(r'{path}')")
         );
         StringAssert.Contains(error.Message, "DOTNET.CaptureRead");

@@ -9,6 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.Converter;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.Optimization;
 using Musoq.DataSources.SeparatedValues.Tests.Infrastructure;
@@ -66,7 +67,7 @@ public sealed class SeparatedValuesQueryRowInspectionTests
     private static void AssertNativeTransferDiagnostic(Action compile)
     {
         var exception = Assert.Throws<Converter.Exceptions.MusoqQueryException>(compile);
-        Assert.AreEqual(Parser.Diagnostics.DiagnosticCode.MQ3071_SourceContractError, exception.PrimaryEnvelope.Code);
+        Assert.AreEqual(Abstractions.Diagnostics.DiagnosticCode.MQ3071_SourceContractError, exception.PrimaryEnvelope.Code);
         StringAssert.Contains(exception.Message, "native QueryScopedRows transfer");
         StringAssert.Contains(exception.Message, "QueryScopedContractMissingTransfer");
     }

@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Time.Tests;
@@ -24,7 +24,7 @@ public class TimeTests
         var query = "select Day from time.interval('01.04.2018 00:00:00', '30.04.2018 00:00:00', 'days') order by Day";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(30, table.Count);
 

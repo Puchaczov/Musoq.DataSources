@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Musoq.Evaluator.Tables;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Tests.Common;
@@ -15,7 +14,7 @@ namespace Musoq.DataSources.Tests.Common;
 public static class PortableEnumAssertions
 {
     public static void AssertEnumColumn(
-        Table table,
+        IReadOnlyList<ISchemaColumn> columns,
         string columnName,
         Type carrierType,
         Type sourceReadType,
@@ -24,7 +23,7 @@ public static class PortableEnumAssertions
         bool isFlags,
         IEnumerable<string>? requiredMemberNames = null)
     {
-        var column = table.Columns.SingleOrDefault(candidate =>
+        var column = columns.SingleOrDefault(candidate =>
             string.Equals(candidate.ColumnName, columnName, StringComparison.Ordinal));
         if (column is null)
             throw new InvalidOperationException($"Enum column '{columnName}' is missing from the result.");
@@ -65,9 +64,9 @@ public static class PortableEnumAssertions
         }
     }
 
-    public static void AssertNoClrEnumValues(Table table)
+    public static void AssertNoClrEnumValues(IEnumerable<IReadOnlyRow> table)
     {
-        foreach (var row in table.Rows)
+        foreach (var row in table)
         {
             for (var index = 0; index < row.Count; index++)
             {

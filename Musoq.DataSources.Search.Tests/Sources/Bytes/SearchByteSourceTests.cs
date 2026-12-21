@@ -233,7 +233,7 @@ public sealed class SearchByteSourceTests
             Assert.AreEqual(2L, directSource.LastExecution!.Occurrences);
 
             var escapedRoot = root.Replace("\\", "\\\\", StringComparison.Ordinal);
-            var result = InstanceCreatorHelpers.CompileForExecution(
+            var resultStream = InstanceCreatorHelpers.CompileForExecution(
                     $"select Path, MatchIndex, ByteOffset, ByteLength " +
                     $"from search.bytes('{escapedRoot}', '{patternHex}') b " +
                     "order by ByteOffset",
@@ -241,10 +241,11 @@ public sealed class SearchByteSourceTests
                     new SearchSchemaProvider(),
                     EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables())
                 .Run();
+            var result = resultStream.ToList();
 
             CollectionAssert.AreEqual(
                 new[] { "Path", "MatchIndex", "ByteOffset", "ByteLength" },
-                result.Columns.Select(static column => column.ColumnName).ToArray());
+                resultStream.Columns.Select(static column => column.ColumnName).ToArray());
             Assert.AreEqual(2, result.Count);
             Assert.AreEqual("payload.bin", result[0].ReadValue(0));
             Assert.AreEqual(0L, result[0].ReadValue(1));
@@ -293,7 +294,7 @@ public sealed class SearchByteSourceTests
                 directRows[1].WindowBytes);
 
             var escapedRoot = root.Replace("\\", "\\\\", StringComparison.Ordinal);
-            var result = InstanceCreatorHelpers.CompileForExecution(
+            var resultStream = InstanceCreatorHelpers.CompileForExecution(
                     $"select ByteOffset, WindowStartByteOffset, WindowByteLength, WindowComplete " +
                     $"from search.bytes('{escapedRoot}', '{patternHex}', " +
                     "(Window: (BeforeBytes: 1, AfterBytes: 2))) b " +
@@ -302,10 +303,11 @@ public sealed class SearchByteSourceTests
                     new SearchSchemaProvider(),
                     EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables())
                 .Run();
+            var result = resultStream.ToList();
 
             CollectionAssert.AreEqual(
                 new[] { "ByteOffset", "WindowStartByteOffset", "WindowByteLength", "WindowComplete" },
-                result.Columns.Select(static column => column.ColumnName).ToArray());
+                resultStream.Columns.Select(static column => column.ColumnName).ToArray());
             Assert.AreEqual(2, result.Count);
             Assert.AreEqual(1L, result[0].ReadValue(0));
             Assert.AreEqual(0L, result[0].ReadValue(1));

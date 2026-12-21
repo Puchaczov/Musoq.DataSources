@@ -120,12 +120,12 @@ internal static class Matrix
                             usePrimitiveTypeValidation: true
                         )
                     );
-                    var expected = query.Run().Count;
+                    var expected = query.Run().Count();
                     for (int round = 1; round <= 3; round++)
                         Measure(
                             name,
                             () =>
-                                query.Run().Count == expected
+                                query.Run().Count() == expected
                                     ? expected
                                     : throw new InvalidOperationException(name),
                             round

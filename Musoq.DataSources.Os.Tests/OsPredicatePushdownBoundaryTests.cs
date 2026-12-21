@@ -9,7 +9,7 @@ using Musoq.DataSources.Os.Files;
 using Musoq.DataSources.Os.Tests.Utils;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Evaluator;
-using Musoq.Evaluator.Tables;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.Optimization;
 
@@ -151,7 +151,7 @@ public class OsPredicatePushdownBoundaryTests
             Assert.AreEqual(3L, PredicatePushdownTestHelpers.RowsRead(capture, "files"));
             Assert.AreEqual(3L, source.EntitiesMaterialized);
             Assert.AreEqual(3L, PredicatePushdownTestHelpers.RowsEmitted(capture, "files"));
-            Assert.AreEqual(0, query.Count);
+            Assert.AreEqual(0, query.Count());
         }
         finally
         {
@@ -227,7 +227,7 @@ public class OsPredicatePushdownBoundaryTests
             Assert.AreEqual(2, rows.Length);
             Assert.AreEqual(2L, source.FilesEnumerated);
             Assert.AreEqual(2L, source.EntitiesMaterialized);
-            Assert.AreEqual(0, query.Count);
+            Assert.AreEqual(0, query.Count());
         }
         finally
         {
@@ -325,7 +325,7 @@ public class OsPredicatePushdownBoundaryTests
         }
     }
 
-    private static Table RunQuery(string query)
+    private static IQueryResult<Musoq.Schema.IReadOnlyRow> RunQuery(string query)
     {
         return InstanceCreatorHelpers.CompileForExecution(
                 query,

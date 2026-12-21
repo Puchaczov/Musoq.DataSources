@@ -1,10 +1,11 @@
+using System.Linq;
 using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using Musoq.DataSources.Git.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
-using Musoq.Evaluator.Exceptions;
+using Musoq.Runtime;
+using Musoq.Runtime.Exceptions;
 
 namespace Musoq.DataSources.Git.Tests;
 
@@ -51,7 +52,7 @@ public class BlameTests
             from git.blame('{RepositoryPath}', 'test_file.txt')";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should return at least one hunk");
 
@@ -81,7 +82,7 @@ public class BlameTests
 
         var vmHead =
             CreateAndRunVirtualMachine(queryHead.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var resultHead = vmHead.Run();
+        var resultHead = vmHead.Run().ToList();
 
         Assert.IsTrue(resultHead.Count > 0, "Should return at least one hunk for HEAD");
 
@@ -93,7 +94,7 @@ public class BlameTests
 
         var vmTag = CreateAndRunVirtualMachine(queryTag.Replace("{RepositoryPath}",
             unpackedRepositoryPath.Path.Escape()));
-        var resultTag = vmTag.Run();
+        var resultTag = vmTag.Run().ToList();
 
         Assert.IsTrue(resultTag.Count > 0, "Should return at least one hunk for v1.0 tag");
     }
@@ -113,7 +114,7 @@ public class BlameTests
 
         var exception = Assert.ThrowsExactly<QueryExecutionException>(() =>
         {
-            var table = vm.Run();
+            var table = vm.Run().ToList();
             _ = table.Count;
         });
 
@@ -135,7 +136,7 @@ public class BlameTests
 
         var exception = Assert.ThrowsExactly<QueryExecutionException>(() =>
         {
-            var table = vm.Run();
+            var table = vm.Run().ToList();
             _ = table.Count;
         });
 
@@ -156,7 +157,7 @@ public class BlameTests
             from git.blame('{RepositoryPath}', 'main.py')";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "Binary files (UTF-16) should return empty result");
     }
@@ -176,7 +177,7 @@ public class BlameTests
             order by l.LineNumber";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should return line content");
         Assert.AreEqual(4, result.Count, "test_file.txt has 4 lines");
@@ -200,7 +201,7 @@ public class BlameTests
             from git.blame('{RepositoryPath}', 'test_file.txt')";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should return at least one hunk");
     }
@@ -221,7 +222,7 @@ public class BlameTests
             order by l.LineNumber";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should return at least one line");
         Assert.AreEqual(4, result.Count, "Should return 4 lines total");
@@ -252,7 +253,7 @@ public class BlameTests
             group by Author";
 
         var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should have at least one author");
         Assert.AreEqual(1, result.Count, "Should have exactly 1 author (Test User)");

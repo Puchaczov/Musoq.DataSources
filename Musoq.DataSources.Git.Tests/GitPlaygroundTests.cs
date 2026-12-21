@@ -1,6 +1,6 @@
 using Musoq.DataSources.Git.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.Git.Tests;
 

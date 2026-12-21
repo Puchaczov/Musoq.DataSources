@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Musoq.Converter;
 using Musoq.Evaluator;
-using Musoq.Evaluator.Tables;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -32,7 +32,7 @@ internal static class NativePredicateMeasurement
             var compilationBytes = GC.GetTotalAllocatedBytes(true) - before;
             long Consume()
             {
-                using var table = compiled.Run();
+                var table = compiled.Run();
                 long count = 0, checksum = 0;
                 foreach (var row in table) { count++; checksum += row.GetValue<long>(0) + row.GetValue<long>(1); }
                 if (count != expectedCount || checksum != expectedChecksum) throw new InvalidOperationException($"{name}: incorrect consumed results {count}/{checksum}.");

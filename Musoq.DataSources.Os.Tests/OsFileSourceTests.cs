@@ -6,7 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Os.Dlls;
 using Musoq.DataSources.Os.Files;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.Optimization;
 
@@ -24,7 +24,7 @@ public class OsFileSourceTests
     public void File_ShouldReturnSingleMetadataRow()
     {
         var table = CreateAndRunVirtualMachine(
-            "select f.Name, f.Extension, f.Length from os.file('./Files/File1.txt') f").Run();
+            "select f.Name, f.Extension, f.Length from os.file('./Files/File1.txt') f").Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("File1.txt", table[0].ReadValue(0));
@@ -36,7 +36,7 @@ public class OsFileSourceTests
     public void File_ShouldUseExistingTextContentHelper()
     {
         var table = CreateAndRunVirtualMachine(
-            "select f.GetFileContent() from os.file('./Files/File1.txt') f").Run();
+            "select f.GetFileContent() from os.file('./Files/File1.txt') f").Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("Example file 1.", table[0].ReadValue(0));
@@ -46,7 +46,7 @@ public class OsFileSourceTests
     public void File_ShouldUseExistingByteContentHelpers()
     {
         var table = CreateAndRunVirtualMachine(
-            "select ToHex(f.Head(2), '|'), f.Base64File() from os.file('./Files/File1.txt') f").Run();
+            "select ToHex(f.Head(2), '|'), f.Base64File() from os.file('./Files/File1.txt') f").Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("EF|BB", table[0].ReadValue(0));
@@ -57,7 +57,7 @@ public class OsFileSourceTests
     public void File_ShouldApplyAcceptedNamePredicate()
     {
         var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.Name = 'File1.txt'").Run();
+            "select f.Name from os.file('./Files/File1.txt') f where f.Name = 'File1.txt'").Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("File1.txt", table[0].ReadValue(0));
@@ -67,7 +67,7 @@ public class OsFileSourceTests
     public void File_ShouldReturnNoRowsWhenAcceptedNamePredicateDoesNotMatch()
     {
         var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.Name = 'Other.txt'").Run();
+            "select f.Name from os.file('./Files/File1.txt') f where f.Name = 'Other.txt'").Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }
@@ -76,9 +76,9 @@ public class OsFileSourceTests
     public void File_ShouldApplyAcceptedExtensionPredicate()
     {
         var matching = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.Extension = '.txt'").Run();
+            "select f.Name from os.file('./Files/File1.txt') f where f.Extension = '.txt'").Run().ToList();
         var nonMatching = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.Extension = '.bin'").Run();
+            "select f.Name from os.file('./Files/File1.txt') f where f.Extension = '.bin'").Run().ToList();
 
         Assert.AreEqual(1, matching.Count);
         Assert.AreEqual("File1.txt", matching[0].ReadValue(0));
@@ -89,7 +89,7 @@ public class OsFileSourceTests
     public void File_ShouldApplyAcceptedFileNamePredicate()
     {
         var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.FileName = 'File1.txt'").Run();
+            "select f.Name from os.file('./Files/File1.txt') f where f.FileName = 'File1.txt'").Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("File1.txt", table[0].ReadValue(0));
@@ -199,7 +199,7 @@ public class OsFileSourceTests
 
             var path = directory.FullName.Replace('\\', '/');
             var table = CreateAndRunVirtualMachine(
-                $"select f.Name from os.files('{path}', false) f where f.Name = '*.txt'").Run();
+                $"select f.Name from os.files('{path}', false) f where f.Name = '*.txt'").Run().ToList();
 
             Assert.AreEqual(0, table.Count);
         }
@@ -244,7 +244,7 @@ public class OsFileSourceTests
     public void File_ShouldReturnNoRowsForMissingPath()
     {
         var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/MissingFileForSingularSource.txt') f").Run();
+            "select f.Name from os.file('./Files/MissingFileForSingularSource.txt') f").Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }
@@ -253,7 +253,7 @@ public class OsFileSourceTests
     public void File_ShouldReturnNoRowsForDirectoryPath()
     {
         var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files') f").Run();
+            "select f.Name from os.file('./Files') f").Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }

@@ -6,7 +6,7 @@ using Moq;
 using Musoq.DataSources.GitHub.Entities;
 using Musoq.DataSources.GitHub.Tests.TestHelpers;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Octokit;
 
@@ -37,7 +37,7 @@ public class GitHubIssuesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
 
@@ -72,7 +72,7 @@ public class GitHubIssuesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual(101, table[0].ReadValue(0));
@@ -106,7 +106,7 @@ public class GitHubIssuesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("user1", table[0].ReadValue(2));

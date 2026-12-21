@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.GitHub.Tests.TestHelpers;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.Optimization;
 using Octokit;
@@ -172,7 +172,7 @@ public sealed class GitHubStarContractTests
 
         foreach (var pair in queries)
         {
-            var result = Compile(pair.Value.Query, api.Object).Run();
+            var result = Compile(pair.Value.Query, api.Object).Run().ToList();
             Assert.AreEqual(1, result.Count, $"GitHub apply '{pair.Key}' returned an unexpected row count.");
             Assert.AreEqual(pair.Value.ExpectedValue, result[0].ReadValue(0));
         }

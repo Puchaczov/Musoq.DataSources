@@ -1,3 +1,4 @@
+using System.Linq;
 using LibGit2Sharp;
 using Musoq.DataSources.Git.Tests.Components;
 using Musoq.DataSources.Tests.Common;
@@ -48,7 +49,11 @@ public sealed class WorktreeCompatibilityTests
         Assert.IsNull(bare.WorktreeRoot);
     }
 
-    internal static Musoq.Evaluator.Tables.Table Query(string sql) => InstanceCreatorHelpers.CompileForExecution(
-        sql, Guid.NewGuid().ToString(), new GitSchemaProvider(),
-        EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()).Run();
+    internal static System.Collections.Generic.List<Musoq.Schema.IReadOnlyRow> Query(string sql)
+    {
+        using var compiled = InstanceCreatorHelpers.CompileForExecution(
+            sql, Guid.NewGuid().ToString(), new GitSchemaProvider(),
+            EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
+        return compiled.Run().ToList();
+    }
 }

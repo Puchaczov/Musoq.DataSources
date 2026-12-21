@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 using Musoq.DataSources.Search.Tests.Infrastructure;
 
@@ -137,7 +137,7 @@ public sealed class SearchDiagnosticTraceabilityRecipeTests
                 "order by m.Path, m.PatternId, m.LineNumber, m.Utf16Column")
             .Run();
 
-        return result.Rows
+        return result
             .Select(row =>
             {
                 var path = NormalizePath((string)row.ReadValue(0));

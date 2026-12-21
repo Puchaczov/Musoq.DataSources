@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Musoq.Converter;
 using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.Optimization;
 

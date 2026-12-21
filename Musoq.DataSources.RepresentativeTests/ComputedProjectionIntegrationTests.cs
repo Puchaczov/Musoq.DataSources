@@ -110,7 +110,7 @@ public class ComputedProjectionIntegrationTests
         using var compiled = InstanceCreatorHelpers.CompileForExecution(sql, "Computed_" + Guid.NewGuid().ToString("N"),
             new Provider(csv, probe), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables(
                 new Dictionary<string, string> { [csv ? "separatedvalues.max_parallelism" : "json.max_parallelism"] = parallelism.ToString() }));
-        using var result = compiled.Run();
+        var result = compiled.Run();
         return result.Select(row => row.ReadValues()).ToArray();
     }
 

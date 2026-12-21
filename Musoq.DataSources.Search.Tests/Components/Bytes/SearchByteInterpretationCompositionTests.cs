@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 using Musoq.DataSources.Search.Tests.Infrastructure;
 
@@ -46,7 +46,7 @@ public sealed class SearchByteInterpretationCompositionTests
                     record.Trailer
                 from search.bytes('{Escape(root)}', '{SignatureHex}', (Window: (BeforeBytes: 0, AfterBytes: 4))) candidate
                 outer apply TryInterpret<BoundedRecord>(candidate.WindowBytes) record
-                order by candidate.Path").Run();
+                order by candidate.Path").Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -98,7 +98,7 @@ public sealed class SearchByteInterpretationCompositionTests
                 }};
                 select candidate.Path, candidate.ByteOffset, record.Length, record.Trailer
                 from search.bytes('{Escape(root)}', '{SignatureHex}', (Window: (BeforeBytes: 0, AfterBytes: 4))) candidate
-                cross apply Interpret<BoundedRecord>(candidate.WindowBytes) record").Run();
+                cross apply Interpret<BoundedRecord>(candidate.WindowBytes) record").Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("record.bin", result[0].ReadValue(0));
@@ -141,7 +141,7 @@ public sealed class SearchByteInterpretationCompositionTests
                     parsed.BytesConsumed
                 from search.bytes('{Escape(root)}', '{NestedSignatureHex}', (Window: (BeforeBytes: 0, AfterBytes: 5))) candidate
                 cross apply PartialInterpret<OuterRecord>(candidate.WindowBytes) parsed
-                order by candidate.Path").Run();
+                order by candidate.Path").Run().ToList();
 
             Assert.AreEqual(2, result.Count);
 

@@ -1,8 +1,9 @@
+using System.Linq;
 using LibGit2Sharp;
 using Musoq.DataSources.Git.Entities;
 using Musoq.DataSources.Git.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema.Optimization;
 
 namespace Musoq.DataSources.Git.Tests;
@@ -21,7 +22,7 @@ public sealed class RemoteTagsTests
 
         var query = $"select t.RemoteName, t.RemoteUrl, t.FriendlyName, t.CanonicalName, t.ObjectSha, t.PeeledSha, t.IsAnnotated " +
                     $"from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t";
-        var result = Compile(query).Run();
+        var result = Compile(query).Run().ToList();
 
         Assert.AreEqual(2, result.Count);
         var lightweight = result.Single(row => (string)row.ReadValue(2) == "offline-lightweight");
@@ -38,7 +39,7 @@ public sealed class RemoteTagsTests
 
         var annotatedPeelQuery = $"select t.PeeledSha from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t " +
                                  "where t.FriendlyName = 'offline-annotated' and t.IsAnnotated = true";
-        var annotatedPeel = Compile(annotatedPeelQuery).Run();
+        var annotatedPeel = Compile(annotatedPeelQuery).Run().ToList();
         Assert.AreEqual(1, annotatedPeel.Count);
         Assert.IsFalse(string.IsNullOrWhiteSpace((string)annotatedPeel[0].ReadValue(0)));
 
@@ -64,13 +65,13 @@ public sealed class RemoteTagsTests
 
         var exactQuery = $"select t.FriendlyName from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t " +
                          "where t.FriendlyName = 'b'";
-        var exact = Compile(exactQuery).Run();
+        var exact = Compile(exactQuery).Run().ToList();
         Assert.AreEqual(1, exact.Count);
         Assert.AreEqual("b", (string)exact[0].ReadValue(0));
 
         var peelQuery = $"select t.PeeledSha from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t " +
                         "where t.FriendlyName = 'b' and t.IsAnnotated = false";
-        var peel = Compile(peelQuery).Run();
+        var peel = Compile(peelQuery).Run().ToList();
         Assert.AreEqual(1, peel.Count);
         Assert.IsNull(peel[0].ReadValue(0));
     }

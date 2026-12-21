@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 using Musoq.DataSources.Search.Tests.Infrastructure;
 
@@ -70,14 +70,14 @@ public sealed class SearchLogSearchToParseRecipeTests
                     $"select m.Path, m.MatchIndex, m.LineNumber, m.Utf16Column, " +
                     $"m.Utf16Length, m.MatchText from search.matches('{EscapeSql(root)}', 'ERROR') m " +
                     "order by m.MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, result.Count);
-            Assert.AreEqual(1L, result.Rows[0].ReadValue(2));
-            Assert.AreEqual(17L, result.Rows[0].ReadValue(3));
-            Assert.AreEqual(5L, result.Rows[0].ReadValue(4));
-            Assert.AreEqual(32L, result.Rows[1].ReadValue(3));
-            Assert.AreEqual("ERROR", result.Rows[1].ReadValue(5));
+            Assert.AreEqual(1L, result[0].ReadValue(2));
+            Assert.AreEqual(17L, result[0].ReadValue(3));
+            Assert.AreEqual(5L, result[0].ReadValue(4));
+            Assert.AreEqual(32L, result[1].ReadValue(3));
+            Assert.AreEqual("ERROR", result[1].ReadValue(5));
         }
         finally
         {
@@ -112,7 +112,7 @@ public sealed class SearchLogSearchToParseRecipeTests
             order by candidates.LineNumber";
 
         var result = Compile(query).Run();
-        return result.Rows
+        return result
             .Select(row => new ParsedLogRow(
                 (string)row.ReadValue(0),
                 (long)row.ReadValue(1),

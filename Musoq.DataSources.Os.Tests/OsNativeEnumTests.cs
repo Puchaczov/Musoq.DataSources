@@ -17,12 +17,12 @@ public sealed class OsNativeEnumTests
     [TestMethod]
     public void Directories_AttributesUsesDirectoryInfoCarrierAndPortableNames()
     {
-        using var table = Run(
+        var (tableColumns, table) = Run(
             "select Name, FullName, Attributes, EnumName(Attributes) as AttributeName " +
             "from os.directories('./Directories', false) order by FullName");
 
         PortableEnumAssertions.AssertEnumColumn(
-            table,
+            tableColumns,
             "Attributes",
             typeof(int),
             typeof(int),
@@ -52,14 +52,14 @@ public sealed class OsNativeEnumTests
     [TestMethod]
     public void Directories_AttributesSupportsFlagsPredicatesWithoutEnumMaterialization()
     {
-        using var table = Run(
+        var (tableColumns, table) = Run(
             "select Name, Attributes, " +
             "HasAnyFlags(Attributes, 'Directory') as HasDirectory, " +
             "HasAllFlags(Attributes, 'Directory') as AllDirectory " +
             "from os.directories('./Directories', false) order by Name");
 
         PortableEnumAssertions.AssertEnumColumn(
-            table,
+            tableColumns,
             "Attributes",
             typeof(int),
             typeof(int),
@@ -74,12 +74,12 @@ public sealed class OsNativeEnumTests
     [TestMethod]
     public void Directories_AttributesReorderedAndAliasedProjectionRetainsDescriptor()
     {
-        using var table = Run(
+        var (tableColumns, table) = Run(
             "select d.Attributes as Flags, d.Name as DirectoryName " +
             "from os.directories('./Directories', false) d order by DirectoryName");
 
         PortableEnumAssertions.AssertEnumColumn(
-            table,
+            tableColumns,
             "Flags",
             typeof(int),
             typeof(int),
@@ -87,19 +87,19 @@ public sealed class OsNativeEnumTests
             EnumUnderlyingKind.Int32,
             isFlags: true,
             ["Directory"]);
-        Assert.IsNull(table.Columns.Single(column => column.ColumnName == "DirectoryName").EnumType);
+        Assert.IsNull(tableColumns.Single(column => column.ColumnName == "DirectoryName").EnumType);
         PortableEnumAssertions.AssertNoClrEnumValues(table);
     }
 
     [TestMethod]
     public void DirectoriesCompare_StateUsesPrimitiveValuesAndDeclaredNames()
     {
-        using var table = Run(
+        var (tableColumns, table) = Run(
             "select State, EnumName(State), SourceFileRelative, DestinationFileRelative " +
             "from os.dirscompare('./Directories/Directory1', './Directories/Directory2')");
 
         PortableEnumAssertions.AssertEnumColumn(
-            table,
+            tableColumns,
             "State",
             typeof(int),
             typeof(int),
@@ -108,7 +108,7 @@ public sealed class OsNativeEnumTests
             isFlags: false,
             ["TheSame", "Modified", "Added", "Removed"]);
         PortableEnumAssertions.AssertNoClrEnumValues(table);
-        Assert.IsFalse(table.Columns.Any(column =>
+        Assert.IsFalse(tableColumns.Any(column =>
             column.ColumnName is "SourceFile" or "DestinationFile" or "SourceRoot" or "DestinationRoot"));
 
         Assert.IsTrue(table.Any(row => (int)row.ReadValue(0) == (int)State.Removed &&
@@ -123,12 +123,12 @@ public sealed class OsNativeEnumTests
     [TestMethod]
     public void DirectoriesCompare_TheSameStateAndSparseProjectionRemainPortable()
     {
-        using var table = Run(
+        var (tableColumns, table) = Run(
             "select c.State as ComparisonState, c.DestinationFileRelative " +
             "from os.dirscompare('./Directories/Directory1', './Directories/Directory1') c");
 
         PortableEnumAssertions.AssertEnumColumn(
-            table,
+            tableColumns,
             "ComparisonState",
             typeof(int),
             typeof(int),
@@ -151,16 +151,16 @@ public sealed class OsNativeEnumTests
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
 
-        using var equality = Run(
+        var (equalityColumns, equality) = Run(
             "select Name, Attributes from os.directories('./Directories', false) d " +
             "where d.Attributes = 'Directory' order by d.Name");
-        using var flags = Run(
+        var (flagsColumns, flags) = Run(
             "select Name, Attributes from os.directories('./Directories', false) d " +
             "where HasAnyFlags(d.Attributes, 'Directory') and HasAllFlags(d.Attributes, 'Directory') " +
             "order by d.Name");
 
         PortableEnumAssertions.AssertEnumColumn(
-            equality,
+            equalityColumns,
             "Attributes",
             typeof(int),
             typeof(int),
@@ -168,7 +168,7 @@ public sealed class OsNativeEnumTests
             EnumUnderlyingKind.Int32,
             isFlags: true);
         PortableEnumAssertions.AssertEnumColumn(
-            flags,
+            flagsColumns,
             "Attributes",
             typeof(int),
             typeof(int),
@@ -186,17 +186,17 @@ public sealed class OsNativeEnumTests
     public void DirectoriesCompare_StateResidualMembershipNullChecksAndNamesRemainPortable()
     {
         const string source = "os.dirscompare('./Directories/Directory1', './Directories/Directory2')";
-        using var added = Run($"select State, EnumName(State) from {source} c where c.State = 'Added'");
-        using var notAdded = Run($"select State from {source} c where c.State <> 'Added'");
-        using var membership = Run($"select State from {source} c where c.State in ('Added', 'Removed')");
-        using var notMembership = Run($"select State from {source} c where c.State not in ('Added')");
-        using var isNull = Run($"select State from {source} c where c.State is null");
-        using var isNotNull = Run($"select State from {source} c where c.State is not null");
+        var (addedColumns, added) = Run($"select State, EnumName(State) from {source} c where c.State = 'Added'");
+        var (notAddedColumns, notAdded) = Run($"select State from {source} c where c.State <> 'Added'");
+        var (membershipColumns, membership) = Run($"select State from {source} c where c.State in ('Added', 'Removed')");
+        var (notMembershipColumns, notMembership) = Run($"select State from {source} c where c.State not in ('Added')");
+        var (isNullColumns, isNull) = Run($"select State from {source} c where c.State is null");
+        var (isNotNullColumns, isNotNull) = Run($"select State from {source} c where c.State is not null");
 
-        foreach (var table in new[] { added, notAdded, membership, notMembership, isNull, isNotNull })
+        foreach (var (tableColumns, table) in new[] { (addedColumns, added), (notAddedColumns, notAdded), (membershipColumns, membership), (notMembershipColumns, notMembership), (isNullColumns, isNull), (isNotNullColumns, isNotNull) })
         {
             PortableEnumAssertions.AssertEnumColumn(
-                table,
+                tableColumns,
                 "State",
                 typeof(int),
                 typeof(int),
@@ -217,13 +217,14 @@ public sealed class OsNativeEnumTests
         Assert.AreEqual(3, isNotNull.Count);
     }
 
-    private static Evaluator.Tables.Table Run(string query)
+    private static (System.Collections.Generic.IReadOnlyList<Musoq.Schema.ISchemaColumn>, System.Collections.Generic.List<Musoq.Schema.IReadOnlyRow>) Run(string query)
     {
-        var compiled = InstanceCreatorHelpers.CompileForExecution(
+        using var compiled = InstanceCreatorHelpers.CompileForExecution(
             query,
             $"OsNativeEnum_{Guid.NewGuid():N}",
             new OsSchemaProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        return compiled.Run();
+        var stream = compiled.Run();
+        return (stream.Columns, stream.ToList());
     }
 }

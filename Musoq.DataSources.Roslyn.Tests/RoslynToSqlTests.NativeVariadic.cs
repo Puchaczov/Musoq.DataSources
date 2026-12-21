@@ -11,7 +11,7 @@ public partial class RoslynToSqlTests
         var sql = $"select c.Name as Name from csharp.solution('{Solution1SolutionPath.Escape()}') s " +
             "cross apply s.GetClassesByNames('Class1', 'CyclomaticComplexityClass1', 'NoSuchType') c order by c.Name";
         using var query = CompileQuery(sql);
-        using var table = query.Run();
+        var table = query.Run();
         var columns = table.Columns.ToArray();
         Assert.AreEqual(1, columns.Length);
         Assert.AreEqual("Name", columns[0].ColumnName);
@@ -28,7 +28,7 @@ public partial class RoslynToSqlTests
         var sql = $"select c.Name as Name from csharp.solution('{Solution1SolutionPath.Escape()}') s " +
             "cross apply s.GetClassesByNames('Class1', 'Class1', 'CyclomaticComplexityClass1') c order by c.Name take 1";
         using var query = CompileQuery(sql);
-        using var table = query.Run();
+        var table = query.Run();
         var rows = table.ToArray();
         Assert.AreEqual(1, rows.Length);
         Assert.AreEqual("Class1", rows[0].GetValue<string>(0));

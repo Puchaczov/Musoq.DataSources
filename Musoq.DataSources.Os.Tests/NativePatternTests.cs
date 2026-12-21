@@ -34,7 +34,7 @@ public sealed class NativePatternTests
             var source = Common.PatternSourcePlan.Read(execution, _ => new ProcessRows(row));
             var count = Enumerable.Count(Enumerable.SelectMany(source.Chunks, chunk => chunk));
             var value = name == "ProcessName" ? row.ProcessName : row.MachineName;
-            Assert.AreEqual(((kind is null ? Evaluator.Operators.RLikeDynamic(value, "t") : Evaluator.Operators.LikePrepared(value, Evaluator.Operators.PrepareLike(pattern))) != negated) ? 1 : 0, count);
+            Assert.AreEqual(((kind is null ? Musoq.Runtime.Operators.RLikeDynamic(value, "t") : Musoq.Runtime.Operators.LikePrepared(value, Musoq.Runtime.Operators.PrepareLike(pattern))) != negated) ? 1 : 0, count);
         }
     }
 

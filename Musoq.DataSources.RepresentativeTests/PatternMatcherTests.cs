@@ -1,7 +1,9 @@
+using System.Linq;
 using System.Globalization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Common;
 using Musoq.DataSources.Tests.Common;
+using Musoq.Runtime;
 using Musoq.Evaluator;
 using Musoq.Schema;
 using Musoq.Schema.DataSources;

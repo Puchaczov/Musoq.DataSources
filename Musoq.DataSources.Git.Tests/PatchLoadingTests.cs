@@ -54,7 +54,7 @@ public sealed class PatchLoadingTests
 
         var sql = $"select c.Path from git.repository('{path.Escape()}') r " +
                   "cross apply r.PatchBetween(r.CommitFrom('HEAD~1'), r.CommitFrom('HEAD')) p cross apply p.Changes c";
-        using var result = WorktreeCompatibilityTests.Query(sql);
+        var result = WorktreeCompatibilityTests.Query(sql);
         CollectionAssert.AreEqual(expectedEntries.Select(e => e.Path).ToArray(),
             result.Select(row => (string)row.ReadValue(0)).ToArray());
 

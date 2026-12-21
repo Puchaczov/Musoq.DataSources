@@ -11,7 +11,7 @@ using System.Text;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.DataSources;
 using Musoq.DataSources.SeparatedValues.Components.Execution;
@@ -89,8 +89,7 @@ public sealed class SeparatedValuesQueryRowLifetimeTests
             $"SeparatedValuesUnload_{label}_{Guid.NewGuid():N}",
             new CsvSchemaProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        using (var table = compiled.Run())
-            Assert.IsTrue(table.Count > 0);
+        Assert.IsTrue(compiled.Run().Count() > 0);
 
         var runtime = GetGeneratedRuntime(compiled);
         var assembly = runtime.Type.Assembly;

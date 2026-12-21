@@ -1,6 +1,7 @@
+using System.Linq;
 using BenchmarkDotNet.Attributes;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.DataSources.SeparatedValues.Benchmark.Harness;
 
@@ -70,7 +71,7 @@ public class SeparatedValuesCompiledExecutionBenchmarks
     [Benchmark]
     public long RunCompiledQuery()
     {
-        var table = _query.Run();
+        var table = _query.Run().ToList();
         long checksum = table.Count;
 
         foreach (var row in table)

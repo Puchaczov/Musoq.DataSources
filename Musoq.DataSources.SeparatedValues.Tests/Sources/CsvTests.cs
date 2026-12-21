@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
@@ -37,11 +37,12 @@ public class CsvTests
             "SELECT Name FROM separatedvalues.comma('./TestData/Files/BankingTransactionsWithSkippedLines.csv', true, 2)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count());
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual(1, tableStream.Columns.Count());
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(0).ColumnType);
 
         Assert.IsTrue(table.Count == 11, "Table should have 11 entries");
 
@@ -67,11 +68,12 @@ public class CsvTests
                     "select Name from SourceCsvFile('./TestData/Files/BankingTransactionsWithSkippedLines.csv', true, 2);";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count());
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual(1, tableStream.Columns.Count());
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(0).ColumnType);
 
         Assert.IsTrue(table.Count == 11, "Table should have 11 entries");
 
@@ -98,13 +100,14 @@ public class CsvTests
                     "select Id, Name from SourceOfPersons('./TestData/Files/Persons.csv', true, 0)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count());
-        Assert.AreEqual("Id", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(int?), table.Columns.ElementAt(0).ColumnType);
-        Assert.AreEqual("Name", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(1).ColumnType);
+        Assert.AreEqual(2, tableStream.Columns.Count());
+        Assert.AreEqual("Id", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(int?), tableStream.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(1).ColumnType);
 
         Assert.IsTrue(table.Count == 5, "Table should have 5 entries");
 
@@ -146,13 +149,14 @@ public class CsvTests
                     "select Category, Money from SourceOfBankingTransactions('./TestData/Files/BankingTransactionsNullValues.csv', true, 0) where (Category is null) or (Money is null)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count());
-        Assert.AreEqual("Category", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(0).ColumnType);
-        Assert.AreEqual("Money", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual(typeof(decimal?), table.Columns.ElementAt(1).ColumnType);
+        Assert.AreEqual(2, tableStream.Columns.Count());
+        Assert.AreEqual("Category", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual("Money", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(typeof(decimal?), tableStream.Columns.ElementAt(1).ColumnType);
 
         Assert.IsTrue(table.Count == 4, "Table should have 4 entries");
 
@@ -184,7 +188,7 @@ public class CsvTests
         var context = RuntimeV2TestContexts.CreateExecutionContext(CancellationToken.None);
 
         var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
-            NativeSourceCalls.Source(schema, SourceArguments.Create(new TestReadOnlyTable([["./TestData/Files/BankingTransactionsWithSkippedLines.csv", true, 2]]), SourceArguments.Create(true, SourceArguments.Create(0, SourceArguments.Empty)))).Read<object[]>("comma", context));
+            NativeSourceCalls.Source(schema, SourceArguments.Create(new object[][] { ["./TestData/Files/BankingTransactionsWithSkippedLines.csv", true, 2] }, SourceArguments.Create(true, SourceArguments.Create(0, SourceArguments.Empty)))).Read<object[]>("comma", context));
 
         StringAssert.Contains(exception.Message, "unsupported legacy row transfer");
     }
@@ -195,11 +199,12 @@ public class CsvTests
         var query = "SELECT Name FROM separatedvalues.comma('./TestData/Files/BankingTransactions.csv', true, 0)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count());
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual(1, tableStream.Columns.Count());
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(0).ColumnType);
 
         Assert.IsTrue(table.Count == 11, "Table should have 11 entries");
 
@@ -220,11 +225,12 @@ public class CsvTests
         var query = "SELECT Column3 FROM separatedvalues.comma('./TestData/Files/BankingTransactionsNoHeader.csv', false, 0)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count());
-        Assert.AreEqual("Column3", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual(1, tableStream.Columns.Count());
+        Assert.AreEqual("Column3", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(0).ColumnType);
 
         Assert.IsTrue(table.Count == 11, "Table should have 11 entries");
 
@@ -246,11 +252,12 @@ public class CsvTests
             "SELECT Count(OperationDate) FROM separatedvalues.comma('./TestData/Files/BankingTransactions.csv', true, 0)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(1, table.Columns.Count());
-        Assert.AreEqual("Count(OperationDate)", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(long), table.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual(1, tableStream.Columns.Count());
+        Assert.AreEqual("Count(OperationDate)", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(long), tableStream.Columns.ElementAt(0).ColumnType);
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual(11L, table[0].ReadValues()[0]);
@@ -272,22 +279,23 @@ from separatedvalues.comma('./TestData/Files/BankingTransactions.csv', true, 0)
 group by ExtractFromDate(OperationDate, 'month')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(6, table.Columns.Count());
-        Assert.AreEqual("Count(OperationDate, 1)", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(long), table.Columns.ElementAt(0).ColumnType);
-        Assert.AreEqual("ExtractFromDate(OperationDate, month)", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual(typeof(int), table.Columns.ElementAt(1).ColumnType);
-        Assert.AreEqual("Count(OperationDate)", table.Columns.ElementAt(2).ColumnName);
-        Assert.AreEqual(typeof(long), table.Columns.ElementAt(2).ColumnType);
-        Assert.AreEqual("SumIncome(ToDecimal(Money))", table.Columns.ElementAt(3).ColumnName);
-        Assert.AreEqual(typeof(decimal?), table.Columns.ElementAt(3).ColumnType);
-        Assert.AreEqual("SumOutcome(ToDecimal(Money))", table.Columns.ElementAt(4).ColumnName);
-        Assert.AreEqual(typeof(decimal?), table.Columns.ElementAt(4).ColumnType);
+        Assert.AreEqual(6, tableStream.Columns.Count());
+        Assert.AreEqual("Count(OperationDate, 1)", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(long), tableStream.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual("ExtractFromDate(OperationDate, month)", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(typeof(int), tableStream.Columns.ElementAt(1).ColumnType);
+        Assert.AreEqual("Count(OperationDate)", tableStream.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual(typeof(long), tableStream.Columns.ElementAt(2).ColumnType);
+        Assert.AreEqual("SumIncome(ToDecimal(Money))", tableStream.Columns.ElementAt(3).ColumnName);
+        Assert.AreEqual(typeof(decimal?), tableStream.Columns.ElementAt(3).ColumnType);
+        Assert.AreEqual("SumOutcome(ToDecimal(Money))", tableStream.Columns.ElementAt(4).ColumnName);
+        Assert.AreEqual(typeof(decimal?), tableStream.Columns.ElementAt(4).ColumnType);
         Assert.AreEqual("SumIncome(ToDecimal(Money)) - Abs(SumOutcome(ToDecimal(Money)))",
-            table.Columns.ElementAt(5).ColumnName);
-        Assert.AreEqual(typeof(decimal?), table.Columns.ElementAt(5).ColumnType);
+            tableStream.Columns.ElementAt(5).ColumnName);
+        Assert.AreEqual(typeof(decimal?), tableStream.Columns.ElementAt(5).ColumnType);
 
         Assert.IsTrue(table.Count == 2, "Table should have 2 entries");
 
@@ -323,18 +331,19 @@ from separatedvalues.comma('./TestData/Files/Persons.csv', true, 0) persons
 inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grades on persons.Id = grades.PersonId";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count());
+        Assert.AreEqual(4, tableStream.Columns.Count());
 
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(0).ColumnType);
-        Assert.AreEqual("Surname", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(1).ColumnType);
-        Assert.AreEqual("Subject", table.Columns.ElementAt(2).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(2).ColumnType);
-        Assert.AreEqual("grades.ToDecimal(grades.Grade)", table.Columns.ElementAt(3).ColumnName);
-        Assert.AreEqual(typeof(decimal?), table.Columns.ElementAt(3).ColumnType);
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual("Surname", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(1).ColumnType);
+        Assert.AreEqual("Subject", tableStream.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(2).ColumnType);
+        Assert.AreEqual("grades.ToDecimal(grades.Grade)", tableStream.Columns.ElementAt(3).ColumnName);
+        Assert.AreEqual(typeof(decimal?), tableStream.Columns.ElementAt(3).ColumnType);
 
         Assert.IsTrue(table.Count == 24, "Table should contain exactly 24 records");
 
@@ -439,7 +448,7 @@ inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grad
         var query = File.ReadAllText("./TestData/Test1/Query.txt");
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 6, "Table should contain exactly 6 records");
 
@@ -512,9 +521,10 @@ inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grad
         var query = "desc separatedvalues";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count());
+        Assert.AreEqual(4, tableStream.Columns.Count());
         Assert.AreEqual(3, table.Count);
     }
 
@@ -524,9 +534,10 @@ inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grad
         var query = "desc separatedvalues.comma";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count());
+        Assert.AreEqual(4, tableStream.Columns.Count());
         Assert.AreEqual(1, table.Count);
     }
 
@@ -543,11 +554,12 @@ inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grad
                         "couple separatedvalues.comma with table Contract as People; " +
                         $"select Name as Name, Id as Id from People('{path.Replace("\\", "/").Replace("'", "''")}', true, 0) order by Name";
             using var compiled = CreateAndRunVirtualMachine(query);
-            using var result = compiled.Run();
-            Assert.AreEqual(typeof(string), result.Columns.ElementAt(0).ColumnType);
-            Assert.AreEqual(typeof(int?), result.Columns.ElementAt(1).ColumnType);
-            Assert.AreEqual("Name", result.Columns.ElementAt(0).ColumnName);
-            Assert.AreEqual("Id", result.Columns.ElementAt(1).ColumnName);
+            var resultStream = compiled.Run();
+            var result = resultStream.ToList();
+            Assert.AreEqual(typeof(string), resultStream.Columns.ElementAt(0).ColumnType);
+            Assert.AreEqual(typeof(int?), resultStream.Columns.ElementAt(1).ColumnType);
+            Assert.AreEqual("Name", resultStream.Columns.ElementAt(0).ColumnName);
+            Assert.AreEqual("Id", resultStream.Columns.ElementAt(1).ColumnName);
             Assert.AreEqual(2, result.Count);
             Assert.AreEqual(" Ada ", result[0].ReadValues()[0]);
             Assert.AreEqual(7, result[0].ReadValues()[1]);
@@ -564,40 +576,5 @@ inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grad
     {
         return InstanceCreatorHelpers.CompileForExecution(script, Guid.NewGuid().ToString(), new CsvSchemaProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-    }
-
-    private sealed class TestReadOnlyTable : IReadOnlyTable
-    {
-        private readonly IReadOnlyList<IReadOnlyRow> _rows;
-
-        public TestReadOnlyTable(IEnumerable<object[]> rows)
-        {
-            _rows = rows.Select(row => new TestReadOnlyRow(row)).ToArray();
-        }
-
-        public int Count => _rows.Count;
-
-        public IReadOnlyList<IReadOnlyRow> Rows => _rows;
-    }
-
-    private sealed class TestReadOnlyRow(object[] values) : IReadOnlyRow
-    {
-        public int Count => values.Length;
-        public T GetValue<T>(int columnIndex) => (T)values[columnIndex];
-
-        public void VisitColumns<TVisitor>(ref TVisitor visitor)
-            where TVisitor : IColumnValueVisitor, allows ref struct
-        {
-            for (var index = 0; index < values.Length; index++)
-            {
-                switch (values[index])
-                {
-                    case string text: visitor.Visit(index, in text); break;
-                    case bool flag: visitor.Visit(index, in flag); break;
-                    case int number: visitor.Visit(index, in number); break;
-                    default: throw new InvalidOperationException("Unsupported fixture column type.");
-                }
-            }
-        }
     }
 }

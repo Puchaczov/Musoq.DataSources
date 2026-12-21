@@ -1,3 +1,4 @@
+using System.Linq;
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -9,7 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
 using Musoq.DataSources.OpenAI.Tests.Components;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema.Diagnostics;
 
 namespace Musoq.DataSources.OpenAI.Tests;
@@ -106,7 +107,7 @@ public sealed class OpenAiDiagnosticTests
         using var compiled = InstanceCreatorHelpers.CompileForExecution("select SummarizeContent('text') from openai.gpt() s",
             Guid.NewGuid().ToString("N"), new TestsOpenAiSchemaProvider(api.Object), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
         var warnings = new DataSourceWarningCollector();
-        Assert.AreEqual(1, compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings }).Count);
+        Assert.AreEqual(1, compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings }).Count());
         var report = System.Linq.Enumerable.Single(warnings.Snapshot());
         Assert.AreEqual("OPENAI.Unavailable.Fallback", report.Arguments["providerCode"]);
         Assert.AreEqual("s", report.Arguments["alias"]);

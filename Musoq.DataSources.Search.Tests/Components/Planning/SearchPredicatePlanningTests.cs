@@ -278,10 +278,10 @@ public sealed class SearchPredicatePlanningTests
                     Guid.NewGuid().ToString(),
                     new SearchSchemaProvider(),
                     EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables())
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, result.Count);
-            Assert.AreEqual("alpha.txt", result.Rows[0].ReadValue(0));
+            Assert.AreEqual("alpha.txt", result[0].ReadValue(0));
         }
         finally
         {

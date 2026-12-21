@@ -1,7 +1,8 @@
+using System.Linq;
 using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.System.Tests;
 
@@ -14,7 +15,7 @@ public class DualTests
         var query = "select Dummy from system.dual()";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("single", table[0].ReadValue(0));
@@ -26,7 +27,7 @@ public class DualTests
         var query = "select 2 + 1 from system.dual()";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual(3, table[0].ReadValue(0));
@@ -38,7 +39,7 @@ public class DualTests
         var query = "select ToDecimal(1 + 2) / 5 from system.dual()";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual(0.6m, table[0].ReadValue(0));
@@ -50,7 +51,7 @@ public class DualTests
         var query = "select 1 as t from system.dual() union (t) select 2 as t from system.dual()";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
         Assert.AreEqual(1, table[0].ReadValue(0));

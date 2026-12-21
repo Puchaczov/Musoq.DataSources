@@ -9,7 +9,7 @@ using Musoq.DataSources.Search.Sources;
 using Musoq.DataSources.Search.Testing;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Converter.Exceptions;
-using Musoq.Evaluator.Exceptions;
+using Musoq.Runtime.Exceptions;
 
 namespace Musoq.DataSources.Search.ContractTests.Sources;
 

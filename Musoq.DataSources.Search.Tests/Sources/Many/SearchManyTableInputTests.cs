@@ -8,7 +8,7 @@ using System.Threading;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema.Optimization;
 
 using Musoq.DataSources.Search;
@@ -80,7 +80,7 @@ public sealed class SearchManyTableInputTests
                     $"select m.Path, m.PatternId, m.MatchIndex " +
                     $"from search.many('{escapedRoot}', patterns) m " +
                     "order by m.Path, m.MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -90,7 +90,7 @@ public sealed class SearchManyTableInputTests
                     ("alpha.txt", "todo", 1L),
                     ("beta.txt", "todo", 0L)
                 },
-                result.Rows.Select(row => ((string)row.ReadValue(0), (string)row.ReadValue(1), (long)row.ReadValue(2))).ToArray());
+                result.Select(row => ((string)row.ReadValue(0), (string)row.ReadValue(1), (long)row.ReadValue(2))).ToArray());
         }
         finally
         {
@@ -133,7 +133,7 @@ public sealed class SearchManyTableInputTests
                     ("beta.txt", "beta.txt", "todo", 0L),
                     ("beta.txt", "beta.txt", "todo", 0L)
                 },
-                result.Rows.Select(row =>
+                result.Select(row =>
                     ((string)row.ReadValue(0), (string)row.ReadValue(1), (string)row.ReadValue(2), (long)row.ReadValue(3))).ToArray());
         }
         finally
@@ -155,11 +155,11 @@ public sealed class SearchManyTableInputTests
                     $"select 'todo' as Id, 'TODO' as Pattern, 'literal' as Mode " +
                     $"from search.paths('{escapedRoot}') p take 1) " +
                     $"select m.Path, m.PatternId from search.many('{escapedRoot}', patterns) m")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, result.Count);
-            Assert.AreEqual("alpha.txt", result.Rows[0].ReadValue(0));
-            Assert.AreEqual("todo", result.Rows[0].ReadValue(1));
+            Assert.AreEqual("alpha.txt", result[0].ReadValue(0));
+            Assert.AreEqual("todo", result[0].ReadValue(1));
         }
         finally
         {

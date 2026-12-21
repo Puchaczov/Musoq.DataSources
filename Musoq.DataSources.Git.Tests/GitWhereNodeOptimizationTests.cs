@@ -1,10 +1,11 @@
+using System.Linq;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using Musoq.DataSources.Git.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.Git.Tests;
 
@@ -48,7 +49,7 @@ public class GitWhereNodeOptimizationTests
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
         var vm = CreateAndRunVirtualMachine(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(5, result.Count, "All 5 commits in Repository2 are by 'anonymous'");
         Assert.IsTrue(result.All(r => (string)r.ReadValue(1) == "anonymous"),
@@ -69,7 +70,7 @@ public class GitWhereNodeOptimizationTests
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
         var vm = CreateAndRunVirtualMachine(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "No commits should be returned for a non-existent author");
     }
@@ -90,7 +91,7 @@ public class GitWhereNodeOptimizationTests
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
         var vm = CreateAndRunVirtualMachine(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Exactly one commit should match the specific SHA");
         Assert.AreEqual(targetSha, (string)result[0].ReadValue(0), "The returned SHA should match the queried SHA");
@@ -111,7 +112,7 @@ public class GitWhereNodeOptimizationTests
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
         var vm = CreateAndRunVirtualMachine(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Only one annotated tag (v0.0) should be returned");
         Assert.AreEqual("v0.0", (string)result[0].ReadValue(0));
@@ -132,7 +133,7 @@ public class GitWhereNodeOptimizationTests
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
         var vm = CreateAndRunVirtualMachine(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Only one non-annotated tag (v0.1) should be returned");
         Assert.AreEqual("v0.1", (string)result[0].ReadValue(0));
@@ -153,7 +154,7 @@ public class GitWhereNodeOptimizationTests
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
         var vm = CreateAndRunVirtualMachine(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Exactly one tag should match FriendlyName = 'v0.1'");
         Assert.AreEqual("v0.1", (string)result[0].ReadValue(0));
@@ -174,7 +175,7 @@ public class GitWhereNodeOptimizationTests
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
         var vm = CreateAndRunVirtualMachine(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Exactly one branch named 'master' should be returned");
         Assert.AreEqual("master", (string)result[0].ReadValue(0));
@@ -195,7 +196,7 @@ public class GitWhereNodeOptimizationTests
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
         var vm = CreateAndRunVirtualMachine(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count, "Both branches in Repository2 are local");
         Assert.IsTrue(result.All(r => !(bool)r.ReadValue(1)), "All returned branches should have IsRemote = false");
@@ -217,10 +218,11 @@ public class GitWhereNodeOptimizationTests
         using var compiled = CreateAndRunVirtualMachine(query);
         for (var run = 0; run < 2; run++)
         {
-            using var table = compiled.Run();
+            var tableStream = compiled.Run();
+            var table = tableStream.ToList();
             Assert.AreEqual(expected.Length, table.Count);
-            CollectionAssert.AreEqual(new[] { "Sha", "CommittedWhen" }, table.Columns.Select(static column => column.ColumnName).ToArray());
-            CollectionAssert.AreEqual(new[] { typeof(string), typeof(DateTimeOffset) }, table.Columns.Select(static column => column.ColumnType).ToArray());
+            CollectionAssert.AreEqual(new[] { "Sha", "CommittedWhen" }, tableStream.Columns.Select(static column => column.ColumnName).ToArray());
+            CollectionAssert.AreEqual(new[] { typeof(string), typeof(DateTimeOffset) }, tableStream.Columns.Select(static column => column.ColumnType).ToArray());
             CollectionAssert.AreEqual(expected.Select(static row => row.Sha).ToArray(), table.Select(static row => row.GetValue<string>(0)).ToArray());
             CollectionAssert.AreEqual(expected.Select(static row => row.When).ToArray(), table.Select(static row => row.GetValue<DateTimeOffset>(1)).ToArray());
         }

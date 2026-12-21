@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.CANBus;
 using Musoq.DataSources.FlatFile;
@@ -5,9 +6,9 @@ using Musoq.DataSources.RepresentativeTests.Components;
 using Musoq.DataSources.System;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Converter.Exceptions;
-using Musoq.Evaluator;
-using Musoq.Evaluator.Exceptions;
-using Musoq.Parser.Diagnostics;
+using Musoq.Runtime;
+using Musoq.Runtime.Exceptions;
+using Musoq.Abstractions.Diagnostics;
 using Musoq.Schema;
 using Musoq.Schema.Diagnostics;
 using Musoq.Schema.DataSources;
@@ -60,7 +61,7 @@ public sealed class DatasourceDiagnosticIntegrationTests
     {
         var warnings = new DataSourceWarningCollector();
         using var compiled = Compile($"select * from flat.file('{Escape(MissingPath())}') f" + (usePattern ? " where f.Line rlike '^text'" : ""));
-        var result = compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings });
+        var result = compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings }).ToList();
         Assert.AreEqual(0, result.Count);
         var warning = warnings.Snapshot().Single();
         Assert.AreEqual(DiagnosticCode.MQ5027_ReportedDataSourceWarning, warning.Code);
@@ -74,7 +75,7 @@ public sealed class DatasourceDiagnosticIntegrationTests
     {
         var warnings = new DataSourceWarningCollector();
         using var compiled = Compile($"select * from os.directories('{Escape(MissingPath())}', true) d");
-        Assert.AreEqual(0, compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings }).Count);
+        Assert.AreEqual(0, compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings }).Count());
         Assert.AreEqual(DiagnosticCode.MQ5027_ReportedDataSourceWarning, warnings.Snapshot().Single().Code);
     }
 
@@ -138,7 +139,7 @@ public sealed class DatasourceDiagnosticIntegrationTests
         try
         {
             using var compiled = Compile("select * from " + source + " s");
-            _ = compiled.Run().Count;
+            _ = compiled.Run().Count();
             throw new AssertFailedException("Expected a recognized datasource failure.");
         }
         catch (MusoqQueryException error) { return error.PrimaryEnvelope; }

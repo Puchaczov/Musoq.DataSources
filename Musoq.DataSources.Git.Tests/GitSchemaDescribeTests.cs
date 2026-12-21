@@ -1,8 +1,9 @@
+using System.Linq;
 using System.IO.Compression;
 using Musoq.DataSources.Git.Entities;
 using Musoq.DataSources.Git.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.Git.Tests;
 
@@ -45,10 +46,11 @@ public class GitSchemaDescribeTests
         var query = "desc git";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.IsTrue(table.Columns.Count() >= 2, "Should have at least 2 columns");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
+        Assert.IsTrue(tableStream.Columns.Count() >= 2, "Should have at least 2 columns");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
 
         Assert.AreEqual(14, table.Count,
             "Should have 13 rows (repository, tags, stashes, remotetags, commits, branches, filehistory x3, status, remotes, blame x2)");
@@ -84,11 +86,12 @@ public class GitSchemaDescribeTests
         var query = "desc git.repository";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns: Name and Param 0");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns: Name and Param 0");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -107,9 +110,10 @@ public class GitSchemaDescribeTests
             var query = $"desc git.repository('{repositoryPath.Escape()}')";
 
             var vm = CreateAndRunVirtualMachine(query);
-            var table = vm.Run();
+            var tableStream = vm.Run();
+            var table = tableStream.ToList();
 
-            Assert.AreEqual(3, table.Columns.Count());
+            Assert.AreEqual(3, tableStream.Columns.Count());
             Assert.IsTrue(table.Count > 0, "Should have rows describing the table columns");
 
             var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -183,11 +187,11 @@ public class GitSchemaDescribeTests
         {
             var queryNoArgs = "desc git.repository";
             var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-            var tableNoArgs = vmNoArgs.Run();
+            var tableNoArgs = vmNoArgs.Run().ToList();
 
             var queryWithArgs = $"desc git.repository('{repositoryPath.Escape()}')";
             var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
-            var tableWithArgs = vmWithArgs.Run();
+            var tableWithArgs = vmWithArgs.Run().ToList();
 
             Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,
                 "Method signature vs table schema should have different row counts");

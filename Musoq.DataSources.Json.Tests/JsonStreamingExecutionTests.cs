@@ -9,6 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Structured;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Converter;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,8 +28,8 @@ public class JsonStreamingExecutionTests
         WithJson("[{\"Name\":\"skip\",\"Id\":2},{\"Name\":\"reject\",\"Id\":8}," +
                  "{\"\\u0049d\":3},{\"Name\":\"A\\u0064a\",\"Id\":4},{\"Id\":5}]", path =>
         {
-            using var table = Compile($"select Name from json.file('{QueryPath(path)}') " +
-                "where Id >= 2 and Id < 6 skip 1 take 2").Run();
+            var table = Compile($"select Name from json.file('{QueryPath(path)}') " +
+                "where Id >= 2 and Id < 6 skip 1 take 2").Run().ToList();
             Assert.AreEqual(2, table.Count);
             Assert.IsNull(table[0].ReadValue(0));
             Assert.AreEqual("Ada", table[1].ReadValue(0));
@@ -41,7 +42,7 @@ public class JsonStreamingExecutionTests
         WithJson("[{\"Other\":9,\"Name\":\"first\",\"\\u0049d\":1}," +
                  "{\"Id\":2,\"OtherName\":\"ignored\"},{\"Name\":\"third\",\"Id\":3}]", path =>
         {
-            using var table = Compile($"select Id, Name from json.file('{QueryPath(path)}')").Run();
+            var table = Compile($"select Id, Name from json.file('{QueryPath(path)}')").Run().ToList();
             Assert.AreEqual(3, table.Count);
             Assert.AreEqual(1L, table[0].ReadValue(0));
             Assert.AreEqual("first", table[0].ReadValue(1));
@@ -79,11 +80,12 @@ public class JsonStreamingExecutionTests
             var query = $"select Team, Sum(Amount) as Total, Count(Amount) as Present " +
                         $"from json.file('{QueryPath(path)}') group by Team order by Team";
             using var compiled = Compile(query);
-            var table = compiled.Run();
+            var tableStream = compiled.Run();
+            var table = tableStream.ToList();
             Assert.AreEqual(2, table.Count);
             CollectionAssert.AreEqual(new[] { "Team", "Total", "Present" },
-                table.Columns.Select(column => column.ColumnName).ToArray());
-            var columns = table.Columns.ToArray();
+                tableStream.Columns.Select(column => column.ColumnName).ToArray());
+            var columns = tableStream.Columns.ToArray();
             Assert.AreEqual(typeof(decimal?), columns[1].ColumnType);
             Assert.AreEqual(typeof(long), columns[2].ColumnType);
             Assert.AreEqual("A", table[0].GetValue<string>(0));
@@ -124,7 +126,7 @@ public class JsonStreamingExecutionTests
     {
         WithJson("[{\"Name\":\"A\\u0064a\"},{\"Name\":\"Grace\"}]", path =>
         {
-            var table = Compile($"select Name from json.file('{QueryPath(path)}') where Name = 'Ada'").Run();
+            var table = Compile($"select Name from json.file('{QueryPath(path)}') where Name = 'Ada'").Run().ToList();
 
             Assert.AreEqual(1, table.Count);
             Assert.AreEqual("Ada", table[0].ReadValue(0));
@@ -136,7 +138,7 @@ public class JsonStreamingExecutionTests
     {
         WithJson("[{\"\\u004eame\":\"Ada } \\\"Lovelace\\\"\"}]", path =>
         {
-            var table = Compile($"select Name from json.file('{QueryPath(path)}')").Run();
+            var table = Compile($"select Name from json.file('{QueryPath(path)}')").Run().ToList();
 
             Assert.AreEqual("Ada } \"Lovelace\"", table[0].ReadValue(0));
         });
@@ -148,7 +150,7 @@ public class JsonStreamingExecutionTests
         var payload = new string('x', 2 * 1024 * 1024) + " } ] \\\" still text";
         WithJson($"[{{\"Payload\":\"{payload.Replace("\\", "\\\\").Replace("\"", "\\\"")}\",\"Id\":7}}]", path =>
         {
-            var table = Compile($"select Id from json.file('{QueryPath(path)}')").Run();
+            var table = Compile($"select Id from json.file('{QueryPath(path)}')").Run().ToList();
 
             Assert.AreEqual(1, table.Count);
             Assert.AreEqual(7L, table[0].ReadValue(0));
@@ -162,7 +164,7 @@ public class JsonStreamingExecutionTests
         {
             var table = Compile(
                     $"select Id, Text, Score from json.file('{QueryPath(path)}') where Id >= 500")
-                .Run();
+                .Run().ToList();
             using var document = JsonDocument.Parse(File.ReadAllBytes(path));
             var expected = document.RootElement.EnumerateArray()
                 .Where(row => row.GetProperty("Id").GetInt64() >= 500)
@@ -349,7 +351,7 @@ public class JsonStreamingExecutionTests
         {
             var table = Compile(
                     $"select Integer, Fraction, Exponent from json.file('{QueryPath(path)}')")
-                .Run();
+                .Run().ToList();
 
             Assert.IsInstanceOfType<long>(table[0].ReadValue(0));
             Assert.IsInstanceOfType<decimal>(table[0].ReadValue(1));

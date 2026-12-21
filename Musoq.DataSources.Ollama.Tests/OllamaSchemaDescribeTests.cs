@@ -3,7 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Ollama.Tests;
@@ -34,12 +34,13 @@ public class OllamaSchemaDescribeTests
         var query = "desc ollama";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count(), "Should have 3 columns: Name and up to 2 parameters");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual("Param 1", table.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual(3, tableStream.Columns.Count(), "Should have 3 columns: Name and up to 2 parameters");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual("Param 1", tableStream.Columns.ElementAt(2).ColumnName);
 
         Assert.AreEqual(2, table.Count, "Should have 2 rows (2 llm overloads)");
 
@@ -63,9 +64,10 @@ public class OllamaSchemaDescribeTests
         var query = "desc ollama.llm";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(3, table.Columns.Count(), "Should have 3 columns (Name, Param 0, Param 1)");
+        Assert.AreEqual(3, tableStream.Columns.Count(), "Should have 3 columns (Name, Param 0, Param 1)");
         Assert.AreEqual(2, table.Count, "Should have 2 rows for 2 overloads");
 
         var methodNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -124,7 +126,7 @@ public class OllamaSchemaDescribeTests
     {
         var queryNoArgs = "desc ollama.llm";
         var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-        var tableNoArgs = vmNoArgs.Run();
+        var tableNoArgs = vmNoArgs.Run().ToList();
 
         Assert.AreEqual(2, tableNoArgs.Count, "Should have 2 overloads");
         var methodNames = tableNoArgs.Select(row => (string)row.ReadValue(0)).ToList();

@@ -18,7 +18,7 @@ public sealed class ScopedRecipeTests
         using var compiled = InstanceCreatorHelpers.CompileForExecution(sql,
             Guid.NewGuid().ToString(), new DotNetSchemaProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        return compiled.Run().Rows.Select(r => r.ReadValues().ToArray()).ToArray();
+        return compiled.Run().Select(r => r.ReadValues().ToArray()).ToArray();
     }
 
     [TestMethod]
@@ -36,7 +36,7 @@ public sealed class ScopedRecipeTests
         Assert.IsTrue(b.Profile);
         Assert.IsTrue(b.Bytes < a.Bytes);
         Assert.IsFalse(b.Counts().ContainsKey("events"));
-        Assert.ThrowsException<Musoq.Evaluator.Exceptions.QueryExecutionException>(() =>
+        Assert.ThrowsException<Musoq.Runtime.Exceptions.QueryExecutionException>(() =>
             Fixture.Query($"select e.EventName from dotnet.events(r'{profile}') e"));
         foreach (var relation in new[] { "threadSamples", "allocations", "activities", "gcPauses" })
         {

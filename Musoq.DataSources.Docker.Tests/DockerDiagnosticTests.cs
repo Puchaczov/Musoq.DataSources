@@ -1,11 +1,12 @@
+using System.Linq;
 using System;
 using System.Net;
 using Docker.DotNet;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator.Exceptions;
-using Musoq.Parser.Diagnostics;
+using Musoq.Runtime.Exceptions;
+using Musoq.Abstractions.Diagnostics;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Docker.Tests;
@@ -28,7 +29,7 @@ public sealed class DockerDiagnosticTests
         api.Setup(x => x.ListVolumesAsync()).ThrowsAsync(cause);
         using var compiled = InstanceCreatorHelpers.CompileForExecution($"select * from docker.{source}() d",
             Guid.NewGuid().ToString("N"), new Provider(api.Object), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        var error = Assert.ThrowsException<QueryExecutionException>(() => _ = compiled.Run().Count);
+        var error = Assert.ThrowsException<QueryExecutionException>(() => _ = compiled.Run().Count());
         Assert.AreEqual(DiagnosticCode.MQ7020_ReportedDataSourceFailure, error.Envelope!.Code);
         Assert.AreEqual("DOCKER.Unavailable", error.Envelope.Arguments["providerCode"]);
         Assert.AreEqual("true", error.Envelope.Arguments["canRetry"]);

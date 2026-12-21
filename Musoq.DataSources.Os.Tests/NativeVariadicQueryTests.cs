@@ -15,7 +15,7 @@ public sealed class NativeVariadicQueryTests
         const string sql = "select Combine('root', 'a', 'b', 'c', 'd', 'e', 'f') as Combined from os.currentculture()";
         using var query = InstanceCreatorHelpers.CompileForExecution(sql, Guid.NewGuid().ToString(),
             new OsSchemaProvider(), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        using var table = query.Run();
+        var table = query.Run();
         var columns = table.Columns.ToArray();
         Assert.AreEqual(1, columns.Length);
         Assert.AreEqual("Combined", columns[0].ColumnName);

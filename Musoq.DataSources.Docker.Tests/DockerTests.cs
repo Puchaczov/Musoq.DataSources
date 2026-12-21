@@ -1,11 +1,12 @@
-﻿using System;
+using System.Linq;
+using System;
 using System.Collections.Generic;
 using Docker.DotNet.Models;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Evaluator;
-using Musoq.Evaluator.Tables;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Docker.Tests;
@@ -62,7 +63,7 @@ public class DockerTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -129,7 +130,7 @@ public class DockerTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -175,7 +176,7 @@ public class DockerTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -226,7 +227,7 @@ public class DockerTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -275,8 +276,9 @@ public class DockerTests
             });
     }
 
-    private static Table RunQuery(string script, IDockerApi api)
+    private static System.Collections.Generic.List<Musoq.Schema.IReadOnlyRow> RunQuery(string script, IDockerApi api)
     {
-        return CreateAndRunVirtualMachineWithResponse(script, api).Run();
+        using var query = CreateAndRunVirtualMachineWithResponse(script, api);
+        return query.Run().ToList();
     }
 }

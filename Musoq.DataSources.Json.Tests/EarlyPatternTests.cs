@@ -124,10 +124,10 @@ public class EarlyPatternTests
                 using var compiled = InstanceCreatorHelpers.CompileForExecution(
                     $"select d.Name from json.file('{queryPath}') d where d.Name rlike '{pattern}'",
                     "Reuse_" + Guid.NewGuid().ToString("N"), new JsonSchemaProvider(), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-                using (var warmup = compiled.Run()) Assert.AreEqual(expected, warmup.Count);
+                Assert.AreEqual(expected, compiled.Run().Count());
                 var allocated = GC.GetTotalAllocatedBytes(true);
                 var timer = Stopwatch.StartNew();
-                for (var i = 0; i < 5; i++) { using var result = compiled.Run(); Assert.AreEqual(expected, result.Count); }
+                for (var i = 0; i < 5; i++) { var result = compiled.Run().ToList(); Assert.AreEqual(expected, result.Count); }
                 timer.Stop();
                 Console.WriteLine($"admitted={expected}/1000; iterations=5; elapsedMs={timer.Elapsed.TotalMilliseconds}; allocatedBytes={GC.GetTotalAllocatedBytes(true) - allocated}");
             }

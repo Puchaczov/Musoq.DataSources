@@ -344,7 +344,7 @@ public sealed class SeparatedValuesQueryRowSourceTests
                 new CsvSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
 
-            var table = compiled.Run();
+            var table = compiled.Run().ToList();
 
             Assert.AreEqual(2, table.Count);
             Assert.AreEqual(36L, table[0].ReadValue(0));

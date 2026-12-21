@@ -8,8 +8,8 @@ using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
 using Musoq.DataSources.SeparatedValues.Tests.Infrastructure;
-using Musoq.Evaluator.Exceptions;
-using Musoq.Parser.Diagnostics;
+using Musoq.Runtime.Exceptions;
+using Musoq.Abstractions.Diagnostics;
 
 namespace Musoq.DataSources.SeparatedValues.Tests.Components.Execution;
 
@@ -132,9 +132,10 @@ public sealed class SeparatedValuesQueryRowSemanticTests
                 $"SeparatedValuesEnumSemantic_{Guid.NewGuid():N}",
                 new CsvSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-            using var table = compiled.Run();
+            var tableStream = compiled.Run();
+            var table = tableStream.ToList();
 
-            var statusColumn = table.Columns.ElementAt(0);
+            var statusColumn = tableStream.Columns.ElementAt(0);
             Assert.AreEqual(typeof(int?), statusColumn.ColumnType);
             Assert.AreEqual(typeof(int?), statusColumn.SourceReadType);
             Assert.IsNotNull(statusColumn.EnumType);
@@ -190,7 +191,7 @@ public sealed class SeparatedValuesQueryRowSemanticTests
                 $"SeparatedValuesEnumDiagnostic_{Guid.NewGuid():N}",
                 new CsvSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-            using var table = compiled.Run();
+            var table = compiled.Run().ToList();
             var exception = Assert.Throws<Exception>(() => _ = table[0]);
 
             StringAssert.Contains(exception.ToString(), "enum 'StatusKind'");
@@ -231,7 +232,7 @@ public sealed class SeparatedValuesQueryRowSemanticTests
                 $"SeparatedValuesEnumUtf8Diagnostic_{Guid.NewGuid():N}",
                 new CsvSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-            using var table = compiled.Run();
+            var table = compiled.Run().ToList();
             var exception = Assert.Throws<Exception>(() => _ = table[0]);
             StringAssert.Contains(exception.ToString(), "row 1");
             StringAssert.Contains(exception.ToString(), "<malformed UTF-8 field>");
@@ -260,7 +261,7 @@ public sealed class SeparatedValuesQueryRowSemanticTests
 
             var exception = Assert.Throws<QueryExecutionException>(() =>
             {
-                using var table = compiled.Run();
+                var table = compiled.Run().ToList();
                 _ = table.Count;
             });
             var envelope = exception.Envelope ?? throw new AssertFailedException("Expected an input diagnostic envelope.");
@@ -293,10 +294,11 @@ public sealed class SeparatedValuesQueryRowSemanticTests
                 $"SeparatedValuesEnumDelimited_{Guid.NewGuid():N}",
                 new CsvSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-            using var table = compiled.Run();
+            var tableStream = compiled.Run();
+            var table = tableStream.ToList();
 
-            Assert.AreEqual(typeof(ushort?), table.Columns.ElementAt(0).ColumnType);
-            Assert.IsNotNull(table.Columns.ElementAt(0).EnumType);
+            Assert.AreEqual(typeof(ushort?), tableStream.Columns.ElementAt(0).ColumnType);
+            Assert.IsNotNull(tableStream.Columns.ElementAt(0).EnumType);
             CollectionAssert.AreEqual(
                 new[] { "20|Running|99" },
                 table.Select(row => string.Join(
@@ -336,7 +338,7 @@ public sealed class SeparatedValuesQueryRowSemanticTests
                     $"SeparatedValuesEnumRelational_{Guid.NewGuid():N}",
                     new CsvSchemaProvider(),
                     EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-                using var table = compiled.Run();
+                var table = compiled.Run();
                 Assert.IsFalse(table.SelectMany(static row => row.ReadValues()).Any(static value => value is Enum));
                 Assert.IsTrue(table.Columns.Any(column => column.EnumType is not null) ||
                               query.Contains("l.Name, r.Name", StringComparison.Ordinal));
@@ -351,7 +353,7 @@ public sealed class SeparatedValuesQueryRowSemanticTests
             $"SeparatedValuesSemantic_{Guid.NewGuid():N}",
             new CsvSchemaProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        using var table = compiled.Run();
+        var table = compiled.Run();
 
         return table
             .Select(static row => string.Join(

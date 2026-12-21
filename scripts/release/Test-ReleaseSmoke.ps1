@@ -216,10 +216,10 @@ function Test-PluginPackage {
         $compatibility = Read-MusoqPluginCompatibilityManifest -Path $compatibilityPath
         $schemaRange = $compatibility.hostPackages.'Musoq.Schema'
         $pluginsRange = $compatibility.hostPackages.'Musoq.Plugins'
-        if ($schemaRange.minimumVersionInclusive -ne "17.2.0" -or
-            $pluginsRange.minimumVersionInclusive -ne "17.2.0" -or
-            $schemaRange.maximumVersionExclusive -ne "18.0.0" -or
-            $pluginsRange.maximumVersionExclusive -ne "18.0.0") {
+        if ($schemaRange.minimumVersionInclusive -ne "18.0.0-alpha.1" -or
+            $pluginsRange.minimumVersionInclusive -ne "18.0.0-alpha.1" -or
+            $schemaRange.maximumVersionExclusive -ne "19.0.0" -or
+            $pluginsRange.maximumVersionExclusive -ne "19.0.0") {
             throw "Plugin compatibility manifest does not match the supported runtime-v2 ABI: $PackagePath"
         }
     }

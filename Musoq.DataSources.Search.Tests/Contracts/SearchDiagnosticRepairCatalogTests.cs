@@ -8,9 +8,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.Converter;
 using Musoq.Converter.Exceptions;
-using Musoq.Parser.Diagnostics;
+using Musoq.Abstractions.Diagnostics;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema.Exceptions;
 
 using Musoq.DataSources.Search.Entities;
@@ -60,7 +61,7 @@ public sealed class SearchDiagnosticRepairCatalogTests
         try
         {
             using var query = Compile($"select Path, MatchText from search.matches('{EscapeSql(root)}', 'TODO') order by Path");
-            using var table = query.Run();
+            var table = query.Run();
             var columns = table.Columns.ToArray();
             Assert.AreEqual("Path", columns[0].ColumnName);
             Assert.AreEqual(typeof(string), columns[0].ColumnType);
@@ -101,7 +102,6 @@ public sealed class SearchDiagnosticRepairCatalogTests
             var repairedRows = Compile(
                     $"select p.Path from search.paths('{escapedRoot}') p order by p.Path")
                 .Run()
-                .Rows
                 .Select(static row => (string)row.ReadValue(0))
                 .ToArray();
             CollectionAssert.AreEqual(new[] { "source.txt" }, repairedRows);
@@ -148,14 +148,12 @@ public sealed class SearchDiagnosticRepairCatalogTests
                     $"select p.Path from search.paths('{escapedRoot}') p " +
                     "where p.Path like '*.cs' order by p.Path")
                 .Run()
-                .Rows
                 .Select(static row => (string)row.ReadValue(0))
                 .ToArray();
             var repairedRows = Compile(
                     $"select p.Path from search.paths('{escapedRoot}') p " +
                     "where p.Path like '%.cs' order by p.Path")
                 .Run()
-                .Rows
                 .Select(static row => (string)row.ReadValue(0))
                 .ToArray();
 

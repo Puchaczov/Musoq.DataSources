@@ -25,8 +25,9 @@ public abstract class PlaygroundTestsBase
                 new PlaygroundOsSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
 
-            var table = compiledQuery.Run();
-            var columns = table.Columns.ToArray();
+            var tableStream = compiledQuery.Run();
+            var table = tableStream.ToList();
+            var columns = tableStream.Columns.ToArray();
 
             testContext.WriteLine(
                 $"Columns: {string.Join(", ", columns.Select(column => $"{column.ColumnName} ({column.ColumnType.Name})"))}");

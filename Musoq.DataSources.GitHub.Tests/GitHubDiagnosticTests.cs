@@ -8,8 +8,8 @@ using Musoq.Schema.Diagnostics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator.Exceptions;
-using Musoq.Parser.Diagnostics;
+using Musoq.Runtime.Exceptions;
+using Musoq.Abstractions.Diagnostics;
 using Musoq.Schema;
 using Octokit;
 
@@ -39,7 +39,7 @@ public sealed class GitHubDiagnosticTests
         api.Setup(x => x.GetReleasesAsync("owner", "repo", It.IsAny<int?>(), It.IsAny<int?>())).ThrowsAsync(cause);
         using var compiled = InstanceCreatorHelpers.CompileForExecution($"select * from github.{source} g",
             Guid.NewGuid().ToString("N"), new Provider(api.Object), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        var error = Assert.ThrowsException<QueryExecutionException>(() => _ = compiled.Run().Count);
+        var error = Assert.ThrowsException<QueryExecutionException>(() => _ = compiled.Run().Count());
         Assert.AreEqual(DiagnosticCode.MQ7020_ReportedDataSourceFailure, error.Envelope!.Code);
         Assert.AreEqual("GITHUB.AccessDenied", error.Envelope.Arguments["providerCode"]);
         Assert.AreEqual("false", error.Envelope.Arguments["canRetry"]);
@@ -107,7 +107,7 @@ public sealed class GitHubDiagnosticTests
             .ThrowsAsync(new ApiException("PRIVATE-SECOND-PAGE", HttpStatusCode.ServiceUnavailable));
         using var compiled = InstanceCreatorHelpers.CompileForExecution("select * from github.repositories() g",
             Guid.NewGuid().ToString("N"), new Provider(api.Object), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        var error = Assert.ThrowsException<QueryExecutionException>(() => _ = compiled.Run().Count);
+        var error = Assert.ThrowsException<QueryExecutionException>(() => _ = compiled.Run().Count());
         Assert.AreEqual("GITHUB.Unavailable", error.Envelope!.Arguments["providerCode"]);
         Assert.AreEqual(2, api.Invocations.Count);
     }

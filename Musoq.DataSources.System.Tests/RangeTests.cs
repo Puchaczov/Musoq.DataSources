@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.System.Tests;
 
@@ -15,7 +15,7 @@ public class RangeTests
         var query = "select Value from system.range(5l)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 5, "Table should contain exactly 5 records");
 
@@ -32,7 +32,7 @@ public class RangeTests
         var query = "select Value from system.range(1l, 5l)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 4, "Table should contain exactly 4 records");
 
@@ -49,7 +49,7 @@ public class RangeTests
         var query = "select Value from system.range(-1l, 2l)";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 3, "Table should contain exactly 3 records");
 
@@ -66,7 +66,7 @@ public class RangeTests
         var query = "select Value from system.range(0l, 5l) where RowNumber() % 2 = 0";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should contain exactly 2 records");
 

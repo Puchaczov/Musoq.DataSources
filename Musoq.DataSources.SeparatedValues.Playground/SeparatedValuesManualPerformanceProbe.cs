@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Diagnostics;
 using System.Text;
 using Musoq.DataSources.Tests.Common;
@@ -89,7 +90,7 @@ internal static class SeparatedValuesManualPerformanceProbe
         using var process = Process.GetCurrentProcess();
         var allocatedBefore = GC.GetTotalAllocatedBytes(true);
         var stopwatch = Stopwatch.StartNew();
-        using var table = query.Run();
+        var table = query.Run().ToList();
         var rowCount = table.Count;
         stopwatch.Stop();
         var allocatedAfter = GC.GetTotalAllocatedBytes(true);

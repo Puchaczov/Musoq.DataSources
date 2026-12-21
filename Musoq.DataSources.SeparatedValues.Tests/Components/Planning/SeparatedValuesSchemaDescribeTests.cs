@@ -3,7 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.SeparatedValues.Tests.Components.Planning;
@@ -35,13 +35,14 @@ public class SeparatedValuesSchemaDescribeTests
         var query = "desc separatedvalues";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count(), "Should have 4 columns: Name and 3 parameters");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual("Param 1", table.Columns.ElementAt(2).ColumnName);
-        Assert.AreEqual("Param 2", table.Columns.ElementAt(3).ColumnName);
+        Assert.AreEqual(4, tableStream.Columns.Count(), "Should have 4 columns: Name and 3 parameters");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual("Param 1", tableStream.Columns.ElementAt(2).ColumnName);
+        Assert.AreEqual("Param 2", tableStream.Columns.ElementAt(3).ColumnName);
 
         Assert.AreEqual(3, table.Count, "Should have 3 rows for comma, tab, semicolon methods");
 
@@ -63,9 +64,10 @@ public class SeparatedValuesSchemaDescribeTests
         var query = "desc separatedvalues.comma";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count(), "Should have 4 columns");
+        Assert.AreEqual(4, tableStream.Columns.Count(), "Should have 4 columns");
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
         var row = table.First();
@@ -81,9 +83,10 @@ public class SeparatedValuesSchemaDescribeTests
         var query = "desc separatedvalues.tab";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count(), "Should have 4 columns");
+        Assert.AreEqual(4, tableStream.Columns.Count(), "Should have 4 columns");
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
         var row = table.First();
@@ -99,9 +102,10 @@ public class SeparatedValuesSchemaDescribeTests
         var query = "desc separatedvalues.semicolon";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(4, table.Columns.Count(), "Should have 4 columns");
+        Assert.AreEqual(4, tableStream.Columns.Count(), "Should have 4 columns");
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
         var row = table.First();

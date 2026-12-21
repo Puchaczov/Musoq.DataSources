@@ -3,7 +3,7 @@ using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Common;
-using Musoq.Parser.Diagnostics;
+using Musoq.Abstractions.Diagnostics;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Diagnostics;
 using Musoq.Schema.Optimization;

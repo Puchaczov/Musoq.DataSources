@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 using Musoq.DataSources.Search.Sources;
 
@@ -87,22 +87,22 @@ public sealed class SearchSinkTests
             var escapedRoot = root.Replace("\\", "\\\\", StringComparison.Ordinal);
 
             var matches = Compile($"select Path from search.matches('{escapedRoot}', 'TODO') order by MatchIndex")
-                .Run();
+                .Run().ToList();
             var lines = Compile($"select Path from search.lines('{escapedRoot}', 'TODO') order by LineNumber")
-                .Run();
+                .Run().ToList();
             var files = Compile($"select Path from search.files('{escapedRoot}', 'TODO') order by Path")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(3, matches.Count);
             CollectionAssert.AreEqual(
                 new[] { "first.txt", "first.txt", "first.txt" },
-                matches.Rows.Select(row => (string)row.ReadValue(0)!).ToArray());
+                matches.Select(row => (string)row.ReadValue(0)!).ToArray());
             Assert.AreEqual(2, lines.Count);
             CollectionAssert.AreEqual(
                 new[] { "first.txt", "first.txt" },
-                lines.Rows.Select(row => (string)row.ReadValue(0)!).ToArray());
+                lines.Select(row => (string)row.ReadValue(0)!).ToArray());
             Assert.AreEqual(1, files.Count);
-            Assert.AreEqual("first.txt", files.Rows.Single().ReadValue(0));
+            Assert.AreEqual("first.txt", files.Single().ReadValue(0));
         }
         finally
         {

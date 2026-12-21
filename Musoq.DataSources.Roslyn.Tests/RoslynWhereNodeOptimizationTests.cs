@@ -1,9 +1,10 @@
+using System.Linq;
 using System.Globalization;
 using Moq;
 using Musoq.DataSources.Roslyn.Components.NuGet;
 using Musoq.DataSources.Roslyn.Tests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.Roslyn.Tests;
 
@@ -42,7 +43,7 @@ public class RoslynWhereNodeOptimizationTests
             where p.AssemblyName = 'Solution1.ClassLibrary1'";
 
         var vm = CompileQuery(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count,
             "Exactly one project with AssemblyName = 'Solution1.ClassLibrary1' should be returned");
@@ -60,7 +61,7 @@ public class RoslynWhereNodeOptimizationTests
             where p.Language = 'C#'";
 
         var vm = CompileQuery(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count, "Both projects in Solution1 are C# and should be returned");
         Assert.IsTrue(result.All(r => r.ReadValue(1)?.ToString() == "C#"), "All returned projects should have Language = C#");
@@ -80,7 +81,7 @@ public class RoslynWhereNodeOptimizationTests
             where p.AssemblyName = 'NonExistentProject'";
 
         var vm = CompileQuery(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "No projects should match a non-existent AssemblyName");
     }
@@ -95,7 +96,7 @@ public class RoslynWhereNodeOptimizationTests
             where p.Name = 'Solution1.ClassLibrary1.Tests'";
 
         var vm = CompileQuery(query);
-        var result = vm.Run();
+        var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count,
             "Exactly one project named 'Solution1.ClassLibrary1.Tests' should be returned");

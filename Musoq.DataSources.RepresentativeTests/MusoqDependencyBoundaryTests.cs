@@ -9,6 +9,7 @@ public sealed class MusoqDependencyBoundaryTests
     private static readonly IReadOnlyDictionary<string, string> VersionProperties =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["Musoq.Abstractions"] = "$(MusoqAbstractionsVersion)",
             ["Musoq.Converter"] = "$(MusoqConverterVersion)",
             ["Musoq.Evaluator"] = "$(MusoqEvaluatorVersion)",
             ["Musoq.Parser"] = "$(MusoqParserVersion)",
@@ -19,6 +20,7 @@ public sealed class MusoqDependencyBoundaryTests
     private static readonly IReadOnlyDictionary<string, string> ExpectedVersions =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["MusoqAbstractionsVersion"] = "$(MusoqTypedCoreVersion)",
             ["MusoqConverterVersion"] = "$(MusoqTypedCoreVersion)",
             ["MusoqEvaluatorVersion"] = "$(MusoqTypedCoreVersion)",
             ["MusoqParserVersion"] = "$(MusoqTypedCoreVersion)",
@@ -31,7 +33,7 @@ public sealed class MusoqDependencyBoundaryTests
     {
         var root = FindSolutionRoot();
         var properties = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
-        Assert.AreEqual("17.2.0",
+        Assert.AreEqual("18.0.0-alpha.1",
             properties.Descendants("MusoqTypedCoreVersion").Single().Value, "Musoq runtime package versions must remain aligned.");
 
         foreach (var (propertyName, expectedVersion) in ExpectedVersions)

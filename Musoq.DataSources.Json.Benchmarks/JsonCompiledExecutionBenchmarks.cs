@@ -1,8 +1,9 @@
+using System.Linq;
 using BenchmarkDotNet.Attributes;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Evaluator;
 using Musoq.Schema;
-using Musoq.Evaluator.Tables;
+using Musoq.Runtime;
 using Musoq.Schema.Optimization;
 using Musoq.Converter;
 using Microsoft.Extensions.Logging;
@@ -97,7 +98,7 @@ public class JsonCompiledExecutionBenchmarks
     [Benchmark]
     public long RunCompiledQuery()
     {
-        using var table = _query.Run();
+        var table = _query.Run().ToList();
         long checksum = table.Count;
 
         foreach (var row in table)

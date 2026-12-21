@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.FlatFile.Tests;
 
@@ -30,11 +30,12 @@ public class FlatFileSchemaDescribeTests
         var query = "desc flat";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns: Name and Param 0");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns: Name and Param 0");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have 1 row (1 unique method)");
 
@@ -52,11 +53,12 @@ public class FlatFileSchemaDescribeTests
         var query = "desc flat.file";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count(), "Should have 2 columns");
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual("Param 0", table.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(2, tableStream.Columns.Count(), "Should have 2 columns");
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual("Param 0", tableStream.Columns.ElementAt(1).ColumnName);
 
         Assert.AreEqual(1, table.Count, "Should have exactly 1 row");
 
@@ -76,9 +78,10 @@ public class FlatFileSchemaDescribeTests
             var query = $"desc flat.file('{tempFile.Replace("\\", "\\\\")}')";
 
             var vm = CreateAndRunVirtualMachine(query);
-            var table = vm.Run();
+            var tableStream = vm.Run();
+            var table = tableStream.ToList();
 
-            Assert.AreEqual(3, table.Columns.Count());
+            Assert.AreEqual(3, tableStream.Columns.Count());
             Assert.IsTrue(table.Count > 0, "Should have rows describing the table columns");
 
             var columnNames = table.Select(row => (string)row.ReadValue(0)).ToList();
@@ -146,11 +149,11 @@ public class FlatFileSchemaDescribeTests
         {
             var queryNoArgs = "desc flat.file";
             var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
-            var tableNoArgs = vmNoArgs.Run();
+            var tableNoArgs = vmNoArgs.Run().ToList();
 
             var queryWithArgs = $"desc flat.file('{tempFile.Replace("\\", "\\\\")}')";
             var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
-            var tableWithArgs = vmWithArgs.Run();
+            var tableWithArgs = vmWithArgs.Run().ToList();
 
             Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,
                 "Method signature vs table schema should have different row counts");

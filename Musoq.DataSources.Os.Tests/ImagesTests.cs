@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Os.Metadata;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema.DataSources;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -28,7 +28,7 @@ public class ImagesTests
         var query = "select f.AllMetadataJson() from os.files('./Images', false) f";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
     }
@@ -39,7 +39,7 @@ public class ImagesTests
         var query = "select FullName, DirectoryName, TagName, Description from os.metadata('./Images/IMG_2426.jpg') f";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(157, table.Count);
     }
@@ -88,7 +88,7 @@ public class ImagesTests
         var query = "select FullName, DirectoryName, TagName, Description from os.metadata('./Files/File1.txt') f";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }
@@ -99,7 +99,7 @@ public class ImagesTests
         var query = "select f.GetMetadata('Exif IFD0', 'Resolution Unit') from os.files('./Images', false) f";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
 
@@ -113,7 +113,7 @@ public class ImagesTests
         var query = "select f.GetMetadata('Resolution Unit') from os.files('./Images', false) f";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
 
@@ -127,7 +127,7 @@ public class ImagesTests
         var query = "select 1 from os.files('./Images', false) f where f.HasMetadataDirectory('Exif IFD0')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
 
@@ -141,7 +141,7 @@ public class ImagesTests
         var query = "select 1 from os.files('./Images', false) f where f.HasMetadataTag('Y Resolution')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
 
@@ -155,7 +155,7 @@ public class ImagesTests
         var query = "select f.AllMetadataJson() from os.files('./Images', false) f";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
 

@@ -1,10 +1,11 @@
+using System.Linq;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using Musoq.DataSources.OsAndGitTests.Components;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.OsAndGitTests;
 
@@ -64,7 +65,7 @@ public class OsAndGitToSqlTests
         {
             var vm = CreateAndRunVirtualMachine(query);
 
-            var table = vm.Run();
+            var table = vm.Run().ToList();
 
             Assert.AreEqual(9, table.Count);
 
@@ -126,7 +127,7 @@ public class OsAndGitToSqlTests
         {
             var vm = CreateAndRunVirtualMachine(query);
 
-            var table = vm.Run();
+            var table = vm.Run().ToList();
 
             Assert.AreEqual(2, table.Count);
 

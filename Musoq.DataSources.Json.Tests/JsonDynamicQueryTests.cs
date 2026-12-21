@@ -12,7 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.Converter.Exceptions;
 using Musoq.DataSources.Tests.Common;
 using Musoq.DataSources.Structured;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
 
@@ -26,7 +26,7 @@ public class JsonDynamicQueryTests
     {
         WithJson("{\"Name\":\"Ada\",\"Age\":36}", path =>
         {
-            var table = Compile($"select Name, Age from json.file('{QueryPath(path)}')").Run();
+            var table = Compile($"select Name, Age from json.file('{QueryPath(path)}')").Run().ToList();
 
             Assert.AreEqual(1, table.Count);
             Assert.AreEqual("Ada", table[0].ReadValue(0));
@@ -39,10 +39,11 @@ public class JsonDynamicQueryTests
     {
         WithJson("[{\"Id\":1},{\"Id\":2,\"Late\":\"yes\"}]", path =>
         {
-            var table = Compile($"select Id, Late from json.file('{QueryPath(path)}') order by Id").Run();
+            var tableStream = Compile($"select Id, Late from json.file('{QueryPath(path)}') order by Id").Run();
+            var table = tableStream.ToList();
 
-            Assert.AreEqual(typeof(long), table.Columns.ElementAt(0).ColumnType);
-            Assert.AreEqual(typeof(string), table.Columns.ElementAt(1).ColumnType);
+            Assert.AreEqual(typeof(long), tableStream.Columns.ElementAt(0).ColumnType);
+            Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(1).ColumnType);
             Assert.AreEqual(2, table.Count);
             Assert.IsNull(table[0].ReadValue(1));
             Assert.AreEqual("yes", table[1].ReadValue(1));
@@ -122,10 +123,11 @@ public class JsonDynamicQueryTests
     {
         WithJson("{\"Id\":1,\"Payload\":{\"Name\":\"Ada\",\"Values\":[1,2,3]}}", path =>
         {
-            var table = Compile($"select JsonText(Payload) as Payload from json.file('{QueryPath(path)}')").Run();
+            var tableStream = Compile($"select JsonText(Payload) as Payload from json.file('{QueryPath(path)}')").Run();
+            var table = tableStream.ToList();
             Assert.AreEqual(1, table.Count);
-            Assert.AreEqual("Payload", table.Columns.Single().ColumnName);
-            Assert.AreEqual(typeof(string), table.Columns.Single().ColumnType);
+            Assert.AreEqual("Payload", tableStream.Columns.Single().ColumnName);
+            Assert.AreEqual(typeof(string), tableStream.Columns.Single().ColumnType);
             using var document = System.Text.Json.JsonDocument.Parse(table[0].GetValue<string>(0));
             var payload = document.RootElement;
             Assert.AreEqual("Ada", payload.GetProperty("Name").GetString());
@@ -139,11 +141,12 @@ public class JsonDynamicQueryTests
     {
         WithJson("[{\"Id\":1,\"Value\":1},{\"Id\":2,\"Value\":\"one\"},{\"Id\":3,\"Value\":true}]", path =>
         {
-            var table = Compile($"select Id, JsonText(Value) as Value from json.file('{QueryPath(path)}') order by Id").Run();
+            var tableStream = Compile($"select Id, JsonText(Value) as Value from json.file('{QueryPath(path)}') order by Id").Run();
+            var table = tableStream.ToList();
             Assert.AreEqual(3, table.Count);
-            CollectionAssert.AreEqual(new[] { "Id", "Value" }, table.Columns.Select(static column => column.ColumnName).ToArray());
-            Assert.AreEqual(typeof(long), table.Columns.First().ColumnType);
-            Assert.AreEqual(typeof(string), table.Columns.Last().ColumnType);
+            CollectionAssert.AreEqual(new[] { "Id", "Value" }, tableStream.Columns.Select(static column => column.ColumnName).ToArray());
+            Assert.AreEqual(typeof(long), tableStream.Columns.First().ColumnType);
+            Assert.AreEqual(typeof(string), tableStream.Columns.Last().ColumnType);
             CollectionAssert.AreEqual(new long[] { 1, 2, 3 }, table.Select(static row => row.GetValue<long>(0)).ToArray());
             Assert.AreEqual("1", table[0].GetValue<string>(1));
             Assert.AreEqual("\"one\"", table[1].GetValue<string>(1));
@@ -172,9 +175,10 @@ public class JsonDynamicQueryTests
         WithJson("[{\"Value\":1},{\"Value\":2},{\"Value\":3}]", path =>
         {
             using var compiled = Compile($"select Value from json.file('{QueryPath(path)}') where {predicate} order by Value");
-            using var table = compiled.Run();
-            Assert.AreEqual("Value", table.Columns.Single().ColumnName);
-            Assert.AreEqual(typeof(long), table.Columns.Single().ColumnType);
+            var tableStream = compiled.Run();
+            var table = tableStream.ToList();
+            Assert.AreEqual("Value", tableStream.Columns.Single().ColumnName);
+            Assert.AreEqual(typeof(long), tableStream.Columns.Single().ColumnType);
             Assert.AreEqual(2, table.Count);
             CollectionAssert.AreEqual(new[] { first, second }, table.Select(static row => row.GetValue<long>(0)).ToArray());
         });
@@ -186,10 +190,11 @@ public class JsonDynamicQueryTests
         WithJson("{\"Values\":[1,2,3]}", path =>
         {
             using var compiled = Compile($"select Length(Values) as Size, MakeFlat(Values) as Flat from json.file('{QueryPath(path)}')");
-            using var table = compiled.Run();
+            var tableStream = compiled.Run();
+            var table = tableStream.ToList();
             Assert.AreEqual(1, table.Count);
-            CollectionAssert.AreEqual(new[] { "Size", "Flat" }, table.Columns.Select(static column => column.ColumnName).ToArray());
-            CollectionAssert.AreEqual(new[] { typeof(int?), typeof(string) }, table.Columns.Select(static column => column.ColumnType).ToArray());
+            CollectionAssert.AreEqual(new[] { "Size", "Flat" }, tableStream.Columns.Select(static column => column.ColumnName).ToArray());
+            CollectionAssert.AreEqual(new[] { typeof(int?), typeof(string) }, tableStream.Columns.Select(static column => column.ColumnType).ToArray());
             Assert.AreEqual(3, table[0].GetValue<int?>(0));
             Assert.AreEqual("1, 2, 3", table[0].GetValue<string>(1));
         });
@@ -206,9 +211,10 @@ public class JsonDynamicQueryTests
         WithJson(System.Text.Json.JsonSerializer.Serialize(values), path =>
         {
             using var compiled = Compile($"select Id, Value from json.file('{QueryPath(path)}') where Value > -3.5 and Value < 7.5 order by Id skip 3 take 17");
-            using var table = compiled.Run();
-            CollectionAssert.AreEqual(new[] { "Id", "Value" }, table.Columns.Select(static column => column.ColumnName).ToArray());
-            CollectionAssert.AreEqual(new[] { typeof(long), typeof(long?) }, table.Columns.Select(static column => column.ColumnType).ToArray());
+            var tableStream = compiled.Run();
+            var table = tableStream.ToList();
+            CollectionAssert.AreEqual(new[] { "Id", "Value" }, tableStream.Columns.Select(static column => column.ColumnName).ToArray());
+            CollectionAssert.AreEqual(new[] { typeof(long), typeof(long?) }, tableStream.Columns.Select(static column => column.ColumnType).ToArray());
             Assert.AreEqual(17, table.Count);
             CollectionAssert.AreEqual(expected.Select(static row => row.Id).ToArray(), table.Select(static row => row.GetValue<long>(0)).ToArray());
             CollectionAssert.AreEqual(expected.Select(static row => row.Value).ToArray(), table.Select(static row => row.GetValue<long?>(1)).ToArray());
@@ -224,7 +230,7 @@ public class JsonDynamicQueryTests
                 $"select Value from Values('{QueryPath(path)}') where Value > 100");
             var exception = Assert.Throws<Exception>(() =>
             {
-                using var table = compiled.Run();
+                var table = compiled.Run();
                 foreach (var row in table)
                     _ = row.GetValue<long>(0);
             });
@@ -239,10 +245,11 @@ public class JsonDynamicQueryTests
         WithJson("{\"Values\":[\"\",\"x\",\"\"]}", path =>
         {
             using var compiled = Compile($"select MakeFlat(Values) as Flat from json.file('{QueryPath(path)}')");
-            using var table = compiled.Run();
+            var tableStream = compiled.Run();
+            var table = tableStream.ToList();
             Assert.AreEqual(1, table.Count);
-            Assert.AreEqual("Flat", table.Columns.Single().ColumnName);
-            Assert.AreEqual(typeof(string), table.Columns.Single().ColumnType);
+            Assert.AreEqual("Flat", tableStream.Columns.Single().ColumnName);
+            Assert.AreEqual(typeof(string), tableStream.Columns.Single().ColumnType);
             Assert.AreEqual(", x, ", table[0].GetValue<string>(0));
         });
     }
@@ -253,10 +260,11 @@ public class JsonDynamicQueryTests
         WithJson("[{\"Id\":1,\"Values\":[1,2]},{\"Id\":2,\"Values\":null},{\"Id\":3}]", path =>
         {
             using var compiled = Compile($"select Id, JsonText(Values) as Json, Length(Values) as Size, MakeFlat(Values) as Flat from json.file('{QueryPath(path)}') order by Id");
-            using var table = compiled.Run();
+            var tableStream = compiled.Run();
+            var table = tableStream.ToList();
             Assert.AreEqual(3, table.Count);
-            CollectionAssert.AreEqual(new[] { "Id", "Json", "Size", "Flat" }, table.Columns.Select(static column => column.ColumnName).ToArray());
-            CollectionAssert.AreEqual(new[] { typeof(long), typeof(string), typeof(int?), typeof(string) }, table.Columns.Select(static column => column.ColumnType).ToArray());
+            CollectionAssert.AreEqual(new[] { "Id", "Json", "Size", "Flat" }, tableStream.Columns.Select(static column => column.ColumnName).ToArray());
+            CollectionAssert.AreEqual(new[] { typeof(long), typeof(string), typeof(int?), typeof(string) }, tableStream.Columns.Select(static column => column.ColumnType).ToArray());
             CollectionAssert.AreEqual(new long[] { 1, 2, 3 }, table.Select(static row => row.GetValue<long>(0)).ToArray());
             CollectionAssert.AreEqual(new string[] { "[1,2]", null, null }, table.Select(static row => row.GetValue<string>(1)).ToArray());
             CollectionAssert.AreEqual(new int?[] { 2, null, null }, table.Select(static row => row.GetValue<int?>(2)).ToArray());

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 
 namespace Musoq.DataSources.Json.Tests;
@@ -27,13 +27,14 @@ public class JsonTests
             @"select Name, Age from json.file('./JsonTestFile_First.json')";
 
         var vm = CreateAndRunVirtualMachine(query);
-        var table = vm.Run();
+        var tableStream = vm.Run();
+        var table = tableStream.ToList();
 
-        Assert.AreEqual(2, table.Columns.Count());
-        Assert.AreEqual("Name", table.Columns.ElementAt(0).ColumnName);
-        Assert.AreEqual(typeof(string), table.Columns.ElementAt(0).ColumnType);
-        Assert.AreEqual("Age", table.Columns.ElementAt(1).ColumnName);
-        Assert.AreEqual(typeof(long), table.Columns.ElementAt(1).ColumnType);
+        Assert.AreEqual(2, tableStream.Columns.Count());
+        Assert.AreEqual("Name", tableStream.Columns.ElementAt(0).ColumnName);
+        Assert.AreEqual(typeof(string), tableStream.Columns.ElementAt(0).ColumnType);
+        Assert.AreEqual("Age", tableStream.Columns.ElementAt(1).ColumnName);
+        Assert.AreEqual(typeof(long), tableStream.Columns.ElementAt(1).ColumnType);
 
         Assert.IsTrue(table.Count == 3, "Table should have 3 entries");
 
@@ -122,11 +123,12 @@ public class JsonTests
                         "couple json.file with table Contract as People; " +
                         $"select Name as Name, Id as Id from People('{path.Replace("\\", "/").Replace("'", "''")}') order by Name";
             using var compiled = CreateAndRunVirtualMachine(query);
-            using var result = compiled.Run();
-            Assert.AreEqual(typeof(string), result.Columns.ElementAt(0).ColumnType);
-            Assert.AreEqual(typeof(long?), result.Columns.ElementAt(1).ColumnType);
-            Assert.AreEqual("Name", result.Columns.ElementAt(0).ColumnName);
-            Assert.AreEqual("Id", result.Columns.ElementAt(1).ColumnName);
+            var resultStream = compiled.Run();
+            var result = resultStream.ToList();
+            Assert.AreEqual(typeof(string), resultStream.Columns.ElementAt(0).ColumnType);
+            Assert.AreEqual(typeof(long?), resultStream.Columns.ElementAt(1).ColumnType);
+            Assert.AreEqual("Name", resultStream.Columns.ElementAt(0).ColumnName);
+            Assert.AreEqual("Id", resultStream.Columns.ElementAt(1).ColumnName);
             Assert.AreEqual(2, result.Count);
             Assert.AreEqual("Ada", result[0].ReadValues()[0]);
             Assert.AreEqual(7L, result[0].ReadValues()[1]);

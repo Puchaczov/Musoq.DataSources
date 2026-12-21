@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 namespace Musoq.DataSources.CANBus.Tests;
 
@@ -21,7 +21,7 @@ public class MessagesOrSignalsTests
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 3, "Table should have 3 entries");
 
@@ -45,7 +45,7 @@ public class MessagesOrSignalsTests
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 3, "Table should contain exactly 3 records");
 
@@ -69,7 +69,7 @@ public class MessagesOrSignalsTests
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should contain exactly 2 records");
 
@@ -84,7 +84,7 @@ public class MessagesOrSignalsTests
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 7);
 
@@ -138,7 +138,7 @@ public class MessagesOrSignalsTests
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 15);
 
@@ -260,7 +260,7 @@ where
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }
@@ -287,7 +287,7 @@ where
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should contain exactly 2 records");
 
@@ -307,7 +307,7 @@ from can.messages('./Data/1/1.dbc') messages where messages.Name = 'Exhaust_Syst
 
         var vm = CreateAndRunVirtualMachine(queryEncode);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         var queryDecode = $@"
 select 
@@ -316,7 +316,7 @@ from can.messages('./Data/1/1.dbc') messages where messages.Name = 'Exhaust_Syst
 
         vm = CreateAndRunVirtualMachine(queryDecode);
 
-        table = vm.Run();
+        table = vm.Run().ToList();
 
         var decodedValue = (double)table[0].ReadValues()[0];
 
@@ -340,7 +340,7 @@ where Id = 293";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -378,7 +378,7 @@ where Name = 'Oil_Temperature'";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
 
@@ -405,7 +405,7 @@ from can.signals('./Data/1/1.dbc') s
 cross apply s.Receiver r
 where s.Name = 'Oil_Temperature'";
 
-        var receiverTable = CreateAndRunVirtualMachine(receiverQuery).Run();
+        var receiverTable = CreateAndRunVirtualMachine(receiverQuery).Run().ToList();
 
         Assert.AreEqual(1, receiverTable.Count);
         Assert.AreEqual("Vector__XXX", receiverTable[0].ReadValues()[0]);
@@ -418,7 +418,7 @@ where s.Name = 'Oil_Temperature'";
 
         var vm = CreateAndRunVirtualMachine(query);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 3, "Table should contain exactly 3 records");
 

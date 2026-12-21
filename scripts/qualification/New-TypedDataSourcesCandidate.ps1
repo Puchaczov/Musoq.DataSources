@@ -48,7 +48,7 @@ $packages = foreach ($project in $projects) {
         $metadata = $specification.package.metadata
         if ($metadata.id -ne $project.Id -or $metadata.version -ne $version -or $metadata.repository.commit -ne $commit) { throw 'Package source identity differs.' }
         foreach ($dependency in $specification.SelectNodes("//*[local-name()='dependency']")) {
-            if ($dependency.id -in @('Musoq.Schema','Musoq.Plugins','Musoq.Parser','Musoq.Evaluator','Musoq.Converter') -and
+            if ($dependency.id -in @('Musoq.Schema','Musoq.Plugins','Musoq.Parser','Musoq.Abstractions','Musoq.Evaluator','Musoq.Converter') -and
                 $dependency.version -ne $core.Version) { throw "Core dependency identity differs: $($dependency.id)" }
             if ($dependency.id -like 'Musoq.DataSources.*' -and $dependency.version -ne $version) { throw "Internal package identity differs: $($dependency.id)" }
         }

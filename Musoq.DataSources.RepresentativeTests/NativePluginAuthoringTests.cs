@@ -18,7 +18,7 @@ public sealed class NativePluginAuthoringTests
         AuthoringSampleWriter.Capture(sql, new NativeJsonSchemaProvider(), "DynamicJson");
         using var query = InstanceCreatorHelpers.CompileForExecution(sql, Guid.NewGuid().ToString("N"),
             new NativeJsonSchemaProvider(), new Dictionary<uint, IReadOnlyDictionary<string, string>>());
-        using var table = query.Run();
+        var table = query.Run();
         var rows = table.ToArray();
         CollectionAssert.AreEqual(new[] { "Id", "Amount", "Metadata", "Total" },
             table.Columns.Select(column => column.ColumnName).ToArray());
@@ -54,7 +54,7 @@ public sealed class NativePluginAuthoringTests
         AuthoringSampleWriter.Capture(sql, new InvoiceSchemaProvider(), "GroupedInvoice");
         using var query = InstanceCreatorHelpers.CompileForExecution(sql, Guid.NewGuid().ToString("N"),
             new InvoiceSchemaProvider(), new Dictionary<uint, IReadOnlyDictionary<string, string>>());
-        using var table = query.Run();
+        var table = query.Run();
         var rows = table.ToArray();
         CollectionAssert.AreEqual(new[] { "Customer", "Total", "Positive", "AverageQuantity" },
             table.Columns.Select(column => column.ColumnName).ToArray());
@@ -78,7 +78,7 @@ public sealed class NativePluginAuthoringTests
         AuthoringSampleWriter.Capture(sql, new InvoiceSchemaProvider(), "WindowedInvoice");
         using var query = InstanceCreatorHelpers.CompileForExecution(sql, Guid.NewGuid().ToString("N"),
             new InvoiceSchemaProvider(), new Dictionary<uint, IReadOnlyDictionary<string, string>>());
-        using var table = query.Run();
+        var table = query.Run();
         var rows = table.ToArray();
         CollectionAssert.AreEqual(new[] { "Position", "Positive" }, table.Columns.Select(column => column.ColumnName).ToArray());
         CollectionAssert.AreEqual(new[] { typeof(int), typeof(long) }, table.Columns.Select(column => column.ColumnType).ToArray());
@@ -93,7 +93,7 @@ public sealed class NativePluginAuthoringTests
         using var query = InstanceCreatorHelpers.CompileForExecution(
             "select Position, Amount from invoice.rows('A') order by Position", Guid.NewGuid().ToString("N"),
             new InvoiceSchemaProvider(), new Dictionary<uint, IReadOnlyDictionary<string, string>>());
-        using var table = query.Run();
+        var table = query.Run();
         var rows = table.ToArray();
         CollectionAssert.AreEqual(new[] { "Position", "Amount" }, table.Columns.Select(column => column.ColumnName).ToArray());
         CollectionAssert.AreEqual(new[] { typeof(int), typeof(decimal?) }, table.Columns.Select(column => column.ColumnType).ToArray());
@@ -107,7 +107,7 @@ public sealed class NativePluginAuthoringTests
         using var query = InstanceCreatorHelpers.CompileForExecution(
             "desc functions invoice.rows('*')", Guid.NewGuid().ToString("N"), new InvoiceSchemaProvider(),
             new Dictionary<uint, IReadOnlyDictionary<string, string>>());
-        using var table = query.Run();
+        var table = query.Run();
         var signatures = table.Select(row => row.GetValue<string>(0)).ToArray();
         Assert.IsTrue(signatures.Any(signature => signature.Contains("PositiveCount", StringComparison.Ordinal)));
         Assert.IsFalse(signatures.Any(signature => signature.Contains("PositiveCountKernel", StringComparison.Ordinal)));

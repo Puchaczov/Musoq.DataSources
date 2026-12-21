@@ -20,12 +20,12 @@ public sealed class ArchivesNativeEnumTests
     [TestMethod]
     public void CompressionType_DirectProjectionUsesIntegralCarrierAndDeclaredNames()
     {
-        using var table = Run(
+        var (tableColumns, table) = Run(
             $"select Key, CompressionType, EnumName(CompressionType) as CompressionName " +
             $"from archives.file('{ArchivePath}') order by Key");
 
         PortableEnumAssertions.AssertEnumColumn(
-            table,
+            tableColumns,
             "CompressionType",
             typeof(int),
             typeof(int),
@@ -51,12 +51,12 @@ public sealed class ArchivesNativeEnumTests
     [TestMethod]
     public void CompressionType_AliasesAndSparseProjectionPreservePortableMetadata()
     {
-        using var table = Run(
+        var (tableColumns, table) = Run(
             $"select e.CompressionType as Kind, e.Key as Entry " +
             $"from archives.file('{ArchivePath}') e order by Entry");
 
         PortableEnumAssertions.AssertEnumColumn(
-            table,
+            tableColumns,
             "Kind",
             typeof(int),
             typeof(int),
@@ -64,8 +64,8 @@ public sealed class ArchivesNativeEnumTests
             EnumUnderlyingKind.Int32,
             isFlags: false,
             ["None", "Deflate"]);
-        Assert.AreEqual(typeof(string), table.Columns.Single(column => column.ColumnName == "Entry").ColumnType);
-        Assert.IsNull(table.Columns.Single(column => column.ColumnName == "Entry").EnumType);
+        Assert.AreEqual(typeof(string), tableColumns.Single(column => column.ColumnName == "Entry").ColumnType);
+        Assert.IsNull(tableColumns.Single(column => column.ColumnName == "Entry").EnumType);
         PortableEnumAssertions.AssertNoClrEnumValues(table);
 
         CollectionAssert.AreEqual(
@@ -78,11 +78,11 @@ public sealed class ArchivesNativeEnumTests
     {
         WithMixedZip(path =>
         {
-            using var table = Run($"select Key, CompressionType, EnumName(CompressionType) " +
+            var (tableColumns, table) = Run($"select Key, CompressionType, EnumName(CompressionType) " +
                                   $"from archives.file('{QueryPath(path)}') order by Key");
 
             PortableEnumAssertions.AssertEnumColumn(
-                table,
+                tableColumns,
                 "CompressionType",
                 typeof(int),
                 typeof(int),
@@ -102,11 +102,11 @@ public sealed class ArchivesNativeEnumTests
     [TestMethod]
     public void CompressionType_DescriptorFingerprintAndMembersAreStableAcrossArchiveFormats()
     {
-        using var zip = Run($"select CompressionType from archives.file('{ArchivePath}')");
-        using var tar = Run("select CompressionType from archives.file('./Files/Example1/archives.tar')");
+        var (zipColumns, zip) = Run($"select CompressionType from archives.file('{ArchivePath}')");
+        var (tarColumns, tar) = Run("select CompressionType from archives.file('./Files/Example1/archives.tar')");
 
-        var zipDescriptor = zip.Columns.Single().EnumType;
-        var tarDescriptor = tar.Columns.Single().EnumType;
+        var zipDescriptor = zipColumns.Single().EnumType;
+        var tarDescriptor = tarColumns.Single().EnumType;
         Assert.IsNotNull(zipDescriptor);
         Assert.IsNotNull(tarDescriptor);
         Assert.AreEqual(zipDescriptor.Fingerprint, tarDescriptor.Fingerprint);
@@ -123,23 +123,23 @@ public sealed class ArchivesNativeEnumTests
         WithMixedZip(path =>
         {
             var queryPath = QueryPath(path);
-            using var deflated = Run(
+            var (deflatedColumns, deflated) = Run(
                 $"select Key, CompressionType from archives.file('{queryPath}') e " +
                 "where e.CompressionType = 'Deflate' order by e.Key");
-            using var notDeflated = Run(
+            var (notDeflatedColumns, notDeflated) = Run(
                 $"select Key, CompressionType from archives.file('{queryPath}') e " +
                 "where e.CompressionType <> 'Deflate' order by e.Key");
-            using var all = Run(
+            var (allColumns, all) = Run(
                 $"select Key, CompressionType from archives.file('{queryPath}') e " +
                 "where e.CompressionType in ('None', 'Deflate') order by e.Key");
-            using var onlyStored = Run(
+            var (onlyStoredColumns, onlyStored) = Run(
                 $"select Key, CompressionType from archives.file('{queryPath}') e " +
                 "where e.CompressionType not in ('Deflate') order by e.Key");
 
-            foreach (var table in new[] { deflated, notDeflated, all, onlyStored })
+            foreach (var (tableColumns, table) in new[] { (deflatedColumns, deflated), (notDeflatedColumns, notDeflated), (allColumns, all), (onlyStoredColumns, onlyStored) })
             {
                 PortableEnumAssertions.AssertEnumColumn(
-                    table,
+                    tableColumns,
                     "CompressionType",
                     typeof(int),
                     typeof(int),
@@ -164,14 +164,15 @@ public sealed class ArchivesNativeEnumTests
         });
     }
 
-    private static Evaluator.Tables.Table Run(string query)
+    private static (System.Collections.Generic.IReadOnlyList<Musoq.Schema.ISchemaColumn>, System.Collections.Generic.List<Musoq.Schema.IReadOnlyRow>) Run(string query)
     {
-        var compiled = InstanceCreatorHelpers.CompileForExecution(
+        using var compiled = InstanceCreatorHelpers.CompileForExecution(
             query,
             $"ArchivesNativeEnum_{Guid.NewGuid():N}",
             new ArchivesSchemaProvider(),
             EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-        return compiled.Run();
+        var stream = compiled.Run();
+        return (stream.Columns, stream.ToList());
     }
 
     private static void WithMixedZip(Action<string> assertion)

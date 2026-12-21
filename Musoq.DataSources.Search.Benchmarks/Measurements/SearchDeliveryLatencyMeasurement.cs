@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Musoq.Converter;
 using Musoq.Evaluator;
-using Musoq.Evaluator.Tables;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.Optimization;
 
@@ -252,7 +252,7 @@ internal static class SearchDeliveryLatencyMeasurement
     private static CompiledObservation RunCompiledQuery(CompiledQuery compiled, double compileMilliseconds)
     {
         var stopwatch = Stopwatch.StartNew();
-        using var table = compiled.Run();
+        var table = compiled.Run();
         var compiledQueryReturnMilliseconds = PositiveMilliseconds(stopwatch.Elapsed);
 
         using var rows = table.GetEnumerator();
@@ -390,7 +390,7 @@ internal static class SearchDeliveryLatencyMeasurement
             throw new InvalidOperationException($"{phase} returned {observation.Rows} rows with terminal state {observation.TerminalState}.");
     }
 
-    private static (string Path, long MatchIndex) ReadQueryRow(Row row)
+    private static (string Path, long MatchIndex) ReadQueryRow(Musoq.Schema.IReadOnlyRow row)
     {
         return (
             row.GetValue<string>(0) ?? throw new InvalidOperationException("The compiled Search path column was null."),

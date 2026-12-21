@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 using Musoq.DataSources.Search.Components.Diagnostics;
 using Musoq.DataSources.Search.Tests.Infrastructure;
@@ -22,13 +22,13 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("hit.txt", "BEGIN\n\nxTODO\nTODO\nEND\nBEGIN\nTODO\nEND\n"));
         try
         {
-            using var rows = Compile($"select s.LineNumber, s.Utf16Column from search.matches(" +
+            var rows = Compile($"select s.LineNumber, s.Utf16Column from search.matches(" +
                 $"'{EscapeSql(root)}', 'TODO', (Text:(Mode:'regex'), Records:(Mode:'bounded-multiline'," +
-                "MaxBytes:512, StartDelimiter:'BEGIN', EndDelimiter:'END'))) s order by s.LineNumber").Run();
+                "MaxBytes:512, StartDelimiter:'BEGIN', EndDelimiter:'END'))) s order by s.LineNumber").Run().ToList();
             CollectionAssert.AreEqual(new long[] { 3, 4, 7 },
-                rows.Rows.Select(r => (long)r.ReadValue(0)).ToArray());
+                rows.Select(r => (long)r.ReadValue(0)).ToArray());
             CollectionAssert.AreEqual(new long[] { 1, 0, 0 },
-                rows.Rows.Select(r => (long)r.ReadValue(1)).ToArray());
+                rows.Select(r => (long)r.ReadValue(1)).ToArray());
         }
         finally
         {
@@ -42,14 +42,14 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("hit.txt", new string('x', 70000) + "ŻTODO\r\nhi"));
         try
         {
-            using var rows = Compile($"select s.PatternId, s.ByteOffset, s.MatchText from search.many(" +
+            var rows = Compile($"select s.PatternId, s.ByteOffset, s.MatchText from search.many(" +
                 $"'{EscapeSql(root)}', array {{(Id:'a',Pattern:'TODO',Mode:'regex')," +
-                "(Id:'b',Pattern:'hi',Mode:'regex')}) s order by s.PatternId").Run();
+                "(Id:'b',Pattern:'hi',Mode:'regex')}) s order by s.PatternId").Run().ToList();
             Assert.AreEqual(2, rows.Count);
-            Assert.AreEqual("a", rows.Rows[0].ReadValue(0));
-            Assert.AreEqual(70002L, rows.Rows[0].ReadValue(1));
-            Assert.AreEqual(70008L, rows.Rows[1].ReadValue(1));
-            Assert.AreEqual("hi", rows.Rows[1].ReadValue(2));
+            Assert.AreEqual("a", rows[0].ReadValue(0));
+            Assert.AreEqual(70002L, rows[0].ReadValue(1));
+            Assert.AreEqual(70008L, rows[1].ReadValue(1));
+            Assert.AreEqual("hi", rows[1].ReadValue(2));
         }
         finally
         {
@@ -64,12 +64,12 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("hit.txt", first + "TODO"));
         try
         {
-            using var lines = Compile($"select s.LineText, s.OccurrenceCount from search.lines(" +
-                $"'{EscapeSql(root)}', 'TODO', (Text:(Mode:'regex'))) s order by s.LineNumber").Run();
+            var lines = Compile($"select s.LineText, s.OccurrenceCount from search.lines(" +
+                $"'{EscapeSql(root)}', 'TODO', (Text:(Mode:'regex'))) s order by s.LineNumber").Run().ToList();
             Assert.AreEqual(2, lines.Count);
-            Assert.AreEqual(first, lines.Rows[0].ReadValue(0));
-            Assert.AreEqual(2L, lines.Rows[0].ReadValue(1));
-            Assert.AreEqual("TODO", lines.Rows[1].ReadValue(0));
+            Assert.AreEqual(first, lines[0].ReadValue(0));
+            Assert.AreEqual(2L, lines[0].ReadValue(1));
+            Assert.AreEqual("TODO", lines[1].ReadValue(0));
         }
         finally
         {
@@ -84,11 +84,11 @@ public sealed class TypedSearchSourceTests
         try
         {
             var args = $"('{EscapeSql(root)}', 'a-a', (Text:(Mode:'regex', WholeWord:true))) s";
-            using var counts = Compile("select s.OccurrenceCount from search.counts" + args).Run();
-            using var files = Compile("select s.Path from search.files" + args).Run();
-            Assert.AreEqual(2L, counts.Rows.Sum(row => Convert.ToInt64(row.ReadValue(0))));
+            var counts = Compile("select s.OccurrenceCount from search.counts" + args).Run();
+            var files = Compile("select s.Path from search.files" + args).Run().ToList();
+            Assert.AreEqual(2L, counts.Sum(row => Convert.ToInt64(row.ReadValue(0))));
             Assert.AreEqual(1, files.Count);
-            Assert.AreEqual("hit.txt", files.Rows[0].ReadValue(0));
+            Assert.AreEqual("hit.txt", files[0].ReadValue(0));
         }
         finally
         {
@@ -106,11 +106,11 @@ public sealed class TypedSearchSourceTests
                     $"select m.Path, m.MatchText from search.matches(" +
                     $"'{EscapeSql(root)}', 'todo', " +
                     "(Text: (CaseMode: 'insensitive'))) m")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, result.Count);
-            Assert.AreEqual("alpha.txt", result.Rows[0].ReadValue(0));
-            Assert.AreEqual("TODO", result.Rows[0].ReadValue(1));
+            Assert.AreEqual("alpha.txt", result[0].ReadValue(0));
+            Assert.AreEqual("TODO", result[0].ReadValue(1));
         }
         finally
         {
@@ -129,7 +129,7 @@ public sealed class TypedSearchSourceTests
         {
             var simple = Compile(
                     $"select m.Path from search.matches('{EscapeSql(root)}', 'TODO') m order by m.Path")
-                .Run();
+                .Run().ToList();
             var explicitDefaults = Compile(
                     $"select m.Path from search.matches('{EscapeSql(root)}', 'TODO', " +
                     "(Text: (CaseMode: 'sensitive', Encoding: 'auto', WholeWord: false), " +
@@ -137,11 +137,11 @@ public sealed class TypedSearchSourceTests
                 .Run();
 
             CollectionAssert.AreEqual(
-                simple.Rows.Select(row => (string)row.ReadValue(0)).ToArray(),
-                explicitDefaults.Rows.Select(row => (string)row.ReadValue(0)).ToArray());
+                simple.Select(row => (string)row.ReadValue(0)).ToArray(),
+                explicitDefaults.Select(row => (string)row.ReadValue(0)).ToArray());
             CollectionAssert.AreEqual(
                 new[] { "nested/child.txt", "top.txt" },
-                simple.Rows.Select(row => (string)row.ReadValue(0)).ToArray());
+                simple.Select(row => (string)row.ReadValue(0)).ToArray());
         }
         finally
         {
@@ -159,10 +159,10 @@ public sealed class TypedSearchSourceTests
                     $"select m.MatchText from search.matches('{EscapeSql(root)}', " +
                     "'ISSUE-([0-9]+)', (Text: (Mode: 'regex'), " +
                     "Records: (Mode: 'physical-line', MaxBytes: 1024))) m")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, result.Count);
-            Assert.AreEqual("ISSUE-42", result.Rows[0].ReadValue(0));
+            Assert.AreEqual("ISSUE-42", result[0].ReadValue(0));
         }
         finally
         {
@@ -222,25 +222,25 @@ public sealed class TypedSearchSourceTests
             var counts = Compile(
                     $"select c.Path, c.OccurrenceCount, c.Complete from search.counts(" +
                     $"'{EscapeSql(root)}', 'TODO', (Scope: (Recursive: true))) c order by c.Path")
-                .Run();
+                .Run().ToList();
             var audit = Compile(
                     $"select a.Complete, a.CountsExact, a.ScopeExhausted, a.Occurrences " +
                     $"from search.audit('{EscapeSql(root)}', 'TODO', (Scope: (Recursive: true))) a")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(2, counts.Count);
-            Assert.AreEqual("match.txt", counts.Rows[0].ReadValue(0));
-            Assert.AreEqual(2L, counts.Rows[0].ReadValue(1));
-            Assert.AreEqual(true, counts.Rows[0].ReadValue(2));
-            Assert.AreEqual("none.txt", counts.Rows[1].ReadValue(0));
-            Assert.AreEqual(0L, counts.Rows[1].ReadValue(1));
-            Assert.AreEqual(true, counts.Rows[1].ReadValue(2));
+            Assert.AreEqual("match.txt", counts[0].ReadValue(0));
+            Assert.AreEqual(2L, counts[0].ReadValue(1));
+            Assert.AreEqual(true, counts[0].ReadValue(2));
+            Assert.AreEqual("none.txt", counts[1].ReadValue(0));
+            Assert.AreEqual(0L, counts[1].ReadValue(1));
+            Assert.AreEqual(true, counts[1].ReadValue(2));
 
             Assert.AreEqual(1, audit.Count);
-            Assert.AreEqual(true, audit.Rows[0].ReadValue(0));
-            Assert.AreEqual(true, audit.Rows[0].ReadValue(1));
-            Assert.AreEqual(true, audit.Rows[0].ReadValue(2));
-            Assert.AreEqual(2L, audit.Rows[0].ReadValue(3));
+            Assert.AreEqual(true, audit[0].ReadValue(0));
+            Assert.AreEqual(true, audit[0].ReadValue(1));
+            Assert.AreEqual(true, audit[0].ReadValue(2));
+            Assert.AreEqual(2L, audit[0].ReadValue(3));
         }
         finally
         {
@@ -264,7 +264,7 @@ public sealed class TypedSearchSourceTests
 
             CollectionAssert.AreEqual(
                 new[] { "fixme", "todo" },
-                result.Rows.Select(row => (string)row.ReadValue(0)).ToArray());
+                result.Select(row => (string)row.ReadValue(0)).ToArray());
         }
         finally
         {
@@ -284,12 +284,12 @@ public sealed class TypedSearchSourceTests
                     "(Id: 'todo', Pattern: 'TODO')," +
                     "(Id: 'issue', Pattern: 'ISSUE-[0-9]+', Mode: 'regex')" +
                     "}) m order by m.PatternId, m.MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
                 new[] { "ISSUE-42", "TODO", "TODO" },
-                result.Rows.Select(row => (string)row.ReadValue(1)).ToArray());
+                result.Select(row => (string)row.ReadValue(1)).ToArray());
         }
         finally
         {
@@ -307,12 +307,12 @@ public sealed class TypedSearchSourceTests
                     $"select m.MatchIndex, m.MatchText from search.many(" +
                     $"'{EscapeSql(root)}', array {{ (Id: 'todo', Pattern: 'todo') }}, " +
                     "(Text: (CaseMode: 'insensitive'))) m order by m.MatchIndex")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
                 new[] { "todo", "TODO", "ToDo" },
-                result.Rows.Select(row => (string)row.ReadValue(1)).ToArray());
+                result.Select(row => (string)row.ReadValue(1)).ToArray());
         }
         finally
         {
@@ -333,15 +333,15 @@ public sealed class TypedSearchSourceTests
                     "(Id: 'issue', Pattern: 'ISSUE-[0-9]+', Mode: 'regex')" +
                     "}, (Context: (BeforeLines: 1, AfterLines: 1))) m " +
                     "cross apply m.Context c order by m.PatternId, c.RelativeLine")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(4, result.Count);
             CollectionAssert.AreEqual(
                 new[] { "-1", "1", "-1", "1" },
-                result.Rows.Select(row => row.ReadValue(2).ToString()).ToArray());
+                result.Select(row => row.ReadValue(2).ToString()).ToArray());
             CollectionAssert.AreEqual(
                 new[] { "before\n", "after\n", "before\n", "after\n" },
-                result.Rows.Select(row => (string)row.ReadValue(3)).ToArray());
+                result.Select(row => (string)row.ReadValue(3)).ToArray());
         }
         finally
         {
@@ -359,12 +359,12 @@ public sealed class TypedSearchSourceTests
                     $"select b.Path, b.ByteOffset, b.WindowByteLength from search.bytes(" +
                     $"'{EscapeSql(root)}', '54 4f 44 4f', " +
                     "(Window: (BeforeBytes: 1, AfterBytes: 1))) b")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, result.Count);
-            Assert.AreEqual("alpha.bin", result.Rows[0].ReadValue(0));
-            Assert.AreEqual(1L, result.Rows[0].ReadValue(1));
-            Assert.AreEqual(6L, result.Rows[0].ReadValue(2));
+            Assert.AreEqual("alpha.bin", result[0].ReadValue(0));
+            Assert.AreEqual(1L, result[0].ReadValue(1));
+            Assert.AreEqual(6L, result[0].ReadValue(2));
         }
         finally
         {
@@ -390,10 +390,10 @@ public sealed class TypedSearchSourceTests
                 .Run();
 
             CollectionAssert.AreEqual(new[] { "visible.txt" },
-                defaultResult.Rows.Select(row => (string)row.ReadValue(0)).ToArray());
+                defaultResult.Select(row => (string)row.ReadValue(0)).ToArray());
             CollectionAssert.AreEqual(
                 new[] { ".hidden-dir/nested.txt", ".hidden.txt", "visible.txt" },
-                hiddenResult.Rows.Select(row => (string)row.ReadValue(0)).ToArray());
+                hiddenResult.Select(row => (string)row.ReadValue(0)).ToArray());
         }
         finally
         {

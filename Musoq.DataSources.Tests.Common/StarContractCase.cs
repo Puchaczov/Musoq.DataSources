@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Musoq.Evaluator.Tables;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.Reflection;
 
@@ -37,7 +37,7 @@ public sealed record StarContractColumn(
 /// <summary>Shared assertions for datasource star contracts.</summary>
 public static class StarContractAssertions
 {
-    public static void AssertResult(Table result, StarContractCase contract)
+    public static void AssertResult(IQueryResult<Musoq.Schema.IReadOnlyRow> result, StarContractCase contract)
     {
         var actualColumns = result.Columns.ToArray();
 
@@ -102,7 +102,7 @@ public static class StarContractAssertions
             .ToArray();
         if (enumIndexes.Length > 0)
         {
-            foreach (var row in result.Rows)
+            foreach (var row in result)
             {
                 foreach (var index in enumIndexes)
                 {

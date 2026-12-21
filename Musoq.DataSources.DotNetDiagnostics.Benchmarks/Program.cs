@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using System.Runtime.CompilerServices;
@@ -60,7 +61,7 @@ static void RunQuery(string name, int expected)
     Workload.Log.ExecuteStart(name);
     for (int i = 0; i < 20; i++)
     {
-        var result = query.Run();
+        var result = query.Run().ToList();
         if (result.Count != expected)
             throw new InvalidOperationException($"Unexpected {name} result {result.Count}");
     }

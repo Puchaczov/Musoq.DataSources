@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Musoq.Schema.Optimization;
 
@@ -110,7 +110,7 @@ public sealed class DockerStarContractTests
 
         foreach (var pair in queries)
         {
-            var result = Compile(pair.Value, api.Object).Run();
+            var result = Compile(pair.Value, api.Object).Run().ToList();
             if (result.Count != 1)
                 throw new AssertFailedException($"Docker apply '{pair.Key}' returned {result.Count} rows.");
         }

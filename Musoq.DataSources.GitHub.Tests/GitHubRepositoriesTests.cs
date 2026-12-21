@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -5,7 +6,7 @@ using Moq;
 using Musoq.DataSources.GitHub.Entities;
 using Musoq.DataSources.GitHub.Tests.TestHelpers;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 using Musoq.Schema;
 using Octokit;
 
@@ -35,7 +36,7 @@ public class GitHubRepositoriesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual(1L, table[0].ReadValue(0));
@@ -63,7 +64,7 @@ public class GitHubRepositoriesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);
         Assert.AreEqual(1L, table[0].ReadValue(0));
@@ -90,7 +91,7 @@ public class GitHubRepositoriesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
 
         Assert.AreEqual(1, table.Count);
@@ -114,7 +115,7 @@ public class GitHubRepositoriesTests
 
         var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
-        var table = vm.Run();
+        var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("public-repo", table[0].ReadValue(0));

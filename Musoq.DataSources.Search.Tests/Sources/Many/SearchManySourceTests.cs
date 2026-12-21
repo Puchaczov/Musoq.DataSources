@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
+using Musoq.Runtime;
 
 using Musoq.DataSources.Search.Sources;
 
@@ -117,14 +117,15 @@ public sealed class SearchManySourceTests
         try
         {
             var escapedRoot = EscapeSql(root);
-            var result = Compile(
+            var resultStream = Compile(
                     $"select Path, PatternId, MatchIndex from search.many('{escapedRoot}', {TwoPatternCollection}) " +
                     "order by Path, PatternId, MatchIndex")
                 .Run();
+            var result = resultStream.ToList();
 
             CollectionAssert.AreEqual(
                 new[] { "Path", "PatternId", "MatchIndex" },
-                result.Columns.Select(column => column.ColumnName).ToArray());
+                resultStream.Columns.Select(column => column.ColumnName).ToArray());
             Assert.AreEqual(5, result.Count);
             CollectionAssert.AreEqual(
                 new[]
@@ -135,7 +136,7 @@ public sealed class SearchManySourceTests
                     ("beta.txt", "todo", 0L),
                     ("delta.txt", "fixme", 0L)
                 },
-                result.Rows.Select(row => ((string)row.ReadValue(0), (string)row.ReadValue(1), (long)row.ReadValue(2))).ToArray());
+                result.Select(row => ((string)row.ReadValue(0), (string)row.ReadValue(1), (long)row.ReadValue(2))).ToArray());
         }
         finally
         {
@@ -177,13 +178,13 @@ public sealed class SearchManySourceTests
                     ("beta.txt", "todo", 1L),
                     ("delta.txt", "fixme", 1L)
                 },
-                result.Rows.Select(row => ((string)row.ReadValue(0), (string)row.ReadValue(1), (long)row.ReadValue(2))).ToArray());
+                result.Select(row => ((string)row.ReadValue(0), (string)row.ReadValue(1), (long)row.ReadValue(2))).ToArray());
             CollectionAssert.AreEqual(
                 new[] { "Path", "AnyHit" },
                 any.Columns.Select(column => column.ColumnName).ToArray());
             CollectionAssert.AreEqual(
                 new[] { ("alpha.txt", true), ("beta.txt", true), ("delta.txt", true) },
-                any.Rows.Select(row => ((string)row.ReadValue(0), (bool)row.ReadValue(1))).ToArray());
+                any.Select(row => ((string)row.ReadValue(0), (bool)row.ReadValue(1))).ToArray());
         }
         finally
         {
@@ -207,12 +208,12 @@ public sealed class SearchManySourceTests
                     $"select m.Path, Count(distinct m.PatternId) as PatternCount " +
                     $"from search.many('{escapedRoot}', {TwoPatternCollection}) m " +
                     "group by m.Path having Count(distinct m.PatternId) = 2 order by m.Path")
-                .Run();
+                .Run().ToList();
             var atLeastTwo = Compile(
                     $"select m.Path, Count(distinct m.PatternId) as PatternCount " +
                     $"from search.many('{escapedRoot}', {TwoPatternCollection}) m " +
                     "group by m.Path having Count(distinct m.PatternId) >= 2 order by m.Path")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, all.Count);
             Assert.AreEqual("alpha.txt", all[0].ReadValue(0));
@@ -243,11 +244,11 @@ public sealed class SearchManySourceTests
                     $"select p.Path from search.paths('{escapedRoot}') p " +
                     $"left outer join search.many('{escapedRoot}', {TwoPatternCollection}) m on p.Path = m.Path " +
                     "where m.Path is null order by p.Path")
-                .Run();
+                .Run().ToList();
             var allWithMissing = Compile(
                     $"select m.Path from search.many('{escapedRoot}', {MissingPatternCollection}) m " +
                     "group by m.Path having Count(distinct m.PatternId) = 2 order by m.Path")
-                .Run();
+                .Run().ToList();
 
             Assert.AreEqual(1, none.Count);
             Assert.AreEqual("gamma.txt", none[0].ReadValue(0));

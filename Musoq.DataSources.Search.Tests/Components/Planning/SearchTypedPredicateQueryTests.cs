@@ -63,10 +63,11 @@ public sealed class SearchTypedPredicateQueryTests
             var expected = expectedNumbers.Length == 0 ? Array.Empty<long>() : expectedNumbers.Split(',').Select(long.Parse).ToArray();
             for (var run = 0; run < 2; run++)
             {
-                using var table = compiled.Run();
+                var tableStream = compiled.Run();
+                var table = tableStream.ToList();
                 Assert.AreEqual(expected.Length, table.Count);
-                CollectionAssert.AreEqual(new[] { "Line", "Hits", "Origin" }, table.Columns.Select(static column => column.ColumnName).ToArray());
-                CollectionAssert.AreEqual(new[] { typeof(long), typeof(long), typeof(string) }, table.Columns.Select(static column => column.ColumnType).ToArray());
+                CollectionAssert.AreEqual(new[] { "Line", "Hits", "Origin" }, tableStream.Columns.Select(static column => column.ColumnName).ToArray());
+                CollectionAssert.AreEqual(new[] { typeof(long), typeof(long), typeof(string) }, tableStream.Columns.Select(static column => column.ColumnType).ToArray());
                 CollectionAssert.AreEqual(expected, table.Select(static row => row.GetValue<long>(0)).ToArray());
                 CollectionAssert.AreEqual(expected.Select(static number => number * 7 % 4).ToArray(), table.Select(static row => row.GetValue<long>(1)).ToArray());
                 Assert.IsTrue(table.All(static row => row.GetValue<string>(2) is null));

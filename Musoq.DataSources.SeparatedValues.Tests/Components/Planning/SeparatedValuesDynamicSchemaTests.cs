@@ -11,9 +11,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.Converter.Exceptions;
 using Musoq.DataSources.Structured;
 using Musoq.DataSources.Tests.Common;
-using Musoq.Evaluator;
-using Musoq.Evaluator.Exceptions;
-using Musoq.Parser.Diagnostics;
+using Musoq.Runtime;
+using Musoq.Runtime.Exceptions;
+using Musoq.Abstractions.Diagnostics;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Exceptions;
 using Musoq.Schema.Optimization;
@@ -45,7 +45,7 @@ public class SeparatedValuesDynamicSchemaTests
                 """;
             using var compiled = CompileWithInferenceBudget(sql);
 
-            using var rows = compiled.Run();
+            var rows = compiled.Run();
 
             CollectionAssert.AreEqual(new[] { "P1:L1", "P1:R1" }, rows.Select(row =>
                 $"{row.GetValue<string>(0)}:{row.GetValue<string>(1)}").ToArray());
@@ -73,7 +73,7 @@ public class SeparatedValuesDynamicSchemaTests
                     SELECT p.Cards, t.Cells FROM protocol p CROSS JOIN trial t
                     """;
                 using var compiled = CompileWithInferenceBudget(sql);
-                using var result = compiled.Run();
+                var result = compiled.Run();
 
                 var row = result.Single();
                 Assert.AreEqual((1L, 1L), (row.GetValue<long>(0), row.GetValue<long>(1)));
@@ -103,7 +103,7 @@ public class SeparatedValuesDynamicSchemaTests
                 SELECT g.ValidCards, b.InvalidCards FROM good g CROSS JOIN bad b
                 """;
             using var compiled = CompileWithInferenceBudget(sql);
-            using var result = compiled.Run();
+            var result = compiled.Run();
 
             var row = result.Single();
             Assert.AreEqual((1L, 1L), (row.GetValue<long>(0), row.GetValue<long>(1)));
@@ -121,7 +121,7 @@ public class SeparatedValuesDynamicSchemaTests
 
             var failure = Assert.Throws<QueryExecutionException>(() =>
             {
-                using var result = compiled.Run();
+                var result = compiled.Run().ToList();
                 _ = result.Count;
             });
 
@@ -144,7 +144,7 @@ public class SeparatedValuesDynamicSchemaTests
         {
             var sql = $"SELECT Count(j.Device) FROM separatedvalues.comma('{QueryPath(path)}', true, 0) j";
             using var compiled = CompileWithInferenceBudget(sql, maximumRows: 1);
-            using var result = compiled.Run();
+            var result = compiled.Run();
 
             Assert.AreEqual(1L, result.Single().GetValue<long>(0));
         });
@@ -162,7 +162,7 @@ public class SeparatedValuesDynamicSchemaTests
                 SELECT j.Device, j.Serial FROM JobCsv('{{QueryPath(path)}}', true, 0) j ORDER BY j.Serial
                 """;
             using var compiled = CompileWithInferenceBudget(sql, maximumRows: 1);
-            using var result = compiled.Run();
+            var result = compiled.Run();
 
             CollectionAssert.AreEqual(
                 new[] { ("058", "0007"), (string.Empty, "0008") },

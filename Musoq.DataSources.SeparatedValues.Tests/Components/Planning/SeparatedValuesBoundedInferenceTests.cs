@@ -162,7 +162,7 @@ public class SeparatedValuesBoundedInferenceTests
                 new CompiledQueryArtifactLoadOptions { ValidationMode = CompiledQueryArtifactValidationMode.StrictGeneratedCodeHash });
             using var executable = loaded.CompiledQuery;
             Assert.IsTrue(loaded.Succeeded, string.Join(Environment.NewLine, loaded.Diagnostics));
-            using var rows = executable!.Run();
+            var rows = executable!.Run();
             Assert.AreEqual(100_000L, rows.Single().GetValue<long>(0));
         });
     }
