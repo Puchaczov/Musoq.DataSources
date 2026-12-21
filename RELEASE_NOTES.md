@@ -1,10 +1,10 @@
-# Datasource releases for Musoq Core 17.1.0
+# Datasource releases for Musoq Core 17.2.0
 
-Requires Musoq Core **17.1.0** and .NET 10 for runtime plugin archives.
+Requires Musoq Core **17.2.0** and .NET 10 for runtime plugin archives.
 Upgrade the host Core packages together before installing the new datasource versions.
 
-For offline .NET performance and heap analysis, opt in to the DotNetDiagnostics prerelease.
-The other 16 plugins are stable releases.
+Install DotNetDiagnostics 0.1.0 from the stable channel for offline .NET performance and heap analysis.
+When creating a diagnostic index, use `--preset profile` for profiling observations or keep the default `full` preset for all relations.
 
 Each registered datasource is available on NuGet and as a runtime plugin
 archive for Windows x64, Linux x64, macOS ARM64, and Alpine x64.
@@ -13,23 +13,23 @@ archive for Windows x64, Linux x64, macOS ARM64, and Alpine x64.
 
 | Datasource | Version |
 | --- | --- |
-| Archives | 6.0.16 |
-| CANBus | 4.0.15 |
-| Docker | 5.0.15 |
-| DotNetDiagnostics | 0.0.1-alpha.1 |
-| FlatFile | 8.0.15 |
-| Git | 4.0.8 |
-| GitHub | 2.0.15 |
-| Jira | 2.0.15 |
-| Json | 10.0.15 |
-| Ollama | 5.0.15 |
-| OpenAI | 6.0.15 |
-| Os | 9.0.15 |
-| Roslyn | 3.0.16 |
-| Search | 1.0.13 |
-| SeparatedValues | 11.0.12 |
-| System | 8.0.15 |
-| Time | 8.0.15 |
+| Archives | 6.0.17 |
+| CANBus | 4.0.16 |
+| Docker | 5.0.16 |
+| DotNetDiagnostics | 0.1.0 |
+| FlatFile | 8.0.16 |
+| Git | 4.0.9 |
+| GitHub | 2.0.16 |
+| Jira | 2.0.16 |
+| Json | 10.0.16 |
+| Ollama | 5.0.16 |
+| OpenAI | 6.0.16 |
+| Os | 9.0.16 |
+| Roslyn | 3.0.17 |
+| Search | 2.0.1 |
+| SeparatedValues | 11.0.13 |
+| System | 8.0.16 |
+| Time | 8.0.16 |
 
 ## Search 2.0.0
 

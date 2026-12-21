@@ -36,17 +36,17 @@
   },
   {
     "PackageId": "Musoq.Parser",
-    "PackageVersion": "17.1.0",
+    "PackageVersion": "17.2.0",
     "License": "MIT"
   },
   {
     "PackageId": "Musoq.Plugins",
-    "PackageVersion": "17.1.0",
+    "PackageVersion": "17.2.0",
     "License": "MIT"
   },
   {
     "PackageId": "Musoq.Schema",
-    "PackageVersion": "17.1.0",
+    "PackageVersion": "17.2.0",
     "License": "MIT"
   },
   {
@@ -61,7 +61,7 @@
   },
   {
     "PackageId": "Musoq.DataSources.Archives",
-    "PackageVersion": "6.0.16",
+    "PackageVersion": "6.0.17",
     "License": "MIT"
   }
 ]
