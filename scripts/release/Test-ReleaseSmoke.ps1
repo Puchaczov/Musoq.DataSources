@@ -235,17 +235,8 @@ foreach ($file in @($nupkgPath, $snupkgPath)) {
 }
 Test-NuGetPackage -PackagePath $nupkgPath
 
-$releaseManifestPath = Join-Path $resolvedArtifactDirectory "release-artifacts.json"
-if (-not (Test-Path -LiteralPath $releaseManifestPath)) {
-    throw "Release artifact manifest was not found: $releaseManifestPath"
-}
-
-$releaseManifest = Get-Content -LiteralPath $releaseManifestPath -Raw | ConvertFrom-Json -Depth 100
-$metadataPath = [string]$releaseManifest.pluginReleaseMetadata
-if ([string]::IsNullOrWhiteSpace($metadataPath)) {
-    throw "Release artifact manifest is missing pluginReleaseMetadata."
-}
-
+$releaseManifest = Read-ReleaseManifest $resolvedArtifactDirectory $release (Get-CandidateSha)
+$metadataPath = Join-Path $resolvedArtifactDirectory $script:MusoqPluginReleaseMetadataFileName
 $metadata = Read-MusoqPluginReleaseMetadata -Path $metadataPath
 if ($metadata.plugin -ne $release.PackageId -or $metadata.version -ne $release.Version -or $metadata.releaseTag -ne $release.Tag) {
     throw "Plugin release metadata identity does not match release '$Tag'."

@@ -1,5 +1,6 @@
 param(
     [string]$PluginName = "All",
+    [switch]$NoRestore,
     [string]$OutputDirectory = "$PSScriptRoot/../.artifacts"
 )
 
@@ -49,10 +50,12 @@ foreach ($Project in $Projects) {
     $definition = $Project.Definition
     Write-Host "Validating committed license snapshot: $($definition.packageId)" -ForegroundColor Cyan
 
-    Write-Host "  Restoring NuGet packages..." -ForegroundColor Gray
-    & dotnet restore $definition.fullProjectPath --nologo
-    if ($LASTEXITCODE -ne 0) {
-        throw "NuGet restore failed for $($definition.packageId)."
+    if (!$NoRestore) {
+        Write-Host "  Restoring NuGet packages..." -ForegroundColor Gray
+        & dotnet restore $definition.fullProjectPath --nologo
+        if ($LASTEXITCODE -ne 0) {
+            throw "NuGet restore failed for $($definition.packageId)."
+        }
     }
 
     & $SnapshotAssertionScript `

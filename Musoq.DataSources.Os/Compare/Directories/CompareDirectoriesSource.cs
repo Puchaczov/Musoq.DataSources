@@ -35,7 +35,7 @@ internal class CompareDirectoriesSource(
 
             var rightJoinedFiles = from secondDirFile in GetAllFiles(_secondDirectory)
                 where !File.Exists(Path.Combine(_firstDirectory.FullName,
-                    secondDirFile.FullPath.Replace(_secondDirectory.FullName, string.Empty).Trim('\\')))
+                    Path.GetRelativePath(_secondDirectory.FullName, secondDirFile.FullPath)))
                 select new SourceDestinationFilesPair([null, secondDirFile]);
 
             var allFiles = leftJoinedFiles.Concat(rightJoinedFiles);

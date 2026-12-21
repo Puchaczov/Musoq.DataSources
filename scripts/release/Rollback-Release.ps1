@@ -61,7 +61,7 @@ if ($SkipRegistryUpdate) {
 }
 
 Write-Host "Regenerating plugin registry from remaining releases..." -ForegroundColor Cyan
-& (Join-Path (Split-Path -Parent $PSScriptRoot) "Update-PluginRegistry.ps1") -Repository $Repository -RegenerateFromReleases
+& (Join-Path (Split-Path -Parent $PSScriptRoot) "Update-PluginRegistry.ps1") -Repository $Repository -RegenerateFromReleases -RemovedTag $Tag
 if ($LASTEXITCODE -ne 0) {
     throw "Failed to regenerate plugin registry."
 }

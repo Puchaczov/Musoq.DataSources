@@ -1,0 +1,62 @@
+$ErrorActionPreference='Stop'
+. "$PSScriptRoot/Release.Common.ps1"
+. "$PSScriptRoot/Qualification.ps1"
+function Expect-Blocked($Check, $Pattern) {
+    try { & $Check } catch { if ($_ -match $Pattern) { return }; throw }
+    throw "Expected rejection for $Pattern."
+}
+$fixture=@{sha=Get-CandidateSha; branch='release/17.2.1'; tips=0; sent=0; moved=$false}
+$fixture.run=@{head_repository=@{full_name='example/repo'};repository=@{full_name='example/repo'}
+    id=19;path='.github/workflows/release-datasources-batch.yml';head_branch=$fixture.branch
+    event='workflow_dispatch';head_sha=$fixture.sha;status='completed';conclusion='success';run_attempt=1}
+function gh {
+    $global:LASTEXITCODE = 0
+    $command = $args -join ' '
+    switch -Wildcard ($command) {
+        'api */git/ref/heads/*' {
+            $fixture.tips++
+            if ($fixture.moved -and $fixture.tips -gt 1) { return 'b'*40 }
+            return $fixture.sha
+        }
+        'api */dotnetcore.yml/runs?*' {
+            $build = @{id=10;run_attempt=1;head_branch=$fixture.branch;event='push';head_sha=$fixture.sha
+                path='.github/workflows/dotnetcore.yml';status='completed';conclusion='success'}
+            return ConvertTo-Json -InputObject @(@{workflow_runs=@($build)}) -Depth 6
+        }
+        'api */10/jobs?*' {
+            $jobs = @('windows-latest','ubuntu-latest' | ForEach-Object { @{name="Build ($_)";status='completed';conclusion='success'} })
+            return ConvertTo-Json -InputObject @(@{jobs=$jobs}) -Depth 6
+        }
+        'api -X POST */dispatches --input -' {
+            $fixture.sent++
+            $fixture.request = $input | ConvertFrom-Json
+            return '{"workflow_run_id":19}'
+        }
+        'api repos/example/repo/actions/runs/19' { return $fixture.run | ConvertTo-Json -Depth 6 }
+        default { throw "Unexpected GitHub operation $command." }
+    }
+}
+$helper = "$PSScriptRoot/Invoke-ReleaseBatch.ps1"
+$parameters = @{Branch=$fixture.branch;Repository='example/repo';Selection='json'}
+Expect-Blocked { Assert-DispatchIdentity $fixture.sha '' $fixture.branch branch $fixture.sha $false } 'expected_sha'
+Expect-Blocked { Assert-DispatchIdentity $fixture.sha $fixture.sha $fixture.branch tag $fixture.sha $false } 'expected_sha'
+Expect-Blocked { Assert-BatchRun $fixture.run 'example/repo' ('b'*40) $fixture.branch } 'does not match'
+Expect-Blocked { & $helper @parameters -ExpectedSha ('b'*40) -Publish } 'expected_sha'
+Expect-Blocked { & $helper -Repository example/repo -Branch main -Selection json -Publish } 'ineligible'
+$fixture.tips=0
+$fixture.moved=$true
+Expect-Blocked { & $helper @parameters -Publish } 'no longer points'
+if ($fixture.sent) { throw 'Dispatched despite branch movement.' }
+$fixture.moved=$false
+& $helper @parameters
+if ($fixture.sent -ne 1 -or !$fixture.request.inputs.dry_run -or $fixture.request.inputs.expected_sha -cne $fixture.sha) {
+    throw 'The helper failed to dispatch an exact dry run.'
+}
+$fixture.run.conclusion='failure'
+Expect-Blocked { & $helper @parameters -Publish -ResumeRunId 15 } 'concluded failure'
+if ($fixture.sent -ne 2 -or $fixture.request.inputs.dry_run -or $fixture.request.inputs.resume_run_id -ne '15') {
+    throw 'The helper failed to dispatch an explicit recovery.'
+}
+$subset=@(& "$PSScriptRoot/Resolve-BatchRelease.ps1" -Selection 'json,git,json' -Json | ConvertFrom-Json)
+if (($subset.slug -join ',') -cne 'git,json') { throw 'Expected manifest order with duplicate removal.' }
+Write-Host 'Dispatch tests passed.'

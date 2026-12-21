@@ -33,6 +33,7 @@ public class EarlyPatternTests
         {
             var schema = new SeparatedValuesSchema();
             var plan = schema.TryPlanSource("comma", new() { Identity = SourceIdentity.Empty,
+                SourceRuntimeSettings = new Dictionary<string, string> { [SeparatedValuesInferenceOptions.MaximumTimeMillisecondsSettingName] = "1000" },
                 Predicate = new SourcePredicateRegexMatch(new("Name"), "^keep", PatternMatchTimeout), RequiredColumns = [new("Name"), new("Other")] }, path, true, 0);
             var context = RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan.ExecutionPlan,
                 allColumns: [new SchemaColumn("Name", 0, typeof(string)), new SchemaColumn("Other", 1, typeof(string))]);

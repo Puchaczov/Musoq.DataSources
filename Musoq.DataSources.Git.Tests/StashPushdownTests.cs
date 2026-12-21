@@ -172,7 +172,7 @@ public sealed class StashPushdownTests
 
     private sealed class CapturingDiagnosticsSink : ISourceDiagnosticsSink
     {
-        public Dictionary<string, long> Metrics { get; } = new(StringComparer.Ordinal);
+        public System.Collections.Concurrent.ConcurrentDictionary<string, long> Metrics { get; } = new(StringComparer.Ordinal);
 
         public IDisposable Measure(string name, SourceDiagnosticOperation operation) =>
             new CallbackDisposable();
@@ -185,7 +185,7 @@ public sealed class StashPushdownTests
         {
         }
 
-        public void AddMetric(string name, long value) => Metrics[name] = Metrics.GetValueOrDefault(name) + value;
+        public void AddMetric(string name, long value) => Metrics.AddOrUpdate(name, value, (_, current) => current + value);
     }
 
     private sealed class CallbackDisposable : IDisposable

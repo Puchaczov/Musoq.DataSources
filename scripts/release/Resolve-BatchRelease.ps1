@@ -74,7 +74,11 @@ else {
     }
 }
 
-$summaries = @($releases | ForEach-Object { New-DatasourceReleaseSummary -Release $_ })
+$byId = @{}
+foreach ($release in $releases) { $byId[$release.PackageId] = $release }
+$summaries = @(foreach ($package in $packages) {
+    if ($byId.ContainsKey($package.PackageId)) { New-DatasourceReleaseSummary $byId[$package.PackageId] }
+})
 
 if ($Json) {
     ConvertTo-Json -InputObject $summaries -Depth 10 -Compress

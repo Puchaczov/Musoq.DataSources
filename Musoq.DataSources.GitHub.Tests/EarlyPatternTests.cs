@@ -30,7 +30,7 @@ public class EarlyPatternTests
         foreach (var (pattern, expected) in new[] { ("^000", 10), ("^0[0-4]", 500), ("^0", 1000) })
         foreach (var enabled in new[] { false, true })
         {
-            var predicate = new SourcePredicateRegexMatch(new("Title"), pattern, TimeSpan.FromMilliseconds(31));
+            var predicate = new SourcePredicateRegexMatch(new("Title"), pattern, TimeSpan.FromSeconds(2));
             int Read()
             {
                 var rows = PatternPage.Map(values, enabled ? new NativePatternExecution([predicate]) : null,

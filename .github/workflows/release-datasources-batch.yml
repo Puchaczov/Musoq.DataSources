@@ -4,343 +4,118 @@ on:
   workflow_dispatch:
     inputs:
       selection:
-        description: 'All, or comma/newline/space separated slugs, package IDs, suffixes, or exact release tags'
+        description: All, or datasource slugs, IDs, suffixes or exact tags
         required: true
-        default: 'All'
+        default: All
         type: string
-      skip_existing:
-        description: 'Skip releases that already exist on GitHub'
-        required: true
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
+      expected_sha:
+        description: Full qualified release commit (required for publication)
+        type: string
       dry_run:
-        description: 'Dry run: validate, build, pack, and smoke-test without publishing'
-        required: true
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-      fast_track:
-        description: 'Fast track: build, pack, and publish while skipping completed validation and smoke gates'
-        required: true
-        default: 'false'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
+        description: Validate and pack without publishing
+        type: boolean
+        default: true
+      skip_existing:
+        description: Preserve verified existing releases (otherwise fail on existing versions)
+        type: boolean
+        default: true
+      resume_run_id:
+        description: Original batch run ID for exact artifact recovery
+        type: string
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  BATCH_SELECTION: ${{ inputs.selection }}
+  BATCH_EXPECTED_SHA: ${{ inputs.expected_sha }}
+  BATCH_DRY_RUN: ${{ inputs.dry_run }}
+  BATCH_SKIP_EXISTING: ${{ inputs.skip_existing }}
+  BATCH_RESUME: ${{ inputs.resume_run_id }}
 
 jobs:
   validate-pack:
-    name: Validate, build, and pack batch
+    name: Qualify and pack batch
     runs-on: windows-latest
-    timeout-minutes: 90
-    permissions:
-      contents: read
+    timeout-minutes: 120
     outputs:
-      is_dry_run: ${{ steps.batch.outputs.is_dry_run }}
-      release_count: ${{ steps.batch.outputs.release_count }}
-      requires_nuget: ${{ steps.batch.outputs.requires_nuget }}
-      fast_track: ${{ steps.batch.outputs.fast_track }}
-
+      digest: ${{ steps.pack.outputs.digest }}
+      requires_nuget: ${{ steps.pack.outputs.requires_nuget }}
     steps:
-      # actions/checkout@v4.2.2
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 0
-
-      # actions/setup-dotnet@v4.3.1
-      - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: 10.0.x
-
-      - name: Resolve batch release tags
-        id: batch
-        shell: pwsh
-        env:
-          BATCH_SELECTION: ${{ inputs.selection }}
-          BATCH_DRY_RUN: ${{ inputs.dry_run }}
-          BATCH_SKIP_EXISTING: ${{ inputs.skip_existing }}
-          BATCH_FAST_TRACK: ${{ inputs.fast_track }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_API_URL: ${{ github.api_url }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          $summaryJson = ./scripts/release/Resolve-BatchRelease.ps1 -Selection $env:BATCH_SELECTION -Json
-          $selected = @($summaryJson | ConvertFrom-Json)
-
-          if ($selected.Count -eq 0) {
-            throw 'Batch release selection did not resolve any datasource packages.'
-          }
-
-          $headers = @{
-            'User-Agent' = 'musoq-datasource-release'
-            'Accept' = 'application/vnd.github+json'
-            'Authorization' = "Bearer $env:GITHUB_TOKEN"
-          }
-
-          $pending = @()
-          $skipped = @()
-          foreach ($release in $selected) {
-            $tag = [string]$release.tag
-            $encodedTag = [System.Uri]::EscapeDataString($tag)
-            $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/tags/$encodedTag"
-            $exists = $false
-            try {
-              [void](Invoke-RestMethod -Headers $headers -Uri $uri)
-              $exists = $true
-            }
-            catch {
-              if (-not $_.Exception.Response -or $_.Exception.Response.StatusCode.value__ -ne 404) {
-                throw
-              }
-            }
-
-            if ($exists -and $env:BATCH_SKIP_EXISTING -eq 'true') {
-              $skipped += $release
-              continue
-            }
-
-            if ($exists -and $env:BATCH_SKIP_EXISTING -ne 'true') {
-              Write-Host "Release '$tag' already exists and will be republished." -ForegroundColor Yellow
-            }
-
-            $pending += $release
-          }
-
-          New-Item -ItemType Directory -Force -Path .artifacts/release | Out-Null
-          ConvertTo-Json -InputObject $pending -Depth 10 | Set-Content -Path .artifacts/release/release-batch.json -Encoding UTF8
-          ConvertTo-Json -InputObject $skipped -Depth 10 | Set-Content -Path .artifacts/release/skipped-release-batch.json -Encoding UTF8
-          $requiresNuGet = @($pending | Where-Object { $_.publishToNuGet -eq $true }).Count -gt 0
-
-          Write-Host 'Selected releases:'
-          $selected | Format-Table tag, packageId, version, channel, publishToNuGet -AutoSize
-
-          if ($skipped.Count -gt 0) {
-            Write-Host 'Skipped existing releases:'
-            $skipped | Format-Table tag, packageId, version, channel, publishToNuGet -AutoSize
-          }
-
-          if ($pending.Count -eq 0) {
-            throw 'No unpublished datasource releases remain after existing-release filtering.'
-          }
-
-          if (@($pending | Where-Object { -not $_.isPrerelease }).Count -gt 0) {
-            git fetch origin main
-            git merge-base --is-ancestor HEAD origin/main
-            if ($LASTEXITCODE -ne 0) {
-              throw 'Stable datasource releases must point to a commit contained in origin/main.'
-            }
-          }
-
-          "is_dry_run=$env:BATCH_DRY_RUN" >> $env:GITHUB_OUTPUT
-          "release_count=$($pending.Count)" >> $env:GITHUB_OUTPUT
-          "requires_nuget=$($requiresNuGet.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-          "fast_track=$env:BATCH_FAST_TRACK" >> $env:GITHUB_OUTPUT
-
-      - name: Restore
-        run: dotnet restore Musoq.DataSources.sln --nologo
-
+      - run: dotnet restore Musoq.DataSources.sln --nologo
       - name: Validate committed license snapshots
-        if: inputs.fast_track != 'true'
         shell: pwsh
         run: ./scripts/release/Assert-LicenseSnapshots.ps1 -PluginName All -ValidatePackageGraph
-
-      - name: Build
+      - if: inputs.resume_run_id == ''
         run: dotnet build Musoq.DataSources.sln --configuration Release --no-restore --nologo
-
-      - name: Pack release artifacts
+      - name: Require exact branch Build and smoke-test all candidate assets
+        id: pack
         shell: pwsh
         env:
-          BATCH_FAST_TRACK: ${{ inputs.fast_track }}
-        run: |
-          $batch = @(Get-Content .artifacts/release/release-batch.json -Raw | ConvertFrom-Json)
-          foreach ($release in $batch) {
-            $tag = [string]$release.tag
-            $artifactDirectory = Join-Path '.artifacts/release' $tag
-            try {
-              ./scripts/release/Pack-Release.ps1 -Tag $tag -OutputPath $artifactDirectory
-              if ($env:BATCH_FAST_TRACK -ne 'true') {
-                ./scripts/release/Test-ReleaseSmoke.ps1 -Tag $tag -ArtifactDirectory $artifactDirectory
-              }
-              else {
-                Write-Host "Fast track: skipped release smoke test for $tag." -ForegroundColor Yellow
-              }
-            }
-            catch {
-              throw "Batch packaging failed: tag='$tag' package='$($release.packageId)' version='$($release.version)': $($_.Exception.Message)"
-            }
-          }
-
-      - name: Validate embedded license snapshots
-        if: inputs.fast_track != 'true'
-        shell: pwsh
-        run: |
-          $batch = @(Get-Content .artifacts/release/release-batch.json -Raw | ConvertFrom-Json)
-          foreach ($release in $batch) {
-            $tag = [string]$release.tag
-            $artifactDirectory = Join-Path '.artifacts/release' ([string]$release.tag)
-            try {
-              ./scripts/release/Assert-ReleaseLicenseArtifacts.ps1 `
-                -PluginName ([string]$release.packageId) `
-                -AssetsDirectory (Join-Path $artifactDirectory 'plugins') `
-                -ExpectedArchiveCount 4
-            }
-            catch {
-              throw "Batch embedded license validation failed: tag='$tag' package='$($release.packageId)' version='$($release.version)': $($_.Exception.Message)"
-            }
-          }
-
-      # actions/upload-artifact@v4.6.2
-      - name: Upload batch release artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release/Invoke-BatchStage.ps1 -Stage Prepare
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: datasource-batch-release-artifacts
-          path: .artifacts/release/**
+          name: datasource-batch-${{ github.run_attempt }}
+          path: .artifacts/release/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
   publish:
-    name: Publish batch releases and plugin registry
     needs: validate-pack
-    if: needs.validate-pack.outputs.is_dry_run == 'false'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.dry_run == false && inputs.expected_sha == github.sha
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     environment: nuget-production
     permissions:
+      actions: read
       contents: write
       id-token: write
     concurrency:
       group: plugin-registry
       cancel-in-progress: false
-
     steps:
-      # actions/checkout@v4.2.2
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 0
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: 10.0.x
-
-      # actions/download-artifact@v4.3.0
-      - name: Download batch release artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: datasource-batch-release-artifacts
+          name: datasource-batch-${{ github.run_attempt }}
           path: .artifacts/release
-
-      - name: Validate existing release tags
-        shell: pwsh
-        env:
-          TARGET_SHA: ${{ github.sha }}
-        run: |
-          $batch = @(Get-Content .artifacts/release/release-batch.json -Raw | ConvertFrom-Json)
-          foreach ($release in $batch) {
-            $tag = [string]$release.tag
-            $remoteTag = git ls-remote --tags origin "refs/tags/$tag"
-            if ($LASTEXITCODE -ne 0) {
-              throw "Failed to inspect remote tag '$tag'."
-            }
-
-            if ([string]::IsNullOrWhiteSpace($remoteTag)) {
-              Write-Host "Release tag '$tag' does not exist yet; GitHub release creation will create it at $env:TARGET_SHA."
-              continue
-            }
-
-            $remoteSha = ($remoteTag -split "`t")[0]
-            if ($remoteSha -ne $env:TARGET_SHA) {
-              throw "Remote tag '$tag' points to '$remoteSha', not current workflow commit '$env:TARGET_SHA'."
-            }
-
-            Write-Host "Release tag '$tag' already points to current workflow commit."
-          }
-
-      - name: Select NuGet credentials
+      - name: NuGet Trusted Publishing
         if: needs.validate-pack.outputs.requires_nuget == 'true'
-        id: nuget-credentials
-        shell: pwsh
-        env:
-          NUGET_USER: ${{ secrets.NUGET_USER }}
-          NUGET_MUSOQ_KEY: ${{ secrets.NUGET_MUSOQ_KEY }}
-        run: |
-          $useTrustedPublishing = -not [string]::IsNullOrWhiteSpace($env:NUGET_USER)
-          $hasApiKey = -not [string]::IsNullOrWhiteSpace($env:NUGET_MUSOQ_KEY)
-
-          if (-not $useTrustedPublishing -and -not $hasApiKey) {
-            throw 'Configure NUGET_USER for NuGet Trusted Publishing or NUGET_MUSOQ_KEY for API-key publishing.'
-          }
-
-          "use_trusted_publishing=$($useTrustedPublishing.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-
-      # NuGet/login@v1
-      - name: NuGet login with Trusted Publishing
-        if: needs.validate-pack.outputs.requires_nuget == 'true' && steps.nuget-credentials.outputs.use_trusted_publishing == 'true'
         id: nuget-login
         continue-on-error: true
         uses: NuGet/login@ebc737b6fc418a6ca0073cf116ec8dc156d8b81e
         with:
           user: ${{ secrets.NUGET_USER }}
-
-      - name: Publish batch release artifacts
+      - name: Recheck qualification, publish and verify one registry update
         shell: pwsh
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_SHA: ${{ github.sha }}
-          BATCH_FAST_TRACK: ${{ needs.validate-pack.outputs.fast_track }}
+          GH_TOKEN: ${{ github.token }}
+          BATCH_DIGEST: ${{ needs.validate-pack.outputs.digest }}
           TRUSTED_NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-          NUGET_MUSOQ_KEY: ${{ secrets.NUGET_MUSOQ_KEY }}
-        run: |
-          New-Item -ItemType Directory -Force -Path published | Out-Null
-
-          $batch = @(Get-Content .artifacts/release/release-batch.json -Raw | ConvertFrom-Json)
-          $publishedPlugins = @()
-
-          foreach ($release in $batch) {
-            $tag = [string]$release.tag
-            $metadataPath = Join-Path 'published' "$tag.json"
-            $artifactDirectory = Join-Path '.artifacts/release' $tag
-
-            $publishParameters = @{
-              Tag = $tag
-              Repository = "${{ github.repository }}"
-              ArtifactDirectory = $artifactDirectory
-              OutputMetadataPath = $metadataPath
-              TargetCommitish = $env:TARGET_SHA
-            }
-            if ($env:BATCH_FAST_TRACK -eq 'true') {
-              $publishParameters.SkipSmokeTest = $true
-            }
-
-            try {
-              & ./scripts/release/Publish-Release.ps1 @publishParameters
-            }
-            catch {
-              throw "Batch publication failed: tag='$tag' package='$($release.packageId)' version='$($release.version)': $($_.Exception.Message)"
-            }
-
-            $publishedPlugins += @(Get-Content $metadataPath -Raw | ConvertFrom-Json)
-          }
-
-          ConvertTo-Json -InputObject $publishedPlugins -Depth 10 | Set-Content -Path published-plugins.json -Encoding UTF8
-
-      - name: Update plugin registry once
-        shell: pwsh
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          ./scripts/Update-PluginRegistry.ps1 `
-            -Repository "${{ github.repository }}" `
-            -PublishedMetadataPath published-plugins.json
+          NUGET_MUSOQ_KEY: ${{ needs.validate-pack.outputs.requires_nuget == 'true' && secrets.NUGET_MUSOQ_KEY || '' }}
+        run: ./scripts/release/Invoke-BatchStage.ps1 -Stage Publish
+      - name: Retain publication receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: publication-receipt-${{ github.run_attempt }}
+          path: .artifacts/verification/publication-*.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 1

@@ -2,6 +2,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 . "$PSScriptRoot/../common/Plugin-Config.ps1"
+. "$PSScriptRoot/Release.Bundle.ps1"
 
 $script:ReleasePackageRegistryPath = Join-Path $PSScriptRoot "packages.json"
 
@@ -153,7 +154,7 @@ function Get-MsBuildProperty {
         [string]$PropertyName
     )
 
-    $output = & dotnet msbuild $ProjectPath "-getProperty:$PropertyName" -nologo -v:quiet 2>&1
+    $output = & dotnet msbuild $ProjectPath "-getProperty:$PropertyName" -nologo "-v:quiet" 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Failed to evaluate MSBuild property '$PropertyName'. $($output -join [Environment]::NewLine)"
     }

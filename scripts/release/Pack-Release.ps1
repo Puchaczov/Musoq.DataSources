@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory=$true)]
     [string]$Tag,
-    [string]$OutputPath = ".artifacts/release"
+    [string]$OutputPath = ".artifacts/release",
+    [switch]$NoRestore
 )
 
 . (Join-Path $PSScriptRoot "Release.Common.ps1")
@@ -69,7 +70,7 @@ Write-Host "Packing plugin zips for $($release.PackageId)" -ForegroundColor Cyan
 $packPluginScript = Join-Path $repositoryRoot "scripts/Pack-Plugin.ps1"
 Set-StrictMode -Off
 try {
-    & $packPluginScript -PluginName $release.PackageId -OutputDirectory $pluginOutputPath
+    & $packPluginScript -PluginName $release.PackageId -OutputDirectory $pluginOutputPath -NoRestore:$NoRestore
     if ($LASTEXITCODE -ne 0) {
         throw "Plugin zip packing failed for $($release.PackageId)."
     }
@@ -105,7 +106,8 @@ $pluginReleaseMetadata = New-MusoqPluginReleaseMetadata `
     -PluginName $release.PackageId `
     -Version $release.Version `
     -ReleaseTag $release.Tag `
-    -ArtifactPaths $pluginArtifactPaths
+    -ArtifactPaths $pluginArtifactPaths `
+    -Catalog @{shortName=$release.ShortName; description=$release.Description; tags=@($release.Tags)}
 Write-MusoqImmutablePluginReleaseMetadata -Metadata $pluginReleaseMetadata -Path $pluginReleaseMetadataPath
 
 $manifest = [PSCustomObject]@{
@@ -115,12 +117,11 @@ $manifest = [PSCustomObject]@{
     isPrerelease = $release.IsPrerelease
     packageId = $release.PackageId
     slug = $release.Slug
-    nupkg = $nupkgPath
-    snupkg = $snupkgPath
-    pluginArtifacts = @($pluginArtifacts)
+    commit = Get-CandidateSha
+    publishToNuGet = $release.PublishToNuGet
+    files = @(Get-AssetRecords $resolvedOutputPath $release)
     pluginArtifactIntegrity = $pluginReleaseMetadata.artifacts
     runtimeCompatibility = $pluginReleaseMetadata.runtimeCompatibility
-    pluginReleaseMetadata = $pluginReleaseMetadataPath
 }
 
 $manifestPath = Join-Path $resolvedOutputPath "release-artifacts.json"

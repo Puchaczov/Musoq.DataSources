@@ -153,7 +153,7 @@ public sealed class SearchCompletionContractTests : SearchContractTestBase
             Assert.AreEqual(2, result.Value<int>(0, 0));
             Assert.IsFalse(result.Value<bool>(0, 1));
             Assert.IsFalse(result.Value<bool>(0, 2));
-            StringAssert.EndsWith(result.Value<string>(0, 3), "nested\\child.txt");
+            StringAssert.EndsWith(result.Value<string>(0, 3), System.IO.Path.Combine("nested", "child.txt"));
         });
     }
 
@@ -186,7 +186,7 @@ public sealed class SearchCompletionContractTests : SearchContractTestBase
             Assert.AreEqual(2, result.Value<int>(0, 0));
             Assert.IsFalse(result.Value<bool>(0, 1));
             Assert.IsFalse(result.Value<bool>(0, 2));
-            StringAssert.EndsWith(result.Value<string>(0, 3), "nested\\child.txt");
+            StringAssert.EndsWith(result.Value<string>(0, 3), System.IO.Path.Combine("nested", "child.txt"));
         });
     }
 

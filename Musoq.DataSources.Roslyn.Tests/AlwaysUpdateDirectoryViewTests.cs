@@ -16,7 +16,7 @@ public class AlwaysUpdateDirectoryViewTests
     [TestInitialize]
     public void Initialize()
     {
-        _testDirectory = Path.Combine("C:", "MockDir", Guid.NewGuid().ToString());
+        _testDirectory = Path.Combine(Path.GetTempPath(), "MockDir", Guid.NewGuid().ToString());
         _mockFileSystem = new MockFileSystem();
         _mockFileWatcher = new MockFileWatcher();
     }

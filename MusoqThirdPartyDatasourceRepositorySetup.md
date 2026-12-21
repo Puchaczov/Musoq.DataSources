@@ -34,27 +34,34 @@ Supported versions are SemVer without build metadata:
 
 Use the channel spelling `alpha`, `beta`, `rc`, or stable with no suffix. `alfa` is not a supported channel token.
 
-## Files To Copy
+## Files to copy and adapt
 
-Copy these files and directories as a set:
+Copy the producer scripts, supporting tools and workflows together.
 
 ```text
 scripts/common
 scripts/release
 scripts/Pack-Plugin.ps1
 scripts/Update-PluginRegistry.ps1
-.github/workflows/release-datasource.yml
+scripts/Restore-PluginTooling.ps1
+scripts/Test-PluginReleaseScripts.ps1
+scripts/Test-DiagnosticArtifacts.ps1
+.config/dotnet-tools.json
+tools/dotnet/LicenseGatherer
+LinksManual.json
+.github/workflows/dotnetcore.yml
 .github/workflows/release-datasources-batch.yml
-```
-
-Optional but recommended:
-
-```text
 .github/workflows/rollback-release.yml
 .github/workflows/validate-plugin-packages.yml
 ```
 
-Do not copy retired split-release scripts. The unified tag-driven workflow is the production path for datasource plugins. NuGet-only helper packages that do not implement a datasource schema are not handled by this flow yet; publish them with a separate future NuGet-only process.
+Adjust the solution name in the workflows and `Get-SolutionRoot` in
+`scripts/common/Plugin-Config.ps1`. Adapt the sample package names, solution
+tests, diagnostic checks, license inputs and compatibility assertions to your
+projects. Keep the two Build job names in sync with
+`scripts/release/Qualification.ps1`. Keep NuGet-only helpers outside the
+plugin manifest. Review [activation and recovery](scripts/release/README.md)
+before enabling production access.
 
 ## Committed License Snapshots
 
@@ -89,6 +96,8 @@ Update `scripts/release/packages.json` after copying the scripts. It must contai
     {
       "slug": "weather",
       "packageId": "Musoq.DataSources.Weather",
+      "version": "1.2.3-alpha.1",
+      "publishToNuGet": true,
       "projectPath": "Musoq.DataSources.Weather/Musoq.DataSources.Weather.csproj"
     }
   ]
@@ -99,16 +108,14 @@ The validation script rejects tags for projects that are not listed here.
 
 ## GitHub Inputs
 
-The release scripts require the repository name in `owner/repo` format. In GitHub Actions, pass:
-
-```powershell
--Repository "${{ github.repository }}"
-```
-
-Production release permissions:
+The workflow takes the repository identity from `GITHUB_REPOSITORY`.
+For local dispatch always supply `-Repository owner/repo`. Grant preparation
+`contents: read` and `actions: read`. Grant only the protected publication job
+the following permissions.
 
 ```yaml
 permissions:
+  actions: read
   contents: write
   id-token: write
 ```
@@ -150,37 +157,31 @@ Release tags are path-safe and include the exact version:
 1.2.3-alpha.1-Musoq.DataSources.Weather
 ```
 
-## Production Release
+## Dispatch a release
 
-The only production release command for a datasource is a tag push:
-
-```powershell
-git tag 9.0.0-alpha.1-Musoq.DataSources.Json
-git push origin 9.0.0-alpha.1-Musoq.DataSources.Json
-```
-
-One tag releases one datasource: `.nupkg`, `.snupkg`, all runtime plugin zips, GitHub release assets, and a registry update. The tag version must match the target project `<Version>` exactly.
-
-Multiple datasource tags can point to the same commit:
+Push the candidate to a `release/<semver>` branch. Use `main` only for an
+alpha-only selection. Use the same checkout to preview the package and
+dispatch a hosted dry run. Replace `owner/repo` with your repository.
 
 ```powershell
-git tag 1.2.3-alpha.1-Musoq.DataSources.Weather
-git tag 2.0.0-alpha.1-Musoq.DataSources.Inventory
-git push origin 1.2.3-alpha.1-Musoq.DataSources.Weather 2.0.0-alpha.1-Musoq.DataSources.Inventory
+$sha = git rev-parse HEAD
+./scripts/release/Resolve-BatchRelease.ps1 -Selection weather -Json
+./scripts/release/Invoke-ReleaseBatch.ps1 -Repository owner/repo -Selection weather -ExpectedSha $sha -DryRun
 ```
 
-Pushing multiple tags starts one workflow run per tag. For larger coordinated releases, use the manual `release-datasources-batch.yml` workflow instead. It accepts `All` or a comma/newline/space separated list of datasource slugs, package IDs, suffixes, or exact release tags. The batch workflow restores and builds once, then packs and publishes each selected datasource, and updates `plugin-registry.json` once at the end. Solution tests are supplied by the branch `Build` workflow.
+Require successful Windows and Ubuntu push builds on that branch at the
+exact commit. Inspect the dry run, then publish the same selection when
+approved.
 
-Batch workflow examples:
-
-```text
-All
-json,git,os
-Musoq.DataSources.Json Musoq.DataSources.Git
-9.0.0-alpha.2-Musoq.DataSources.Json
+```powershell
+./scripts/release/Invoke-ReleaseBatch.ps1 -Repository owner/repo -Selection weather -ExpectedSha $sha -Publish
 ```
 
-The batch workflow defaults to dry-run mode and skips GitHub releases that already exist. It creates GitHub release tags through the release API at the workflow commit instead of pushing git tags, so it does not trigger the single-tag release workflow for every datasource.
+The workflow creates tags during publication. Use a quoted comma-separated
+list to release several packages, or `All` for the branch catalog. Both
+NuGet files remain GitHub assets even when `publishToNuGet` is false.
+Follow the [verification and recovery instructions](scripts/release/README.md)
+to check the receipt or resume an interrupted batch.
 
 ## Rollback
 
@@ -189,16 +190,16 @@ Rollback is explicit and tag-scoped. The workflow first validates in dry-run mod
 Local dry run:
 
 ```powershell
-.\scripts\release\Rollback-Release.ps1 -Tag 9.0.0-alpha.1-Musoq.DataSources.Json -Repository owner/repo
+.\scripts\release\Rollback-Release.ps1 -Tag 1.2.3-alpha.1-Musoq.DataSources.Weather -Repository owner/repo
 ```
 
 Local apply:
 
 ```powershell
-.\scripts\release\Rollback-Release.ps1 -Tag 9.0.0-alpha.1-Musoq.DataSources.Json -Repository owner/repo -Apply
+.\scripts\release\Rollback-Release.ps1 -Tag 1.2.3-alpha.1-Musoq.DataSources.Weather -Repository owner/repo -Apply
 ```
 
-Rollback deletes the GitHub release for that exact tag and regenerates `plugin-registry.json` from the remaining releases. It does not delete the git tag.
+Rollback deletes the GitHub release for that exact tag and regenerates `plugin-registry.json` from the remaining releases. The Git tag and any NuGet publication remain.
 
 ## Registry URL
 
@@ -218,9 +219,9 @@ Before publishing:
 dotnet restore --nologo
 dotnet build -c Release --no-restore
 dotnet test -c Release --no-build
-.\scripts\release\Validate-Release.ps1 -Tag 9.0.0-alpha.1-Musoq.DataSources.Json
-.\scripts\release\Pack-Release.ps1 -Tag 9.0.0-alpha.1-Musoq.DataSources.Json -OutputPath .artifacts/release
-.\scripts\release\Test-ReleaseSmoke.ps1 -Tag 9.0.0-alpha.1-Musoq.DataSources.Json -ArtifactDirectory .artifacts/release
+.\scripts\release\Validate-Release.ps1 -Tag 1.2.3-alpha.1-Musoq.DataSources.Weather
+.\scripts\release\Pack-Release.ps1 -Tag 1.2.3-alpha.1-Musoq.DataSources.Weather -OutputPath .artifacts/release
+.\scripts\release\Test-ReleaseSmoke.ps1 -Tag 1.2.3-alpha.1-Musoq.DataSources.Weather -ArtifactDirectory .artifacts/release
 ```
 
 Then inspect one generated zip:

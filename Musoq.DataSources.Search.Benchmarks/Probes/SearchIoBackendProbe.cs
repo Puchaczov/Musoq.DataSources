@@ -99,6 +99,10 @@ public static class SearchIoBackendProbe
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                // A truncation by a probe callback can invalidate mapped pages on Unix.
+                if (backend == SearchIoBackend.MemoryMapped && (afterOpen != null || afterRead != null)
+                    && CaptureFingerprint(path) != before)
+                    return CreateResult(backend, SearchIoReadStatus.MutationDetected, bytesRead, hash, null);
                 var read = stream!.Read(buffer, 0, buffer.Length);
                 if (read == 0)
                     break;

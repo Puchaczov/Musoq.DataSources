@@ -36,7 +36,7 @@ public class ImagesTests
     [TestMethod]
     public void WhenImagePointed_ShouldReturnItsMetadata()
     {
-        var query = "select FullName, DirectoryName, TagName, Description from os.metadata('./Images/IMG_2426.JPG') f";
+        var query = "select FullName, DirectoryName, TagName, Description from os.metadata('./Images/IMG_2426.jpg') f";
 
         var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
@@ -63,7 +63,7 @@ public class ImagesTests
     }
 
     private sealed class ImageMetadataSource(CancellationToken cancellationToken)
-        : MetadataSource(Path.GetFullPath("./Images"), "IMG_2426.JPG", false, PathType.DirectoryOrFile, true,
+        : MetadataSource(Path.GetFullPath("./Images"), "IMG_2426.jpg", false, PathType.DirectoryOrFile, true,
             RuntimeV2TestContexts.CreateExecutionContext(cancellationToken))
     {
         public Task WriteTo(IChunkWriter<MetadataEntity> writer) => CollectChunksAsync(writer, writer.CancellationToken);

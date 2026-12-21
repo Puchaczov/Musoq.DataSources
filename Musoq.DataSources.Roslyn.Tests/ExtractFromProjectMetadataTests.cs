@@ -42,7 +42,7 @@ public class ExtractFromProjectMetadataTests
 
         scenario
             .WhenLookingForPhysicalNuget()
-            .ThenReturnFromFilePath("./Files/NugetPackages/Newtonsoft.Json.13.0.1.nupkg");
+            .ThenReturnFromFilePath("./Files/NugetPackages/newtonsoft.json.13.0.1.nupkg");
 
         scenario
             .WhenRequesting("https://raw.githubusercontent.com/JamesNK/Newtonsoft.Json/refs/heads/master/LICENSE.md")
@@ -50,7 +50,7 @@ public class ExtractFromProjectMetadataTests
 
         scenario
             .WhenRequesting("https://www.nuget.org/packages/Newtonsoft.Json/13.0.1")
-            .ThenReturnRequestContentFromFile("./Files/HtmlPages/Newtonsoft.Json.13.0.1.html");
+            .ThenReturnRequestContentFromFile("./Files/HtmlPages/newtonsoft.json.13.0.1.html");
 
         scenario
             .WhenRequestingLicensesNames()

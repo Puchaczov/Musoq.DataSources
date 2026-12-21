@@ -3,10 +3,14 @@ param(
     [string]$Repository,
     [string]$PublishedMetadataPath = "",
     [array]$PublishedPlugins = @(),
-    [switch]$RegenerateFromReleases
+    [switch]$RegenerateFromReleases,
+    [string]$RemovedTag
 )
 
 $ErrorActionPreference = "Stop"
+Set-StrictMode -Off
+if ($RemovedTag -and !$RegenerateFromReleases) { throw 'Removal requires rollback regeneration.' }
+$descriptions = @{}
 
 . "$PSScriptRoot/common/Plugin-Config.ps1"
 . "$PSScriptRoot/common/RegistryPolicy.ps1"
@@ -194,18 +198,6 @@ function Get-PluginDataFromRelease {
     $pluginName = $parsedTag.PluginName
     $version = $parsedTag.Version
 
-    $projects = Get-PluginProjects -PluginName $pluginName
-    if ($projects.Count -eq 0) {
-        return $null
-    }
-
-    try {
-        $metadata = Get-ProjectMetadata -Project $projects[0]
-    }
-    catch {
-        return $null
-    }
-
     $releaseInfoJson = gh release view $ReleaseTag --repo $Repository --json createdAt,assets 2>$null
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($releaseInfoJson)) {
         return $null
@@ -219,9 +211,7 @@ function Get-PluginDataFromRelease {
 
     $pluginData = @{
         Name = $pluginName
-        ShortName = $metadata.ShortName
-        Description = $metadata.Description
-        Tags = $metadata.Tags
+        ShortName = Get-ShortName $pluginName
         Version = $version
         ReleaseTag = $ReleaseTag
         ReleaseDate = $releaseDate
@@ -233,8 +223,7 @@ function Get-PluginDataFromRelease {
         return $pluginData
     }
     if ($releaseMetadataAssets.Count -ne 1) {
-        Write-Warning "Release '$ReleaseTag' has duplicate plugin release metadata assets and will remain legacy-only."
-        return $pluginData
+        throw "Duplicate metadata on $ReleaseTag."
     }
 
     $metadataDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "plugin-release-metadata-$([guid]::NewGuid().ToString('N'))"
@@ -245,26 +234,16 @@ function Get-PluginDataFromRelease {
             --pattern $script:MusoqPluginReleaseMetadataFileName `
             --dir $metadataDirectory 2>$null
         if ($LASTEXITCODE -ne 0) {
-            Write-Warning "Could not download plugin release metadata for '$ReleaseTag'; entry will remain legacy-only."
-            return $pluginData
+            throw "Could not download metadata for $ReleaseTag."
         }
-
-        $metadataPath = Join-Path $metadataDirectory $script:MusoqPluginReleaseMetadataFileName
-        try {
-            $releaseMetadata = Read-MusoqPluginReleaseMetadata -Path $metadataPath
-        }
-        catch {
-            Write-Warning "Invalid plugin release metadata for '$ReleaseTag'; entry will remain legacy-only. $_"
-            return $pluginData
-        }
-
+        $releaseMetadata = Read-MusoqPluginReleaseMetadata -Path (Join-Path $metadataDirectory $script:MusoqPluginReleaseMetadataFileName)
         if ($releaseMetadata.plugin -ne $pluginName -or
             $releaseMetadata.version -ne $version -or
             $releaseMetadata.releaseTag -ne $ReleaseTag) {
-            Write-Warning "Plugin release metadata identity does not match '$ReleaseTag'; entry will remain legacy-only."
-            return $pluginData
+            throw "Metadata identity differs for $ReleaseTag."
         }
-
+        $catalog = Get-ReleaseCatalogFields $releaseMetadata
+        if ($catalog -and !$descriptions.ContainsKey($ReleaseTag)) { $descriptions[$ReleaseTag] = $catalog }
         $pluginData.RuntimeCompatibility = $releaseMetadata.runtimeCompatibility
         $pluginData.ArtifactIntegrity = $releaseMetadata.artifacts
         return $pluginData
@@ -369,13 +348,6 @@ function New-RegistryPluginEntry {
         [hashtable]$VersionEntries
     )
 
-    $projects = Get-PluginProjects -PluginName $PluginName
-    if ($projects.Count -eq 0) {
-        Write-Warning "Skipping '$PluginName' because no matching project exists in this repository"
-        return $null
-    }
-
-    $metadata = Get-ProjectMetadata -Project $projects[0]
     $projection = Get-MusoqPluginRegistryProjection -Versions $VersionEntries
     if (-not $projection) {
         return $null
@@ -383,12 +355,22 @@ function New-RegistryPluginEntry {
 
     $latestVersion = $projection.LatestVersion
     $latestInfo = $VersionEntries[$latestVersion]
+    $tag = $latestInfo.releaseTag
+    $metadata = $descriptions[$tag]
+    if (!$metadata) {
+        # Legacy assets predate embedded catalog fields. Read data only, never execute a tagged project.
+        $project = Join-Path $tempDir "$PluginName.csproj"
+        $xml = gh api "repos/$Repository/contents/$PluginName/$PluginName.csproj?ref=$tag" -H "Accept: application/vnd.github.raw+json"
+        if ($LASTEXITCODE -or !$xml) { throw "Cannot resolve legacy catalog fields for $tag." }
+        $xml | Set-Content -LiteralPath $project
+        $metadata = Get-ProjectMetadata -Project (Get-Item -LiteralPath $project)
+    }
 
     return @{
         name = $PluginName
-        shortName = $metadata.ShortName
-        description = $metadata.Description
-        tags = @($metadata.Tags)
+        shortName = $metadata.shortName
+        description = $metadata.description
+        tags = @($metadata.tags)
         latestVersion = $latestVersion
         releaseTag = $latestInfo.releaseTag
         releaseDate = $latestInfo.releaseDate
@@ -399,13 +381,47 @@ function New-RegistryPluginEntry {
     }
 }
 
+function Assert-CatalogPreserved {
+    param($Before, $After, $Policy, $RollbackTag)
+    foreach ($plugin in $Before.plugins) {
+        if ($Policy[$plugin.name].withdrawn -or ($RollbackTag -and $plugin.releaseTag -ceq $RollbackTag)) { continue }
+        if ($After.plugins.name -cnotcontains $plugin.name) { throw "Lost plugin $($plugin.name)." }
+    }
+    foreach ($name in $Before.versionHistory.Keys) {
+        if ($Policy[$name].withdrawn) { continue }
+        foreach ($version in $Before.versionHistory[$name].Keys) {
+            $old = $Before.versionHistory[$name][$version]
+            if ($RollbackTag -and $old.releaseTag -ceq $RollbackTag) { continue }
+            if (!$After.versionHistory[$name]) { throw "Lost history for $name." }
+            $new = $After.versionHistory[$name][$version]
+            if (!$new -or $new.releaseTag -cne $old.releaseTag) { throw "Lost history for $name $version." }
+            if ($old.runtimeCompatibility -and (!$new.runtimeCompatibility -or
+                !(Test-MusoqCompatibilityEqual -Left $old.runtimeCompatibility -Right $new.runtimeCompatibility))) {
+                throw "Changed compatibility for $name $version."
+            }
+            if ($old.artifacts) {
+                foreach ($rid in $script:MusoqRequiredArtifactPlatforms) {
+                    foreach ($key in 'fileName','sizeBytes','md5','sha256') {
+                        if (!$new.artifacts -or $old.artifacts[$rid][$key] -cne $new.artifacts.$rid.$key) {
+                            throw "Changed artifact $rid for $name $version."
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 function Rebuild-RegistryPlugins {
-    param([hashtable]$Registry, [hashtable]$Policy)
+    param([hashtable]$Registry, [hashtable]$Policy, $Before, [array]$SelectedNames)
 
     Set-MusoqRegistryPolicy -Registry $Registry -Policy $Policy
 
     $plugins = @()
     foreach ($pluginName in @($Registry.versionHistory.Keys | Sort-Object)) {
+        # A legacy registry may retain versions of retired plugins outside the installable catalog.
+        if ($Before.versionHistory.ContainsKey($pluginName) -and $Before.plugins.name -notcontains $pluginName -and
+            $SelectedNames -notcontains $pluginName) { continue }
         $entry = New-RegistryPluginEntry -PluginName $pluginName -VersionEntries $Registry.versionHistory[$pluginName]
         if ($entry) {
             $entry.experimental = [bool]$Policy[$pluginName].experimental
@@ -450,7 +466,7 @@ foreach ($plugin in $PublishedPlugins) {
     if ($validation.IsValid) {
         $validatedPlugins += $plugin
     } else {
-        Write-Warning "Skipping invalid plugin data for '$(Get-Field -Object $plugin -Name "Name")': $($validation.Errors -join ', ')"
+        throw "Invalid plugin data for '$(Get-Field -Object $plugin -Name "Name")': $($validation.Errors -join ', ')"
     }
 }
 $PublishedPlugins = $validatedPlugins
@@ -471,37 +487,29 @@ try {
     $localRegistryPath = Join-Path $tempDir $registryFile
 
     $registryReleaseExists = $false
-    gh release view $registryTag --repo $Repository 1>$null 2>$null
+    $lookup = gh api "repos/$Repository/releases/tags/$registryTag" --include 2>&1
     if ($LASTEXITCODE -eq 0) { $registryReleaseExists = $true }
+    elseif (($lookup -join ' ') -notmatch 'HTTP/\S+ 404\b') { throw 'Cannot determine registry existence.' }
 
     $registry = $null
     if ($registryReleaseExists) {
         Write-Host "  Downloading existing registry..." -ForegroundColor Gray
         Push-Location $tempDir
-        gh release download $registryTag --pattern $registryFile --repo $Repository 2>$null
-        Pop-Location
-
-        if (Test-Path $localRegistryPath) {
-            $downloadedFileSize = (Get-Item $localRegistryPath).Length
-            if ($downloadedFileSize -gt 50MB) {
-                Write-Warning "Downloaded registry file is suspiciously large. Creating fresh registry."
-            } elseif ($downloadedFileSize -eq 0) {
-                Write-Warning "Downloaded registry file is empty. Creating fresh registry."
-            } else {
-                try {
-                    $registry = (Get-Content $localRegistryPath -Raw) | ConvertFrom-Json -AsHashtable
-                    Write-Host "  Loaded existing registry with $($registry.plugins.Count) plugin(s)" -ForegroundColor Gray
-                }
-                catch {
-                    Write-Warning "Failed to parse existing registry JSON: $($_.Exception.Message). Creating fresh registry."
-                }
-            }
+        try {
+            gh release download $registryTag --pattern $registryFile --repo $Repository
+            if ($LASTEXITCODE -or (Get-Item $localRegistryPath).Length -gt 50MB) { throw 'Cannot load registry safely.' }
         }
-    }
-
-    if (-not $registry -or -not (Test-RegistryStructure -Registry $registry)) {
-        Write-Host "  Creating new registry..." -ForegroundColor Gray
+        finally { Pop-Location }
+        $raw = Get-Content -LiteralPath $localRegistryPath -Raw
+        $registry = $raw | ConvertFrom-Json -AsHashtable
+        if (!(Test-RegistryStructure $registry) -or $registry.versionHistory -isnot [hashtable]) {
+            throw 'Invalid registry. Refusing to replace existing catalog.'
+        }
+        $previousCatalog = $raw | ConvertFrom-Json -AsHashtable
+        foreach ($plugin in $previousCatalog.plugins) { $descriptions[$plugin.releaseTag] = $plugin }
+    } else {
         $registry = New-EmptyRegistry -Repository $Repository
+        $previousCatalog = New-EmptyRegistry -Repository $Repository
     }
 
     $registry.schemaVersion = "1.2"
@@ -531,14 +539,12 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Cannot enumerate release history for $Repository." }
         if ($tags) {
             foreach ($tag in $tags) {
-                if ($tag -eq $registryTag) {
+                if ($tag -eq $registryTag -or !(ConvertFrom-MusoqPluginReleaseTag $tag)) {
                     continue
                 }
 
                 $pluginFromRelease = Get-PluginDataFromRelease -ReleaseTag $tag -Repository $Repository
-                if (-not $pluginFromRelease) {
-                    continue
-                }
+                if (!$pluginFromRelease) { throw "Cannot read $tag." }
 
                 $validation = Test-ValidPluginData -Plugin $pluginFromRelease
                 if (-not $validation.IsValid) {
@@ -564,15 +570,10 @@ try {
         $releaseTag = Get-Field -Object $plugin -Name "ReleaseTag"
         $pluginFromRelease = Get-PluginDataFromRelease -ReleaseTag $releaseTag -Repository $Repository
         if (-not $pluginFromRelease) {
-            Write-Warning "Skipping '$releaseTag' because authoritative GitHub release metadata could not be read."
-            continue
+            throw "Cannot read selected release $releaseTag."
         }
-
         $validation = Test-ValidPluginData -Plugin $pluginFromRelease
-        if (-not $validation.IsValid) {
-            Write-Warning "Skipping invalid authoritative release '$releaseTag': $($validation.Errors -join ', ')"
-            continue
-        }
+        if (!$validation.IsValid) { throw "Invalid release $releaseTag." }
 
         $pluginName = $pluginFromRelease.Name
         $version = $pluginFromRelease.Version
@@ -590,7 +591,9 @@ try {
             -ArtifactIntegrity $pluginFromRelease.ArtifactIntegrity
     }
 
-    Rebuild-RegistryPlugins -Registry $registry -Policy $policy
+    $selectedNames = @($PublishedPlugins | ForEach-Object { Get-Field $_ 'Name' })
+    Rebuild-RegistryPlugins -Registry $registry -Policy $policy -Before $previousCatalog -SelectedNames $selectedNames
+    Assert-CatalogPreserved $previousCatalog $registry $policy $RemovedTag
     $registry.lastUpdated = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", [System.Globalization.CultureInfo]::InvariantCulture)
 
     if ($registry.plugins.Count -gt 1000) {

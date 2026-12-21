@@ -726,29 +726,20 @@ function Test-PluginLicenseSnapshotPackagingContracts {
     }
 }
 
-function Test-RoslynReleaseWorkflowGates {
-    $workflowPath = Join-Path $PSScriptRoot "../.github/workflows/release-datasource.yml"
-    $workflow = Get-Content -LiteralPath $workflowPath -Raw
-
-    Assert-True ($workflow -match 'dotnet build \$env:RELEASE_PROJECT_PATH') "Datasource releases should build the selected datasource before packaging."
-    Assert-True ($workflow -notmatch 'dotnet test') "Datasource releases should rely on the branch Build workflow for solution tests."
-    Assert-True ($workflow -notmatch 'release_(command_line_)?test_project_path') "Datasource releases should not carry redundant test-project plumbing."
-    Assert-True ($workflow -match '\./scripts/Test-PluginReleaseScripts\.ps1') "Datasource releases should execute release-script tests."
-    Assert-True ($workflow -match 'Pack four-RID release artifacts') "Datasource releases should identify four-RID packaging as a required gate."
-    Assert-True ($workflow -match 'Smoke test four-RID release artifacts') "Datasource releases should identify four-RID smoke verification as a required gate."
-    Assert-True ($workflow -match 'publish_to_nuget') "Datasource releases should expose the package NuGet publication policy."
-    Assert-True ($workflow -match "needs\.validate-pack\.outputs\.publish_to_nuget == 'true'") "Datasource releases should condition NuGet credentials on the package policy."
-
-    $batchWorkflowPath = Join-Path $PSScriptRoot "../.github/workflows/release-datasources-batch.yml"
-    $batchWorkflow = Get-Content -LiteralPath $batchWorkflowPath -Raw
-    Assert-True ($batchWorkflow -match 'dotnet build Musoq\.DataSources\.sln') "Batch datasource releases should build the solution before packaging."
-    Assert-True ($batchWorkflow -notmatch 'dotnet test') "Batch datasource releases should rely on the branch Build workflow for solution tests."
-    Assert-True ($batchWorkflow -match 'requires_nuget') "Batch datasource releases should expose whether selected packages need NuGet."
-    Assert-True ($batchWorkflow -match "needs\.validate-pack\.outputs\.requires_nuget == 'true'") "Batch datasource releases should condition NuGet credentials on selected package policies."
-    Assert-True ($batchWorkflow -match 'fast_track') "Batch datasource releases should expose a fast-track mode."
-    Assert-True ($batchWorkflow -match 'SkipSmokeTest') "Batch fast-track publication should skip the duplicate publish-time smoke gate."
-    Assert-True ($batchWorkflow -match 'Batch packaging failed') "Batch packaging failures should include release identity context."
-    Assert-True ($batchWorkflow -match 'Batch publication failed') "Batch publication failures should include release identity context."
+function Test-BatchWorkflowGates {
+    $workflow = Get-Content "$PSScriptRoot/../.github/workflows/release-datasources-batch.yml" -Raw
+    $stage = Get-Content "$PSScriptRoot/release/Invoke-BatchStage.ps1" -Raw
+    Assert-True (!(Test-Path "$PSScriptRoot/../.github/workflows/release-datasource.yml")) "Individual tags must not publish."
+    Assert-True ($workflow -notmatch 'fast_track|dotnet test|(?m)^\s*push:|origin/main') "Batch must use qualification without bypasses."
+    foreach ($required in 'expected_sha','resume_run_id','group: plugin-registry','environment: nuget-production',
+        'inputs.dry_run == false','inputs.expected_sha == github.sha','needs.validate-pack.outputs.requires_nuget',
+        'dotnet build Musoq.DataSources.sln','actions: read','-Stage Prepare','-Stage Publish') {
+        Assert-True ($workflow.Contains($required)) "Missing workflow gate $required."
+    }
+    foreach ($required in 'Assert-DispatchIdentity','Wait-ReleaseBuild','Assert-ReleaseTip','Read-ReleaseBundle',
+        'Test-ReleaseSmoke.ps1','Pack-Release.ps1','Invoke-PublicationBatch') {
+        Assert-True ($stage.Contains($required)) "Missing release stage gate $required."
+    }
 }
 
 function Test-PluginToolingWorkflowGates {
@@ -768,7 +759,6 @@ function Test-PluginToolingWorkflowGates {
     Assert-True ($refreshScript -match '4\.0\.16|nuget-license') "Snapshot refresh should use the pinned nuget-license tool."
 
     $workflowPaths = @(
-        "../.github/workflows/release-datasource.yml",
         "../.github/workflows/release-datasources-batch.yml",
         "../.github/workflows/validate-plugin-packages.yml"
     )
@@ -777,6 +767,9 @@ function Test-PluginToolingWorkflowGates {
         $workflow = Get-Content -LiteralPath $workflowPath -Raw
         Assert-True ($workflow -notmatch 'Restore-PluginTooling\.ps1') "Ordinary packaging workflow '$relativePath' must not provision live license tooling."
         Assert-True ($workflow -match 'Assert-LicenseSnapshots\.ps1') "Packaging workflow '$relativePath' should validate committed license snapshots."
+        if ($relativePath -match 'batch') {
+            $workflow += Get-Content "$PSScriptRoot/release/Test-ReleaseSmoke.ps1" -Raw
+        }
         Assert-True ($workflow -match 'Assert-ReleaseLicenseArtifacts\.ps1') "Packaging workflow '$relativePath' should validate embedded license snapshot artifacts."
     }
 }
@@ -964,7 +957,7 @@ Test-Registry12RuntimeMetadataContract
 & "$PSScriptRoot/release/Test-RegistryPolicy.ps1"
 Test-RuntimeV2ReleaseTrain
 & (Join-Path $PSScriptRoot "release/Test-SearchReleaseRegistry.ps1") | Out-Null
-Test-RoslynReleaseWorkflowGates
+Test-BatchWorkflowGates
 Test-PluginToolingWorkflowGates
 Test-CommandLineModuleManifestContract
 & (Join-Path $PSScriptRoot "release/Test-LicenseSnapshotContracts.ps1")

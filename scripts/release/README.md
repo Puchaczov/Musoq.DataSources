@@ -29,33 +29,129 @@ catalog and does not require new release tags.
 ./scripts/Update-PluginRegistry.ps1 -Repository Puchaczov/Musoq.DataSources -RegenerateFromReleases
 ```
 
-Single releases, batch releases and rollback regeneration also fetch the
+Batch publication and rollback regeneration also fetch the
 default branch policy. If the file cannot be read or validated, correct the
 file or repository access before retrying. Check both the public entries
 and the withdrawal records against the [registry contract](../../MusoqDotnetPluginsZipSpecification.md).
 The [consumer fixture](fixtures/registry-lifecycle.json) uses synthetic artifact
 metadata for testing catalog readers.
 
-## Unified NuGet and Plugin Release Flow
+## Publish from a qualified branch
 
-For repositories that publish both NuGet packages and plugin zips, one Git tag releases one datasource:
+Name stable branches `release/17.2.1` and prereleases `release/18.0.0-alpha.1`,
+`release/18.0.0-beta.1` or `release/18.0.0-rc.1`, substituting the batch
+version. Keep each datasource's own version in the package manifest.
+
+Use [Release Datasources Batch](../../.github/workflows/release-datasources-batch.yml)
+for a single datasource, a subset or the full catalog. Run the helper from a
+clean Git checkout of the intended commit with PowerShell 7, .NET 10 and an
+authenticated GitHub CLI. It dispatches a real Actions run even for a dry run.
+
+| Selection | Eligible branches |
+| --- | --- |
+| Every selected version is alpha | `main` or `release/<semver>` |
+| Any beta, RC, stable or other non-alpha version | `release/<semver>` |
+
+1. Keep each project's `Version` and [packages.json](packages.json) in sync.
+   Preserve independent version numbers, prerelease suffixes and the boolean
+   `publishToNuGet` for each package. Exclude NuGet-only helpers. Refresh
+   affected snapshots as described below.
+2. Push the candidate branch when authorized. Keep its tip fixed during
+   qualification and publication. The latest matching push run of
+   [Build](../../.github/workflows/dotnetcore.yml) must pass both
+   `Build (windows-latest)` and `Build (ubuntu-latest)` on that branch and
+   commit. A pull request run cannot qualify a release. The helper waits up to
+   30 minutes for missing or pending evidence. Inspect a failed or cancelled
+   run before trying again.
+3. Preview the selection locally, then dispatch a read-only dry run. The
+   helper defaults to the current branch and local `HEAD`. Use `-Branch` to
+   select another remote branch at that same commit.
 
 ```powershell
-git tag 9.0.0-alpha.1-Musoq.DataSources.Json
-git push origin 9.0.0-alpha.1-Musoq.DataSources.Json
+$sha = git rev-parse HEAD
+./scripts/release/Resolve-BatchRelease.ps1 -Selection 'json,git' -Json
+./scripts/release/Invoke-ReleaseBatch.ps1 -Selection 'json,git' -ExpectedSha $sha -DryRun
 ```
 
-The release workflow validates that the tag version exactly matches the project `<Version>`, packs the `.nupkg` and `.snupkg`, packs all plugin runtime zips, uploads all assets to the same GitHub release, and updates `plugin-registry.json`.
+Use a quoted string for lists in PowerShell. Separate slugs, full package
+IDs, suffixes or exact project-version tags with commas or whitespace.
+Duplicates resolve once in manifest order. `All` must appear alone and
+includes every package registered on the branch. Dry runs pack and smoke-test
+every selected version, including existing releases. Review the resolved
+selection, workflow commit and output before publication.
 
-Multiple datasource releases can point to the same commit:
+### Publish and verify
+
+After approval, use the same selection and SHA. This command can create
+public versions, GitHub releases and tags, and replace the registry asset.
 
 ```powershell
-git tag 9.0.0-alpha.1-Musoq.DataSources.Json
-git tag 2.0.0-alpha.1-Musoq.DataSources.Git
-git push origin 9.0.0-alpha.1-Musoq.DataSources.Json 2.0.0-alpha.1-Musoq.DataSources.Git
+./scripts/release/Invoke-ReleaseBatch.ps1 -Selection 'json,git' -ExpectedSha $sha -Publish
 ```
 
-NuGet-only helper packages that do not implement a datasource schema are not part of the unified plugin release flow.
+For a single datasource use `-Selection json`. For the entire catalog use
+`-Selection All`. In Actions select the branch, set `selection` and provide
+the full lowercase `expected_sha`. Set `dry_run=false` only to publish.
+Keep `skip_existing=true` for normal use. To reject existing releases, set
+it to false or use `-FailIfExisting`. Never push release tags manually.
+
+Preparation builds once and passes a digest-checked batch of artifacts to
+the protected publisher. The publisher checks the branch, Build evidence
+and package state again. It creates new tags at the qualified commit. Each
+release carries four platform ZIPs, a package, symbols and
+`plugin-release-metadata.json`. Packages with `publishToNuGet=false` retain
+all seven GitHub assets and skip the feed. A batch updates the registry once,
+including previously published members. Avoid overlapping publication,
+rollback or manual registry maintenance.
+
+The helper follows the returned run ID and downloads
+`.artifacts/publication/<run-id>/publication-complete.json` on success.
+Check the Build ID and attempt, branch, SHA, package actions, resolved tag
+targets, asset hashes, NuGet states and registry hash. The feed check compares
+the exact version and downloaded package contents, allowing the repository
+signature. Registry verification checks each selected version and its runtime
+and artifact metadata. Keep a copy of the receipt. Workflow bundles, receipts
+and test results have one-day retention.
+
+### Recover a partial batch
+
+Inspect the original run and `publication-receipt-<attempt>` for
+`publication-partial.json`. A missing receipt gives no assurance that nothing
+was published. Check GitHub and NuGet before retrying. Wait for indexing if
+the feed is still catching up. Keep the candidate branch at its original SHA.
+
+| Observed state | Action |
+| --- | --- |
+| Complete release at this commit | Verify it and reconcile its registry entry. A missing NuGet version can be restored from its verified GitHub assets. |
+| Complete release at an older commit | `All` preserves the verified version. An explicit selection stops on this conflict. Bump the version to publish new contents. |
+| Missing GitHub assets or NuGet already populated without a complete release | Resume with the original run ID and the same selection. Existing bytes must match. |
+| Changed target, mismatched contents, missing or expired required bundle | Stop and review the partial state. Preserve published versions. Use a new version if the original artifacts cannot be recovered. |
+
+For example, replace `123456789` with the completed source run ID. The
+workflow checks its repository, workflow, branch, commit and ordered bundle.
+It reuses the saved files without rebuilding them.
+
+```powershell
+./scripts/release/Invoke-ReleaseBatch.ps1 -Selection 'json,git' -ExpectedSha $sha -ResumeRunId 123456789 -Publish
+```
+
+For an authorized withdrawal of a specific release, preview
+[rollback](../../.github/workflows/rollback-release.yml) with the exact tag
+and `dry_run=true`. Applying it deletes that GitHub release and rebuilds the
+catalog. The Git tag and published NuGet version remain.
+
+### Enable publication in a repository
+
+- Install the workflows on the default branch and update every publishing
+  branch before dispatching. Retire older tag-triggered workflows and check
+  which refs can use `nuget-production`.
+- Configure the environment reviewers and branch restrictions. Grant Actions
+  read access to both jobs. Only the publisher needs contents write access
+  and an OIDC token. Configure NuGet Trusted Publishing for the batch workflow
+  and `NUGET_USER`, or provide the `NUGET_MUSOQ_KEY` fallback.
+- Check both hosted Build jobs and run an authorized hosted dry run before
+  the first live dispatch. Keep the default branch policy accessible to
+  maintenance branches, including branches with a smaller package list.
 
 ## License Snapshots and Explicit Refresh
 
@@ -107,26 +203,11 @@ Changes to a registered project, package version, transitive dependency graph,
 manual link mapping, static license override, pinned tool, or bundled gatherer
 therefore require an explicit snapshot refresh before packaging can pass.
 
-## Reusing the Release Scripts in Another Repository
+## Reusing the release scripts
 
-Datasource authors can copy this repository's producer-side release tooling into another GitHub repository:
-
-- `scripts/common`
-- `scripts/release`
-- `scripts/Pack-Plugin.ps1`
-- `scripts/Update-PluginRegistry.ps1`
-- `.github/workflows/release-datasource.yml`
-- `.github/workflows/release-datasources-batch.yml`
-- `.github/workflows/rollback-release.yml`
-- `.github/workflows/validate-plugin-packages.yml`
-
-The copied workflow must pass its own GitHub repository as `owner/repo` to the release scripts. Plugin project files must use a valid `Musoq.DataSources.*` package name, a supported SemVer `<Version>`, package metadata, XML documentation generation, and the runtime-v2 `net10.0` target. Configure NuGet Trusted Publishing or `NUGET_MUSOQ_KEY` before enabling tag-push releases. Prerelease suffixes must not be rewritten.
-
-Rollback is handled by `scripts/release/Rollback-Release.ps1` and `.github/workflows/rollback-release.yml`. It accepts an exact datasource release tag, deletes that GitHub release only when explicitly applied, and regenerates the registry from remaining releases. NuGet-only helper packages that do not implement a datasource schema are not part of the unified datasource release flow yet.
-
-Use the single-tag workflow for canary or one-off releases. Use `release-datasources-batch.yml` for coordinated releases because it restores and builds once, publishes all selected datasource artifacts, and updates the registry once. Solution tests are supplied by the branch `Build` workflow.
-
-See `MusoqThirdPartyDatasourceRepositorySetup.md` for the full third-party repository checklist.
+Follow the [third-party repository checklist](../../MusoqThirdPartyDatasourceRepositorySetup.md)
+for required files, package metadata and repository-specific settings. Pass
+`-Repository owner/repo` to the helper when using another repository.
 
 ## Compiler paths
 

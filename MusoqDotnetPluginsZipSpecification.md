@@ -250,6 +250,8 @@ remove or satisfy an invalid assembly reference.
 
 After all four outer datasource ZIPs are finalized, the release pipeline generates `plugin-release-metadata.json`. For every platform it records the exact outer ZIP filename, byte length, lowercase MD5, and lowercase SHA-256. It also copies the validated embedded runtime compatibility contract into the release metadata.
 
+The optional `catalog` object supplies `shortName`, `description` and a `tags` array for registry display. Consumers must accept releases without this object. Use the registry to determine whether a plugin is available for installation.
+
 The metadata file is uploaded as a release asset beside the datasource ZIPs. Hash records are immutable for a `(plugin, version, platform)` tuple. Publishing an existing asset downloads and verifies its bytes; matching assets are retained, while any size, MD5, SHA-256, or metadata difference fails the release. Release assets are never clobbered. SHA-256 is the security-relevant digest; MD5 is retained only as an additional consistency check.
 
 ## Visual Hierarchy

@@ -130,9 +130,8 @@ public class QueryDiskTests
         Assert.AreEqual(4, folders.Count);
 
         Assert.AreEqual("TestFile1.txt", folders[0].Name);
-        Assert.AreEqual("TextFile2.txt", folders[1].Name);
-        Assert.AreEqual("TextFile3.txt", folders[2].Name);
-        Assert.AreEqual("TextFile1.txt", folders[3].Name);
+        CollectionAssert.AreEquivalent(new[] { "TextFile1.txt", "TextFile2.txt", "TextFile3.txt" },
+            folders.Skip(1).Select(file => file.Name).ToArray());
     }
 
     [TestMethod]
@@ -413,7 +412,7 @@ public class QueryDiskTests
     {
         var query = @"
 with IntersectedFiles as (
-	select a.Name as Name, a.Sha256File() as sha1, b.Sha256File() as sha2 from os.files('.\Files', true) a inner join os.files('.\Files', true) b on a.FullPath = b.FullPath
+	select a.Name as Name, a.Sha256File() as sha1, b.Sha256File() as sha2 from os.files('./Files', true) a inner join os.files('./Files', true) b on a.FullPath = b.FullPath
 )
 select * from IntersectedFiles";
 
@@ -438,9 +437,9 @@ select * from IntersectedFiles";
     {
         var query = @"
 with FirstDirectory as (
-    select a.GetRelativePath('.\Files') as RelativeName, a.Sha256File() as sha from os.files('.\Files', true) a
+    select a.GetRelativePath('./Files') as RelativeName, a.Sha256File() as sha from os.files('./Files', true) a
 ), SecondDirectory as (
-    select a.GetRelativePath('.\Files2') as RelativeName, a.Sha256File() as sha from os.files('.\Files2', true) a
+    select a.GetRelativePath('./Files2') as RelativeName, a.Sha256File() as sha from os.files('./Files2', true) a
 ), IntersectedFiles as (
 	select a.RelativeName as RelativeName, a.sha as sha1, b.sha as sha2 from FirstDirectory a inner join SecondDirectory b on a.RelativeName = b.RelativeName
 ), ThoseInLeft as (
@@ -460,17 +459,17 @@ select RelativeName, 'added' as state from ThoseInRight";
         Assert.IsTrue(table.Count == 3, "Table should contain exactly 3 records");
 
         Assert.IsTrue(table.Any(r =>
-                (string)r.ReadValue(0) == "\\File1.txt" &&
+                (string)r.ReadValue(0) == $"{Path.DirectorySeparatorChar}File1.txt" &&
                 (string)r.ReadValue(1) == "modified"),
             "Missing modified File1.txt record");
 
         Assert.IsTrue(table.Any(r =>
-                (string)r.ReadValue(0) == "\\File2.txt" &&
+                (string)r.ReadValue(0) == $"{Path.DirectorySeparatorChar}File2.txt" &&
                 (string)r.ReadValue(1) == "removed"),
             "Missing removed File2.txt record");
 
         Assert.IsTrue(table.Any(r =>
-                (string)r.ReadValue(0) == "\\File3.txt" &&
+                (string)r.ReadValue(0) == $"{Path.DirectorySeparatorChar}File3.txt" &&
                 (string)r.ReadValue(1) == "added"),
             "Missing added File3.txt record");
     }

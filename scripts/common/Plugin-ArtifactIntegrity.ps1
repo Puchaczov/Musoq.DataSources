@@ -158,7 +158,8 @@ function New-MusoqPluginReleaseMetadata {
         [Parameter(Mandatory=$true)]
         [string]$ReleaseTag,
         [Parameter(Mandatory=$true)]
-        [System.Collections.IDictionary]$ArtifactPaths
+        [System.Collections.IDictionary]$ArtifactPaths,
+        [object]$Catalog
     )
 
     if (-not (Test-ValidPluginName -Name $PluginName)) {
@@ -195,7 +196,7 @@ function New-MusoqPluginReleaseMetadata {
         }
     }
 
-    return [ordered]@{
+    $result = [ordered]@{
         formatVersion = $script:MusoqPluginReleaseMetadataFormatVersion
         plugin = $PluginName
         version = $parsedVersion.Original
@@ -205,6 +206,21 @@ function New-MusoqPluginReleaseMetadata {
         runtimeCompatibility = $runtimeCompatibility
         artifacts = $artifacts
     }
+    if ($Catalog) { $result.catalog = $Catalog }
+    return $result
+}
+
+function Get-ReleaseCatalogFields {
+    param($Metadata)
+    if ($Metadata -is [System.Collections.IDictionary]) { $catalog = $Metadata['catalog'] }
+    elseif ($Metadata.PSObject.Properties['catalog']) { $catalog = $Metadata.catalog }
+    else { return }
+    if ($null -eq $catalog) { return }
+    if (!(Test-ValidShortName $catalog.shortName) -or !(Test-ValidDescription $catalog.description) -or
+        $catalog.tags -isnot [array] -or !(Test-ValidTags $catalog.tags)) {
+        throw 'Invalid release catalog metadata.'
+    }
+    return [ordered]@{shortName=$catalog.shortName; description=$catalog.description; tags=@($catalog.tags)}
 }
 
 function Assert-MusoqPluginReleaseMetadata {
@@ -239,6 +255,7 @@ function Assert-MusoqPluginReleaseMetadata {
     if ($channel -cne $parsedVersion.Channel -or [bool]$isPrerelease -ne $parsedVersion.IsPrerelease) {
         throw "Plugin release metadata channel does not match version '$version'."
     }
+    $null = Get-ReleaseCatalogFields $Metadata
     Assert-MusoqPluginCompatibility -Compatibility $compatibility
     if ($null -eq $artifacts) {
         throw "Plugin release metadata artifacts are required."
@@ -311,6 +328,8 @@ function ConvertTo-MusoqCanonicalReleaseMetadataJson {
         runtimeCompatibility = $compatibility
         artifacts = $artifacts
     }
+    $catalog = Get-ReleaseCatalogFields $Metadata
+    if ($catalog) { $canonical.catalog = $catalog }
     return ($canonical | ConvertTo-Json -Depth 20)
 }
 

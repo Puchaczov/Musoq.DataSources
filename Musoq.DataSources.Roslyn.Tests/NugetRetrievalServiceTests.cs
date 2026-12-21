@@ -14,7 +14,7 @@ public class NugetRetrievalServiceTests
     private const string SamplePackageName = "SamplePackage";
     private const string SamplePackageVersion = "1.0.0";
     private const string SamplePackagePath = "d:\\temp\\packages\\SamplePackage";
-    private const string SampleNuspecPath = "d:\\temp\\packages\\SamplePackage\\SamplePackage.nuspec";
+    private static readonly string SampleNuspecPath = Path.Combine(SamplePackagePath, "SamplePackage.nuspec");
 
     private static readonly string SampleNuspecContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <package xmlns=""http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"">
