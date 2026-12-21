@@ -32,7 +32,7 @@ internal class BranchesSource : AsyncRowsSourceBase<BranchEntity>
             foreach (var chunk in filtered.Chunks)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             }
             return;
         }
@@ -57,7 +57,7 @@ internal class BranchesSource : AsyncRowsSourceBase<BranchEntity>
                     break;
 
                 var planned = GitHubSourcePlanner.ApplyAcceptedPlan(branches, plan, ref skipped, ref emitted);
-                if (planned.Count > 0) writer.Write(planned);
+                if (planned.Count > 0) await WriteChunkAsync(writer, planned).ConfigureAwait(false);
                 totalRowsProcessed += planned.Count;
                 _executionContext.ReportDataSourceRowsRead(SourceName, totalRowsProcessed);
 

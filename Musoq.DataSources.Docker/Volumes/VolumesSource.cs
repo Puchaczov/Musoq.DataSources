@@ -1,3 +1,4 @@
+using Musoq.DataSources.AsyncRowsSource;
 using Musoq.DataSources.Common;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
@@ -5,11 +6,11 @@ using Musoq.Schema.Optimization;
 namespace Musoq.DataSources.Docker.Volumes;
 
 internal class VolumesSource(IDockerApi api, SourceExecutionContext executionContext)
-    : RowSourceBase<VolumeEntity>
+    : AsyncRowsSourceBase<VolumeEntity>(executionContext.EndWorkToken)
 {
     private const string VolumesSourceName = "docker_volumes";
 
-    protected override void CollectChunks(IChunkWriter<VolumeEntity> writer)
+    protected override async Task CollectChunksAsync(IChunkWriter<VolumeEntity> writer, CancellationToken cancellationToken)
     {
         if (PatternSourcePlan.HasPatterns(executionContext))
         {
@@ -17,7 +18,7 @@ internal class VolumesSource(IDockerApi api, SourceExecutionContext executionCon
             foreach (var chunk in filtered.Chunks)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             }
             return;
         }
@@ -26,17 +27,19 @@ internal class VolumesSource(IDockerApi api, SourceExecutionContext executionCon
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var native = NativePatternExecution.Get(executionContext);
             native?.PageRead();
-            var volumes = api.ListVolumesAsync().GetAwaiter().GetResult();
+            var volumes = await api.ListVolumesAsync(cancellationToken).ConfigureAwait(false);
             var rows = volumes
-                .Where(value => { writer.CancellationToken.ThrowIfCancellationRequested(); executionContext.EndWorkToken.ThrowIfCancellationRequested(); return native?.Matches(value, DockerNativePatterns.Volume) != false; })
+                .Where(value => { cancellationToken.ThrowIfCancellationRequested(); return native?.Matches(value, DockerNativePatterns.Volume) != false; })
                 .Select(value => { var row = new VolumeEntity(value); native?.Constructed(); return row; })
                 .Where(entity => DockerSourcePlanner.Matches(executionContext.Plan.AcceptedPredicate, entity))
                 .ToList();
 
             executionContext.ReportDataSourceRowsKnown(VolumesSourceName, rows.Count);
-            writer.Write(rows);
+            foreach (var chunk in rows.Chunk(RowChunking.DefaultChunkSize))
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
 
             executionContext.ReportDataSourceEnd(VolumesSourceName, rows.Count);
         }

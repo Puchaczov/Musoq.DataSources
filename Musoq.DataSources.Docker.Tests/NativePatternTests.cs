@@ -1,3 +1,4 @@
+using System.Threading;
 using Docker.DotNet.Models;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
@@ -17,10 +18,10 @@ public sealed class NativePatternTests
     public void AllDaemonStringColumns_MatchCore()
     {
         var api = new Mock<IDockerApi>(MockBehavior.Strict);
-        api.Setup(a => a.ListContainersAsync()).ReturnsAsync(new[] { new ContainerListResponse { ID = "alpha", Image = "Alpha", State = "running" }, new ContainerListResponse { ID = "beta", Image = "Beta", State = "stopped" } });
-        api.Setup(a => a.ListImagesAsync()).ReturnsAsync(new[] { new ImagesListResponse { ID = "alpha", ParentID = "beta" } });
-        api.Setup(a => a.ListNetworksAsync()).ReturnsAsync(new[] { new NetworkResponse { ID = "alpha", Name = "Alpha", Driver = "bridge" } });
-        api.Setup(a => a.ListVolumesAsync()).ReturnsAsync(new[] { new VolumeResponse { Name = "Alpha", Driver = "local", Mountpoint = "/alpha" } });
+        api.Setup(a => a.ListContainersAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new[] { new ContainerListResponse { ID = "alpha", Image = "Alpha", State = "running" }, new ContainerListResponse { ID = "beta", Image = "Beta", State = "stopped" } });
+        api.Setup(a => a.ListImagesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new[] { new ImagesListResponse { ID = "alpha", ParentID = "beta" } });
+        api.Setup(a => a.ListNetworksAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new[] { new NetworkResponse { ID = "alpha", Name = "Alpha", Driver = "bridge" } });
+        api.Setup(a => a.ListVolumesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new[] { new VolumeResponse { Name = "Alpha", Driver = "local", Mountpoint = "/alpha" } });
         var schema = new DockerSchema(api.Object);
         var columns = PatternContractVerifier.Verify<ContainerEntity, EmptySourceArguments>(schema, "containers", SourceArguments.Empty, []);
         columns += PatternContractVerifier.Verify<ImageEntity, EmptySourceArguments>(schema, "images", SourceArguments.Empty, []);

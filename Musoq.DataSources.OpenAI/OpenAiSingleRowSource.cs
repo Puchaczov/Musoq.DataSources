@@ -36,6 +36,8 @@ internal class OpenAiSingleRowSource : RowSourceBase<OpenAiEntity>
 
         try
         {
+            writer.CancellationToken.ThrowIfCancellationRequested();
+            _executionContext?.EndWorkToken.ThrowIfCancellationRequested();
             writer.Write([
                 new OpenAiEntity(
                     _openAiApi,
@@ -44,7 +46,7 @@ internal class OpenAiSingleRowSource : RowSourceBase<OpenAiEntity>
                     _openAiRequestInfo.MaxTokens,
                     _openAiRequestInfo.PresencePenalty,
                     _openAiRequestInfo.Temperature,
-                    writer.CancellationToken) { WarningReporter = _executionContext?.WarningReporter }
+                    _executionContext?.EndWorkToken ?? writer.CancellationToken) { WarningReporter = _executionContext?.WarningReporter }
             ]);
         }
         finally

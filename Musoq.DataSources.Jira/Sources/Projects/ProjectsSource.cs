@@ -31,7 +31,7 @@ internal class ProjectsSource : AsyncRowsSourceBase<IJiraProject>
             foreach (var chunk in filtered.Chunks)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             }
             return;
         }
@@ -48,7 +48,7 @@ internal class ProjectsSource : AsyncRowsSourceBase<IJiraProject>
 
             if (projects.Count > 0)
             {
-                writer.Write(projects);
+                await WriteChunkAsync(writer, projects).ConfigureAwait(false);
                 totalRowsProcessed = projects.Count;
             }
 

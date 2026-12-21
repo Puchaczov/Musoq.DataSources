@@ -40,7 +40,7 @@ internal class CommitsSource : AsyncRowsSourceBase<CommitEntity>
             foreach (var chunk in filtered.Chunks)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             }
             return;
         }
@@ -76,7 +76,7 @@ internal class CommitsSource : AsyncRowsSourceBase<CommitEntity>
 
                 if (plannedCommits.Count > 0)
                 {
-                    writer.Write(plannedCommits);
+                    await WriteChunkAsync(writer, plannedCommits).ConfigureAwait(false);
 
                     totalRowsProcessed += plannedCommits.Count;
                     _executionContext.ReportDataSourceRowsRead(SourceName, totalRowsProcessed);

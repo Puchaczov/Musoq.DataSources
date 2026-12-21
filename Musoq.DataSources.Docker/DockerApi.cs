@@ -1,4 +1,4 @@
-﻿using Docker.DotNet;
+using Docker.DotNet;
 using Docker.DotNet.Models;
 
 namespace Musoq.DataSources.Docker;
@@ -12,24 +12,24 @@ internal class DockerApi : IDockerApi
         _client = client;
     }
 
-    public Task<IList<ContainerListResponse>> ListContainersAsync()
+    public Task<IList<ContainerListResponse>> ListContainersAsync(CancellationToken cancellationToken)
     {
-        return _client.Containers.ListContainersAsync(new ContainersListParameters());
+        return _client.Containers.ListContainersAsync(new ContainersListParameters(), cancellationToken);
     }
 
-    public Task<IList<ImagesListResponse>> ListImagesAsync()
+    public Task<IList<ImagesListResponse>> ListImagesAsync(CancellationToken cancellationToken)
     {
-        return _client.Images.ListImagesAsync(new ImagesListParameters());
+        return _client.Images.ListImagesAsync(new ImagesListParameters(), cancellationToken);
     }
 
-    public Task<IList<NetworkResponse>> ListNetworksAsync()
+    public Task<IList<NetworkResponse>> ListNetworksAsync(CancellationToken cancellationToken)
     {
-        return _client.Networks.ListNetworksAsync(new NetworksListParameters());
+        return _client.Networks.ListNetworksAsync(new NetworksListParameters(), cancellationToken);
     }
 
-    public async Task<IList<VolumeResponse>> ListVolumesAsync()
+    public async Task<IList<VolumeResponse>> ListVolumesAsync(CancellationToken cancellationToken)
     {
-        var volumes = await _client.Volumes.ListAsync();
+        var volumes = await _client.Volumes.ListAsync(cancellationToken: cancellationToken);
 
         return volumes.Volumes;
     }

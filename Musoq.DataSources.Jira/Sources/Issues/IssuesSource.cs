@@ -51,7 +51,7 @@ internal class IssuesSource : AsyncRowsSourceBase<IJiraIssue>
             foreach (var chunk in filtered.Chunks)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             }
             return;
         }
@@ -90,7 +90,7 @@ internal class IssuesSource : AsyncRowsSourceBase<IJiraIssue>
 
                 if (plannedIssues.Count > 0)
                 {
-                    writer.Write(plannedIssues);
+                    await WriteChunkAsync(writer, plannedIssues).ConfigureAwait(false);
 
                     totalRowsProcessed += plannedIssues.Count;
                     _executionContext.ReportDataSourceRowsRead(SourceName, totalRowsProcessed);

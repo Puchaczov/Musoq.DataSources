@@ -33,7 +33,7 @@ internal class RepositoriesSource : AsyncRowsSourceBase<RepositoryEntity>
             foreach (var chunk in filtered.Chunks)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             }
             return;
         }
@@ -67,7 +67,7 @@ internal class RepositoriesSource : AsyncRowsSourceBase<RepositoryEntity>
                     repos = await api.GetUserRepositoriesAsync(request, perPage, page);
                 }
 
-                if (repos.Count == 0)
+                if (PatternPage.RawCount(repos) == 0)
                     break;
 
                 var plannedRepositories =
@@ -75,13 +75,13 @@ internal class RepositoriesSource : AsyncRowsSourceBase<RepositoryEntity>
 
                 if (plannedRepositories.Count > 0)
                 {
-                    writer.Write(plannedRepositories);
+                    await WriteChunkAsync(writer, plannedRepositories).ConfigureAwait(false);
 
                     totalRowsProcessed += plannedRepositories.Count;
                     _executionContext.ReportDataSourceRowsRead(SourceName, totalRowsProcessed);
                 }
 
-                if (repos.Count < perPage || GitHubSourcePlanner.IsTakeSatisfied(plan, emitted))
+                if (PatternPage.RawCount(repos) < perPage || GitHubSourcePlanner.IsTakeSatisfied(plan, emitted))
                     break;
 
                 page++;

@@ -39,12 +39,14 @@ internal class OllamaSingleRowSource : RowSourceBase<OllamaEntity>
 
         try
         {
+            writer.CancellationToken.ThrowIfCancellationRequested();
+            _executionContext?.EndWorkToken.ThrowIfCancellationRequested();
             writer.Write([
                 new OllamaEntity(
                     _openAiApi,
                     _openAiRequestInfo.Model,
                     _openAiRequestInfo.Temperature,
-                    writer.CancellationToken) { WarningReporter = _executionContext?.WarningReporter }
+                    _executionContext?.EndWorkToken ?? writer.CancellationToken) { WarningReporter = _executionContext?.WarningReporter }
             ]);
         }
         finally

@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Linq;
 using System;
 using System.Collections.Generic;
@@ -24,7 +25,7 @@ public class DockerTests
     {
         var api = new Mock<IDockerApi>();
 
-        api.Setup(f => f.ListContainersAsync())
+        api.Setup(f => f.ListContainersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ContainerListResponse>
             {
                 new()
@@ -101,7 +102,7 @@ public class DockerTests
         Assert.AreEqual(1, mounts.Count);
         Assert.AreEqual("1:1:1:1:1:1:True", mounts[0].ReadValue(0));
 
-        api.Verify(f => f.ListContainersAsync(), Times.Exactly(5));
+        api.Verify(f => f.ListContainersAsync(It.IsAny<CancellationToken>()), Times.Exactly(5));
     }
 
     [TestMethod]
@@ -109,7 +110,7 @@ public class DockerTests
     {
         var api = new Mock<IDockerApi>();
 
-        api.Setup(f => f.ListImagesAsync())
+        api.Setup(f => f.ListImagesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ImagesListResponse>
             {
                 new()
@@ -149,7 +150,7 @@ public class DockerTests
         Assert.AreEqual(1, repoTags.Count);
         Assert.AreEqual("1", repoTags[0].ReadValue(0));
 
-        api.Verify(f => f.ListImagesAsync(), Times.Exactly(3));
+        api.Verify(f => f.ListImagesAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
     }
 
     [TestMethod]
@@ -157,7 +158,7 @@ public class DockerTests
     {
         var api = new Mock<IDockerApi>();
 
-        api.Setup(f => f.ListVolumesAsync())
+        api.Setup(f => f.ListVolumesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<VolumeResponse>
             {
                 new()
@@ -197,7 +198,7 @@ public class DockerTests
         Assert.AreEqual("1", options[0].ReadValue(0));
         Assert.AreEqual("1", options[0].ReadValue(1));
 
-        api.Verify(f => f.ListVolumesAsync(), Times.Exactly(3));
+        api.Verify(f => f.ListVolumesAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
     }
 
     [TestMethod]
@@ -205,7 +206,7 @@ public class DockerTests
     {
         var api = new Mock<IDockerApi>();
 
-        api.Setup(f => f.ListNetworksAsync())
+        api.Setup(f => f.ListNetworksAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<NetworkResponse>
             {
                 new()
@@ -250,7 +251,7 @@ public class DockerTests
         Assert.AreEqual("1", options[0].ReadValue(0));
         Assert.AreEqual("1", options[0].ReadValue(1));
 
-        api.Verify(f => f.ListNetworksAsync(), Times.Exactly(3));
+        api.Verify(f => f.ListNetworksAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
     }
 
     private static CompiledQuery CreateAndRunVirtualMachineWithResponse(string script, IDockerApi api)

@@ -1,3 +1,4 @@
+using System.Threading;
 #nullable enable
 
 using System.Collections.Generic;
@@ -59,7 +60,7 @@ public class DockerRuntimeV2PlanningTests
     public void ContainersSource_WhenExecutionPlanHasPredicate_EmitsFilteredRows()
     {
         var api = new Mock<IDockerApi>();
-        api.Setup(f => f.ListContainersAsync())
+        api.Setup(f => f.ListContainersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ContainerListResponse>
             {
                 new() { ID = "1", Status = "running" },
@@ -79,7 +80,7 @@ public class DockerRuntimeV2PlanningTests
 
         Assert.AreEqual(1, rows.Length);
         Assert.AreEqual("1", rows[0].ID);
-        api.Verify(f => f.ListContainersAsync(), Times.Once);
+        api.Verify(f => f.ListContainersAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private static void AssertPredicateAccepted(string tableName, SourcePredicateExpression predicate)

@@ -35,7 +35,7 @@ internal class PullRequestsSource : AsyncRowsSourceBase<PullRequestEntity>
             foreach (var chunk in filtered.Chunks)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             }
             return;
         }
@@ -68,7 +68,7 @@ internal class PullRequestsSource : AsyncRowsSourceBase<PullRequestEntity>
 
                 if (plannedPullRequests.Count > 0)
                 {
-                    writer.Write(plannedPullRequests);
+                    await WriteChunkAsync(writer, plannedPullRequests).ConfigureAwait(false);
 
                     totalRowsProcessed += plannedPullRequests.Count;
                     _executionContext.ReportDataSourceRowsRead(SourceName, totalRowsProcessed);

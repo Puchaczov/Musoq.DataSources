@@ -1,3 +1,4 @@
+using System.Threading;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,19 +24,19 @@ public class DockerSchemaDescribeTests
         var dockerApiMock = new Mock<IDockerApi>();
 
         dockerApiMock
-            .Setup(api => api.ListContainersAsync())
+            .Setup(api => api.ListContainersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ContainerListResponse>());
 
         dockerApiMock
-            .Setup(api => api.ListImagesAsync())
+            .Setup(api => api.ListImagesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ImagesListResponse>());
 
         dockerApiMock
-            .Setup(api => api.ListNetworksAsync())
+            .Setup(api => api.ListNetworksAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<NetworkResponse>());
 
         dockerApiMock
-            .Setup(api => api.ListVolumesAsync())
+            .Setup(api => api.ListVolumesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<VolumeResponse>());
 
         var mockSchemaProvider = new Mock<ISchemaProvider>();

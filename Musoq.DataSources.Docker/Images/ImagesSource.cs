@@ -1,3 +1,4 @@
+using Musoq.DataSources.AsyncRowsSource;
 using Musoq.DataSources.Common;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
@@ -5,11 +6,11 @@ using Musoq.Schema.Optimization;
 namespace Musoq.DataSources.Docker.Images;
 
 internal class ImagesSource(IDockerApi api, SourceExecutionContext executionContext)
-    : RowSourceBase<ImageEntity>
+    : AsyncRowsSourceBase<ImageEntity>(executionContext.EndWorkToken)
 {
     private const string ImagesSourceName = "docker_images";
 
-    protected override void CollectChunks(IChunkWriter<ImageEntity> writer)
+    protected override async Task CollectChunksAsync(IChunkWriter<ImageEntity> writer, CancellationToken cancellationToken)
     {
         if (PatternSourcePlan.HasPatterns(executionContext))
         {
@@ -17,7 +18,7 @@ internal class ImagesSource(IDockerApi api, SourceExecutionContext executionCont
             foreach (var chunk in filtered.Chunks)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             }
             return;
         }
@@ -26,17 +27,19 @@ internal class ImagesSource(IDockerApi api, SourceExecutionContext executionCont
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var native = NativePatternExecution.Get(executionContext);
             native?.PageRead();
-            var images = api.ListImagesAsync().GetAwaiter().GetResult();
+            var images = await api.ListImagesAsync(cancellationToken).ConfigureAwait(false);
             var rows = images
-                .Where(value => { writer.CancellationToken.ThrowIfCancellationRequested(); executionContext.EndWorkToken.ThrowIfCancellationRequested(); return native?.Matches(value, DockerNativePatterns.Image) != false; })
+                .Where(value => { cancellationToken.ThrowIfCancellationRequested(); return native?.Matches(value, DockerNativePatterns.Image) != false; })
                 .Select(value => { var row = new ImageEntity(value); native?.Constructed(); return row; })
                 .Where(entity => DockerSourcePlanner.Matches(executionContext.Plan.AcceptedPredicate, entity))
                 .ToList();
 
             executionContext.ReportDataSourceRowsKnown(ImagesSourceName, rows.Count);
-            writer.Write(rows);
+            foreach (var chunk in rows.Chunk(RowChunking.DefaultChunkSize))
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
 
             executionContext.ReportDataSourceEnd(ImagesSourceName, rows.Count);
         }

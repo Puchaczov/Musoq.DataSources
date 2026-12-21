@@ -121,7 +121,7 @@ public sealed class DockerStarContractTests
     private static Mock<IDockerApi> CreateApi()
     {
         var api = new Mock<IDockerApi>();
-        api.Setup(value => value.ListContainersAsync()).ReturnsAsync(
+        api.Setup(value => value.ListContainersAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
         [
             new ContainerListResponse
             {
@@ -134,7 +134,7 @@ public sealed class DockerStarContractTests
                 Mounts = [new MountPoint { Type = "bind", Source = "source", Destination = "destination" }]
             }
         ]);
-        api.Setup(value => value.ListImagesAsync()).ReturnsAsync(
+        api.Setup(value => value.ListImagesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
         [
             new ImagesListResponse
             {
@@ -143,7 +143,7 @@ public sealed class DockerStarContractTests
                 RepoDigests = ["digest"], RepoTags = ["tag"], SharedSize = 2, Size = 3, VirtualSize = 4
             }
         ]);
-        api.Setup(value => value.ListNetworksAsync()).ReturnsAsync(
+        api.Setup(value => value.ListNetworksAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
         [
             new NetworkResponse
             {
@@ -160,7 +160,7 @@ public sealed class DockerStarContractTests
                 Services = new Dictionary<string, ServiceInfo> { ["service"] = new ServiceInfo { VIP = "service-vip" } }
             }
         ]);
-        api.Setup(value => value.ListVolumesAsync()).ReturnsAsync(
+        api.Setup(value => value.ListVolumesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
         [
             new VolumeResponse
             {

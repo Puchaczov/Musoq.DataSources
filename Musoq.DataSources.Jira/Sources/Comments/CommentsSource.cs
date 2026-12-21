@@ -52,7 +52,7 @@ internal class CommentsSource : AsyncRowsSourceBase<IJiraComment>
             foreach (var chunk in filtered.Chunks)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             }
             return;
         }
@@ -82,7 +82,7 @@ internal class CommentsSource : AsyncRowsSourceBase<IJiraComment>
 
             if (comments.Count > 0)
             {
-                writer.Write(comments);
+                await WriteChunkAsync(writer, comments).ConfigureAwait(false);
                 totalRowsProcessed = comments.Count;
             }
 
