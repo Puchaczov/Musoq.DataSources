@@ -1,3 +1,8 @@
+function Save-ReleaseJson($Path, $Value) {
+    $Value | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath "$Path.tmp" -Encoding utf8
+    [IO.File]::Move("$Path.tmp", $Path, $true)
+}
+
 function Get-CandidateSha {
     $sha = git -C "$PSScriptRoot/../.." rev-parse HEAD
     if ($LASTEXITCODE -or $sha -cnotmatch '^[a-f0-9]{40}$') { throw 'Cannot determine candidate commit.' }

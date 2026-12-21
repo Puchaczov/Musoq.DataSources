@@ -283,8 +283,7 @@ function Invoke-ReleaseNuGetPublication {
                 '--source',
                 $NuGetSource,
                 '--api-key',
-                $NuGetApiKey,
-                '--skip-duplicate'
+                $NuGetApiKey
             )
             if ([System.IO.Path]::GetExtension($packageFile) -ieq '.nupkg') {
                 $pushArguments += '--no-symbols'

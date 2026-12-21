@@ -50,6 +50,11 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: 10.0.x
+      - name: Require completed push Build before restoring
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release/Invoke-BatchStage.ps1 -Stage Qualify
       - run: dotnet restore Musoq.DataSources.sln --nologo
       - name: Validate committed license snapshots
         shell: pwsh
@@ -102,7 +107,7 @@ jobs:
         uses: NuGet/login@ebc737b6fc418a6ca0073cf116ec8dc156d8b81e
         with:
           user: ${{ secrets.NUGET_USER }}
-      - name: Recheck qualification, publish and verify one registry update
+      - name: Submit all packages, publish GitHub releases and update the registry once
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -110,7 +115,7 @@ jobs:
           TRUSTED_NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
           NUGET_MUSOQ_KEY: ${{ needs.validate-pack.outputs.requires_nuget == 'true' && secrets.NUGET_MUSOQ_KEY || '' }}
         run: ./scripts/release/Invoke-BatchStage.ps1 -Stage Publish
-      - name: Retain publication receipt
+      - name: Retain submission or recovery receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

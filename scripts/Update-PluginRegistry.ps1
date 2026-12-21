@@ -4,6 +4,8 @@ param(
     [string]$PublishedMetadataPath = "",
     [array]$PublishedPlugins = @(),
     [switch]$RegenerateFromReleases,
+    [hashtable]$VerifiedReleases = @{},
+    [string]$PriorSnapshotPath,
     [string]$RemovedTag
 )
 
@@ -198,11 +200,18 @@ function Get-PluginDataFromRelease {
     $pluginName = $parsedTag.PluginName
     $version = $parsedTag.Version
 
-    $releaseInfoJson = gh release view $ReleaseTag --repo $Repository --json createdAt,assets 2>$null
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($releaseInfoJson)) {
-        return $null
+    # Batch publication already checked these release assets against GitHub.
+    $verified = $VerifiedReleases[$ReleaseTag]
+    if ($verified) {
+        if (!$verified.complete -or $verified.tag -cne $ReleaseTag -or !$verified.createdAt) {
+            throw "Incomplete release evidence for $ReleaseTag."
+        }
+        $releaseInfo = $verified
+    } else {
+        $releaseInfoJson = gh release view $ReleaseTag --repo $Repository --json createdAt,assets 2>$null
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($releaseInfoJson)) { return $null }
+        $releaseInfo = $releaseInfoJson | ConvertFrom-Json
     }
-    $releaseInfo = $releaseInfoJson | ConvertFrom-Json
     $releaseDate = if ($releaseInfo.createdAt) {
         ConvertTo-Iso8601String -Value $releaseInfo.createdAt
     } else {
@@ -218,41 +227,46 @@ function Get-PluginDataFromRelease {
         Artifacts = Get-ArtifactNames -ProjectName $pluginName
     }
 
-    $releaseMetadataAssets = @($releaseInfo.assets | Where-Object { $_.name -eq $script:MusoqPluginReleaseMetadataFileName })
-    if ($releaseMetadataAssets.Count -eq 0) {
-        return $pluginData
-    }
-    if ($releaseMetadataAssets.Count -ne 1) {
-        throw "Duplicate metadata on $ReleaseTag."
-    }
+    if ($verified) {
+        $releaseMetadata = $verified.metadata
+        Assert-MusoqPluginReleaseMetadata $releaseMetadata
+    } else {
+        $releaseMetadataAssets = @($releaseInfo.assets | Where-Object { $_.name -eq $script:MusoqPluginReleaseMetadataFileName })
+        if ($releaseMetadataAssets.Count -eq 0) {
+            return $pluginData
+        }
+        if ($releaseMetadataAssets.Count -ne 1) {
+            throw "Duplicate metadata on $ReleaseTag."
+        }
 
-    $metadataDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "plugin-release-metadata-$([guid]::NewGuid().ToString('N'))"
-    try {
-        New-Item -ItemType Directory -Path $metadataDirectory -Force | Out-Null
-        gh release download $ReleaseTag `
-            --repo $Repository `
-            --pattern $script:MusoqPluginReleaseMetadataFileName `
-            --dir $metadataDirectory 2>$null
-        if ($LASTEXITCODE -ne 0) {
-            throw "Could not download metadata for $ReleaseTag."
+        $metadataDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "plugin-release-metadata-$([guid]::NewGuid().ToString('N'))"
+        try {
+            New-Item -ItemType Directory -Path $metadataDirectory -Force | Out-Null
+            gh release download $ReleaseTag `
+                --repo $Repository `
+                --pattern $script:MusoqPluginReleaseMetadataFileName `
+                --dir $metadataDirectory 2>$null
+            if ($LASTEXITCODE -ne 0) {
+                throw "Could not download metadata for $ReleaseTag."
+            }
+            $releaseMetadata = Read-MusoqPluginReleaseMetadata -Path (Join-Path $metadataDirectory $script:MusoqPluginReleaseMetadataFileName)
         }
-        $releaseMetadata = Read-MusoqPluginReleaseMetadata -Path (Join-Path $metadataDirectory $script:MusoqPluginReleaseMetadataFileName)
-        if ($releaseMetadata.plugin -ne $pluginName -or
-            $releaseMetadata.version -ne $version -or
-            $releaseMetadata.releaseTag -ne $ReleaseTag) {
-            throw "Metadata identity differs for $ReleaseTag."
-        }
-        $catalog = Get-ReleaseCatalogFields $releaseMetadata
-        if ($catalog -and !$descriptions.ContainsKey($ReleaseTag)) { $descriptions[$ReleaseTag] = $catalog }
-        $pluginData.RuntimeCompatibility = $releaseMetadata.runtimeCompatibility
-        $pluginData.ArtifactIntegrity = $releaseMetadata.artifacts
-        return $pluginData
-    }
-    finally {
-        if (Test-Path -LiteralPath $metadataDirectory) {
-            Remove-Item -LiteralPath $metadataDirectory -Recurse -Force -ErrorAction SilentlyContinue
+        finally {
+            if (Test-Path -LiteralPath $metadataDirectory) {
+                Remove-Item -LiteralPath $metadataDirectory -Recurse -Force -ErrorAction SilentlyContinue
+            }
         }
     }
+    if ($releaseMetadata.plugin -ne $pluginName -or
+        $releaseMetadata.version -ne $version -or
+        $releaseMetadata.releaseTag -ne $ReleaseTag) {
+        throw "Metadata identity differs for $ReleaseTag."
+    }
+    $catalog = Get-ReleaseCatalogFields $releaseMetadata
+    if ($catalog -and !$descriptions.ContainsKey($ReleaseTag)) { $descriptions[$ReleaseTag] = $catalog }
+    $pluginData.RuntimeCompatibility = $releaseMetadata.runtimeCompatibility
+    $pluginData.ArtifactIntegrity = $releaseMetadata.artifacts
+    return $pluginData
 }
 
 function New-EmptyRegistry {
@@ -512,6 +526,9 @@ try {
         $previousCatalog = New-EmptyRegistry -Repository $Repository
     }
 
+    if ($PriorSnapshotPath) {
+        $previousCatalog | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $PriorSnapshotPath
+    }
     $registry.schemaVersion = "1.2"
     $registry.repository = "https://github.com/$Repository"
     Repair-VersionHistory -Registry $registry

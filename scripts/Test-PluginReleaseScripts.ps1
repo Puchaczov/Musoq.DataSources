@@ -736,6 +736,10 @@ function Test-BatchWorkflowGates {
         'dotnet build Musoq.DataSources.sln','actions: read','-Stage Prepare','-Stage Publish') {
         Assert-True ($workflow.Contains($required)) "Missing workflow gate $required."
     }
+    Assert-True ($stage -match 'Wait-ReleaseBuild [^\r\n]+-TimeoutSeconds 0') "Only local dispatch may wait for Build."
+    $coordinator = Get-Content "$PSScriptRoot/release/Publication.ps1" -Raw
+    Assert-True ($coordinator -notmatch 'Start-Sleep|Wait-RemoteRelease|publication-complete\.json') "No hosted indexing waits or final receipts."
+    Assert-True ($workflow -notmatch 'Verify-ReleaseBatch|Start-Sleep') "Do not run local verification on a hosted runner."
     foreach ($required in 'Assert-DispatchIdentity','Wait-ReleaseBuild','Assert-ReleaseTip','Read-ReleaseBundle',
         'Test-ReleaseSmoke.ps1','Pack-Release.ps1','Invoke-PublicationBatch') {
         Assert-True ($stage.Contains($required)) "Missing release stage gate $required."

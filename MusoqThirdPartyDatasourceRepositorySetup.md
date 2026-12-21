@@ -180,8 +180,18 @@ approved.
 The workflow creates tags during publication. Use a quoted comma-separated
 list to release several packages, or `All` for the branch catalog. Both
 NuGet files remain GitHub assets even when `publishToNuGet` is false.
-Follow the [verification and recovery instructions](scripts/release/README.md)
-to check the receipt or resume an interrupted batch.
+The hosted job finishes after submission, asset checks and one registry
+update. The helper uses PowerShell 7.3 or later to verify downloads and wait
+for NuGet indexing locally. After a successful direct dispatch or interrupted
+local check, substitute your run ID and repository in this read-only command.
+
+```powershell
+./scripts/release/Verify-ReleaseBatch.ps1 -Repository owner/repo -RunId 123456789
+```
+
+Keep the [verification and recovery instructions](scripts/release/README.md)
+with the scripts. Require the local `publication-complete.json` before
+announcing availability. An indexing delay requires only local verification.
 
 ## Rollback
 

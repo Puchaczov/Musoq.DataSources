@@ -53,5 +53,6 @@ jobs:
           ./scripts/release/Test-Qualification.ps1
           ./scripts/release/Test-ReleaseBundle.ps1
           ./scripts/release/Test-Publication.ps1
+          ./scripts/release/Test-Verification.ps1
           ./scripts/release/Test-BatchDispatch.ps1
           ./scripts/release/Assert-LicenseSnapshots.ps1 -PluginName All -ValidatePackageGraph

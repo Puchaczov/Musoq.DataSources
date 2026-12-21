@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)] [object]$Release,
     [Parameter(Mandatory)] [string]$TargetCommitish,
     [Parameter(Mandatory)] [hashtable]$Remote,
-    [Parameter(Mandatory)] [ValidateSet('Publish','Resume','RestoreNuGet')] [string]$Action,
+    [Parameter(Mandatory)] [ValidateSet('package','symbols','GitHub')] [string]$Phase,
     [string]$ArtifactDirectory
 )
 
@@ -17,27 +17,18 @@ if ($TargetCommitish -cne (Get-CandidateSha) -or $Remote.tag -cne $tag -or
 }
 
 $names = @(Get-ReleaseAssetPaths $Release)
-if ($Action -eq 'RestoreNuGet') {
-    if (!$Remote.complete) { throw 'Restoration requires a complete immutable release.' }
-    $nugetFiles = @($names[0..1] | ForEach-Object {Join-Path $Remote.directory (Split-Path $_ -Leaf)})
-} else {
-    $null = Read-ReleaseManifest $ArtifactDirectory $Release $TargetCommitish
-    $paths = @($names | ForEach-Object {Join-Path $ArtifactDirectory $_})
-    $nugetFiles = $paths[0..1]
-}
-
-if ($Release.publishToNuGet) {
+$null = Read-ReleaseManifest $ArtifactDirectory $Release $TargetCommitish
+$paths = @($names | ForEach-Object {Join-Path $ArtifactDirectory $_})
+if ($Phase -ne 'GitHub') {
+    if (!$Release.publishToNuGet) { throw 'NuGet disabled.' }
+    $nugetFile = if ($Phase -eq 'package') { $paths[0] } else { $paths[1] }
     $key = $env:TRUSTED_NUGET_API_KEY
     if (!$key) { $key = $env:NUGET_MUSOQ_KEY }
-    if ($Remote.nuget -eq 'Verified') {
-        # The primary upload may have succeeded before the separate symbol push.
-        $nugetFiles = @($nugetFiles[1])
-    }
-    Invoke-ReleaseNuGetPublication -PublishToNuGet $true -PackageFiles $nugetFiles -NuGetApiKey $key `
+    Invoke-ReleaseNuGetPublication -PublishToNuGet $true -PackageFiles @($nugetFile) -NuGetApiKey $key `
         -NuGetSource 'https://api.nuget.org/v3/index.json' -PackageId $Release.packageId -Version $Release.version
-} else { Write-Host "Skipping NuGet for registry-only package $tag." }
+    return
+}
 
-if ($Action -eq 'RestoreNuGet') { return }
 if ($Remote.exists) {
     $missing = @($paths | Where-Object { !$Remote.assets.ContainsKey((Split-Path $_ -Leaf)) })
     if ($missing.Count) {

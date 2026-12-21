@@ -7,6 +7,7 @@ param(
     [Parameter(ParameterSetName='Publish',Mandatory)] [switch]$Publish,
     [Parameter(ParameterSetName='Preview')] [switch]$DryRun,
     [switch]$FailIfExisting,
+    [string]$OutputRoot=(Join-Path $PSScriptRoot '../../.artifacts/publication'),
     [ValidatePattern('^[1-9][0-9]*$')] [string]$ResumeRunId
 )
 
@@ -44,16 +45,23 @@ do {
     if ([DateTimeOffset]::UtcNow -gt $deadline) { throw "Batch $id has not completed." }
     Start-Sleep -Seconds 15
 } while ($true)
-if ($run.conclusion -ne 'success') { throw "Batch $id concluded $($run.conclusion)." }
-if ($Publish) {
-    $folder = Join-Path (Get-ReleaseRepositoryRoot) ".artifacts/publication/$id"
-    gh run download $id --repo $Repository --name "publication-receipt-$($run.run_attempt)" --dir $folder
-    if ($LASTEXITCODE) { throw "Missing verification receipt for $id." }
-    $receipt = Get-Content "$folder/publication-complete.json" -Raw | ConvertFrom-Json -AsHashtable
-    if ($receipt.sha -cne $sha -or $receipt.batch -ne $id -or !$receipt.registrySHA256 -or
-        $receipt.packages.Count -ne $selected.Count) { throw 'Publication receipt mismatch.' }
-    foreach ($release in $selected) {
-        if ($receipt.packages[$release.tag].status -ne 'Verified') { throw "Unverified $($release.tag)." }
+if ($run.conclusion -ne 'success') {
+    if ($Publish) {
+        $folder = Join-Path $OutputRoot $id
+        gh run download $id --repo $Repository --name "publication-receipt-$($run.run_attempt)" --dir $folder
+        if ($LASTEXITCODE) { Write-Warning 'Recovery receipt unavailable. Inspect remote state before retrying.' }
     }
-    Write-Host "Verified receipt in $folder"
-} else { Write-Host "Dry run $id succeeded." }
+    throw "Batch $id concluded $($run.conclusion)."
+}
+if (!$Publish) {
+    Write-Host "Dry run $id succeeded."
+    return
+}
+
+try {
+    & "$PSScriptRoot/Verify-ReleaseBatch.ps1" -RunId $id -Repository $Repository -ExpectedSha $sha `
+        -ExpectedTags $selected.tag -OutputRoot $OutputRoot
+} catch {
+    Write-Warning "Hosted batch succeeded. Resume local verification with Verify-ReleaseBatch.ps1 -RunId $id -Repository $Repository -OutputRoot '$OutputRoot'."
+    throw
+}

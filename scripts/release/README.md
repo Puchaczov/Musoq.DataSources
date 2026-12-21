@@ -44,7 +44,7 @@ version. Keep each datasource's own version in the package manifest.
 
 Use [Release Datasources Batch](../../.github/workflows/release-datasources-batch.yml)
 for a single datasource, a subset or the full catalog. Run the helper from a
-clean Git checkout of the intended commit with PowerShell 7, .NET 10 and an
+clean Git checkout of the intended commit with PowerShell 7.3 or later, .NET 10 and an
 authenticated GitHub CLI. It dispatches a real Actions run even for a dry run.
 
 | Selection | Eligible branches |
@@ -95,41 +95,75 @@ the full lowercase `expected_sha`. Set `dry_run=false` only to publish.
 Keep `skip_existing=true` for normal use. To reject existing releases, set
 it to false or use `-FailIfExisting`. Never push release tags manually.
 
-Preparation builds once and passes a digest-checked batch of artifacts to
-the protected publisher. The publisher checks the branch, Build evidence
-and package state again. It creates new tags at the qualified commit. Each
-release carries four platform ZIPs, a package, symbols and
-`plugin-release-metadata.json`. Packages with `publishToNuGet=false` retain
-all seven GitHub assets and skip the feed. A batch updates the registry once,
-including previously published members. Avoid overlapping publication,
-rollback or manual registry maintenance.
+The local helper waits for the exact push Build. Actions checks that evidence
+immediately. A direct dispatch with missing or pending evidence fails. Dry
+runs stop after packaging and smoke tests.
 
-The helper follows the returned run ID and downloads
-`.artifacts/publication/<run-id>/publication-complete.json` on success.
-Check the Build ID and attempt, branch, SHA, package actions, resolved tag
-targets, asset hashes, NuGet states and registry hash. The feed check compares
-the exact version and downloaded package contents, allowing the repository
-signature. Registry verification checks each selected version and its runtime
-and artifact metadata. Keep a copy of the receipt. Workflow bundles, receipts
-and test results have one-day retention.
+The protected publisher checks the whole selection before writing. It
+submits all enabled NuGet packages and symbols in manifest order, creates
+GitHub releases at the qualified commit, checks the seven asset names, sizes
+and SHA-256 digests, then updates the registry once. Registry-only packages
+retain the package, symbols, four ZIPs and `plugin-release-metadata.json` on
+GitHub. Avoid concurrent batch, rollback and manual registry writes.
 
-### Recover a partial batch
+### Verify availability locally
 
-Inspect the original run and `publication-receipt-<attempt>` for
-`publication-partial.json`. A missing receipt gives no assurance that nothing
-was published. Check GitHub and NuGet before retrying. Wait for indexing if
-the feed is still catching up. Keep the candidate branch at its original SHA.
+A green publish job means the submissions and registry update succeeded.
+NuGet can still be indexing. `-Publish` automatically runs the
+[local verifier](Verify-ReleaseBatch.ps1) after Actions finishes. Keep the
+terminal open until it reports the verified receipt. Only the local machine
+waits for indexing.
+
+After a direct Actions dispatch, a local interruption or an indexing timeout,
+run the following read-only command with the actual run ID. It cannot
+dispatch a workflow or upload packages.
+
+```powershell
+./scripts/release/Verify-ReleaseBatch.ps1 -RunId 123456789
+```
+
+The verifier checks the Build attempt, original bundle, public GitHub bytes,
+runtime compatibility, registry history and exact NuGet versions. It compares
+downloaded NuGet contents with the GitHub package, allowing a repository
+signature. It uses five workers and polls only outstanding packages every
+ten seconds with a shared 30-minute deadline. Override `-Workers`,
+`-PollSeconds` and `-TimeoutSeconds` locally. Transient reads have three
+retries. A timeout lists the outstanding versions and leaves progress on disk.
+
+Keep `.artifacts/publication/<run-id>/` or the equivalent directory under
+`-OutputRoot`. Use the same root when resuming. Workflow artifacts expire
+after one day, so download and preserve evidence promptly.
+
+| Evidence | Meaning |
+| --- | --- |
+| `publication-partial.json` | Hosted work stopped. Inspect individual package and symbol outcomes before recovery. |
+| `publication-submitted.json` | Hosted work finished. `Published` packages may still be `Indexing`. |
+| `original/` and `verified/` | Qualified artifacts and cached public downloads. The verifier checks hashes before reuse. |
+| `verification-progress.json` | Local GitHub and NuGet results for each version. |
+| `publication-complete.json` | Local verification succeeded. Check the SHA, registry digest and every `Verified` result. |
+
+Older hosted runs can provide `publication-complete.json` as their original
+receipt. The verifier preserves it as submission evidence before recording
+local results. For legacy history comparison retain the pre-release catalog
+as `publication-before.json` in the run directory.
+
+### Recover a failed hosted publication
+
+Inspect `publication-receipt-<attempt>`, the original bundle, actual tags,
+assets and feed state. A missing download during indexing does not establish
+that an upload failed. Never redispatch solely to check visibility.
 
 | Observed state | Action |
 | --- | --- |
-| Complete release at this commit | Verify it and reconcile its registry entry. A missing NuGet version can be restored from its verified GitHub assets. |
-| Complete release at an older commit | `All` preserves the verified version. An explicit selection stops on this conflict. Bump the version to publish new contents. |
-| Missing GitHub assets or NuGet already populated without a complete release | Resume with the original run ID and the same selection. Existing bytes must match. |
-| Changed target, mismatched contents, missing or expired required bundle | Stop and review the partial state. Preserve published versions. Use a new version if the original artifacts cannot be recovered. |
+| Accepted package, rejected symbol submission | Resume with original evidence. The accepted package is skipped. |
+| Missing GitHub assets after submission | Resume the original selection to fill gaps and reconcile all registry entries. |
+| Complete release at an older commit | `All` preserves it. An explicit selection rejects a conflicting tag target. |
+| Uncertain submission, missing recovery evidence or conflicting contents | Stop and reconcile the remote state. Preserve immutable versions and original files. |
 
-For example, replace `123456789` with the completed source run ID. The
-workflow checks its repository, workflow, branch, commit and ordered bundle.
-It reuses the saved files without rebuilding them.
+For a failed publication, keep the same repository, branch tip, SHA and
+ordered selection. Replace the ID below with the source run ID. Omit
+`-FailIfExisting` so completed releases can participate in reconciliation.
+This command starts another production run and requires publication authority.
 
 ```powershell
 ./scripts/release/Invoke-ReleaseBatch.ps1 -Selection 'json,git' -ExpectedSha $sha -ResumeRunId 123456789 -Publish

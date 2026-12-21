@@ -2,6 +2,11 @@
 . "$PSScriptRoot/../common/Plugin-ArtifactIntegrity.ps1"
 
 function Get-RepositoryResource($Repository, $Resource) {
+    if (!$env:GITHUB_API_URL) {
+        $json = gh api "repos/$Repository/$Resource"
+        if ($LASTEXITCODE) { throw "Cannot query $Resource." }
+        return $json | ConvertFrom-Json
+    }
     $headers = @{Accept='application/vnd.github+json'}
     if ($env:GH_TOKEN) { $headers.Authorization = "Bearer $env:GH_TOKEN" }
     $response = Invoke-RestMethod -Uri "$env:GITHUB_API_URL/repos/$Repository/$Resource" -Headers $headers `
@@ -45,7 +50,7 @@ function Get-PackagePayload($Path, $Release) {
     finally { $archive.Dispose() }
 }
 
-function Get-NuGetState($Release, $Directory, $ExpectedPackage) {
+function Get-NuGetState($Release, $Directory, $ExpectedPackage, [switch]$IndexedOnly) {
     if (!$Release.publishToNuGet) { return 'Disabled' }
     $id = $Release.packageId.ToLowerInvariant()
     $v = $Release.version.ToLowerInvariant()
@@ -53,6 +58,7 @@ function Get-NuGetState($Release, $Directory, $ExpectedPackage) {
     $index = Invoke-RestMethod "$base/index.json" -SkipHttpErrorCheck -StatusCodeVariable status -TimeoutSec 60
     if ($status -notin 200,404) { throw "Cannot inspect NuGet index for $id ($status)." }
     $indexed = $status -eq 200 -and $index.versions -contains $v
+    if ($IndexedOnly -and !$indexed) { return 'Indexing' }
     $path = Join-Path $Directory 'nuget.payload'
     Invoke-RestMethod "$base/$v/$id.$v.nupkg" -OutFile $path -SkipHttpErrorCheck -StatusCodeVariable status -TimeoutSec 90
     if ($status -eq 404) {
@@ -72,7 +78,7 @@ function Get-NuGetState($Release, $Directory, $ExpectedPackage) {
 
 function Resolve-PublicationState($Remote, $Sha, [bool]$All, [bool]$SkipExisting, [bool]$Resume) {
     if ($Remote.target -and $Remote.target -cne $Sha) {
-        if ($All -and $SkipExisting -and $Remote.complete -and $Remote.nuget -in 'Verified','Disabled') {
+        if ($All -and $SkipExisting -and $Remote.complete) {
             return 'Unchanged'
         }
         throw "Conflicting tag $($Remote.tag) at $($Remote.target)."
@@ -80,8 +86,7 @@ function Resolve-PublicationState($Remote, $Sha, [bool]$All, [bool]$SkipExisting
     if ($Remote.nuget -eq 'Indexing') { throw "NuGet indexing pending for $($Remote.tag)." }
     if ($Remote.complete) {
         if (!$SkipExisting) { throw "Release $($Remote.tag) already exists." }
-        if ($Remote.nuget -eq 'Missing') { return 'RestoreNuGet' }
-        return 'Verified'
+        return 'Existing'
     }
     if ($Remote.exists -or $Remote.nuget -eq 'Verified') {
         if (!$Resume) { throw "Partial release $($Remote.tag) requires original artifacts and resume_run_id." }
@@ -90,13 +95,15 @@ function Resolve-PublicationState($Remote, $Sha, [bool]$All, [bool]$SkipExisting
     return 'Publish'
 }
 
-function Read-RemoteRelease($Repository, $Release, $Work, $Original) {
+function Read-GitHubRelease($Repository, $Release, $Work, $Original, [switch]$MetadataOnly) {
     $tag = $Release.tag
     $directory = Join-Path $Work $tag
     New-Item -ItemType Directory -Force $directory | Out-Null
     $target = Get-TagCommit $Repository $tag
     $github = Get-RepositoryResource $Repository "releases/tags/$tag"
     $names = @(Get-ReleaseAssetPaths $Release | ForEach-Object { Split-Path $_ -Leaf })
+    $paths = @{}
+    foreach ($relative in Get-ReleaseAssetPaths $Release) { $paths[(Split-Path $relative -Leaf)] = $relative }
     $files = @{}
     $metadata = $null
     if ($github) {
@@ -104,12 +111,22 @@ function Read-RemoteRelease($Repository, $Release, $Work, $Original) {
             throw "Conflicting GitHub release $tag."
         }
         foreach ($asset in $github.assets) {
-            if ($names -cnotcontains $asset.name -or $files.ContainsKey($asset.name) -or $asset.state -ne 'uploaded') {
-                throw "Unexpected or duplicate asset on $tag."
+            if ($asset.digest -cnotmatch '^sha256:[0-9a-f]{64}$' -or $names -cnotcontains $asset.name -or $files.ContainsKey($asset.name) -or $asset.state -ne 'uploaded') {
+                throw "Asset verification failed for $tag. Unexpected, duplicate or invalid asset."
             }
             $path = Join-Path $directory $asset.name
-            gh release download $tag --repo $Repository --pattern $asset.name --output $path --clobber
-            if ($LASTEXITCODE) { throw "Cannot verify $path." }
+            if ($MetadataOnly -and $Original) {
+                $path = Join-Path $Original $paths[$asset.name]
+            } elseif ($MetadataOnly -and $asset.name -cne 'plugin-release-metadata.json') {
+                if ($asset.size -le 0 -or $asset.digest -cnotmatch '^sha256:[0-9a-f]{64}$') {
+                    throw "Missing asset integrity for $tag $($asset.name)."
+                }
+                $files[$asset.name] = $asset.digest.Substring(7)
+                continue
+            } elseif (!(Test-Path -LiteralPath $path) -or (Get-ReleaseDigest $path) -cne $asset.digest.Substring(7)) {
+                gh release download $tag --repo $Repository --pattern $asset.name --output $path --clobber
+                if ($LASTEXITCODE) { throw "Cannot download $path." }
+            }
             $hash = Get-ReleaseDigest $path
             if ((Get-Item $path).Length -ne $asset.size -or $asset.digest -cne "sha256:$hash") {
                 throw "Asset verification failed for $path."
@@ -117,14 +134,22 @@ function Read-RemoteRelease($Repository, $Release, $Work, $Original) {
             $files[$asset.name] = $hash
         }
         if ($files.Count -eq $names.Count) {
-            $metadata = Read-MusoqPluginReleaseMetadata (Join-Path $directory 'plugin-release-metadata.json')
+            $source = if ($MetadataOnly -and $Original) { $Original } else { $directory }
+            $metadata = Read-MusoqPluginReleaseMetadata (Join-Path $source 'plugin-release-metadata.json')
             if ($metadata.releaseTag -cne $tag) { throw "Wrong metadata for $tag." }
             foreach ($rid in $script:MusoqRequiredArtifactPlatforms) {
                 $record = $metadata.artifacts.$rid
-                Assert-MusoqArtifactMatchesRecord (Join-Path $directory $record.fileName) $record | Out-Null
+                if ($MetadataOnly) {
+                    $asset = $github.assets | Where-Object name -CEQ $record.fileName
+                    if ($asset.size -ne $record.sizeBytes -or $files[$record.fileName] -cne $record.sha256) {
+                        throw "ZIP metadata conflict for $tag $rid."
+                    }
+                } else { Assert-MusoqArtifactMatchesRecord (Join-Path $directory $record.fileName) $record | Out-Null }
             }
-            $null = Get-PackagePayload (Join-Path $directory $names[0]) $Release
-            $null = Get-PackagePayload (Join-Path $directory $names[1]) $Release
+            if (!$MetadataOnly) {
+                $null = Get-PackagePayload (Join-Path $directory $names[0]) $Release
+                $null = Get-PackagePayload (Join-Path $directory $names[1]) $Release
+            }
         }
     }
     if ($Original) {
@@ -136,19 +161,19 @@ function Read-RemoteRelease($Repository, $Release, $Work, $Original) {
             }
         }
     } else { $expected = Join-Path $directory $names[0] }
-    $nuget = Get-NuGetState $Release $directory $expected
     return @{tag=$tag; target=$target; exists=[bool]$github; complete=[bool]$metadata; assets=$files
-        metadata=$metadata; nuget=$nuget; directory=$directory}
+        metadata=$metadata; directory=$directory; expected=$expected
+        createdAt=if ($github) { $github.created_at } }
 }
 
-function Wait-RemoteRelease($Repository, $Release, $Work, $Original, [int]$TimeoutSeconds=600, [int]$PollSeconds=15) {
-    $until = [DateTimeOffset]::UtcNow.AddSeconds($TimeoutSeconds)
-    do {
-        $state = Read-RemoteRelease $Repository $Release $Work $Original
-        if ($state.complete -and $state.nuget -in 'Verified','Disabled') { return $state }
-        if ([DateTimeOffset]::UtcNow -ge $until) { throw "Publication or indexing incomplete for $($Release.tag)." }
-        Start-Sleep -Seconds $PollSeconds
-    } while ($true)
+function Read-RemoteRelease($Repository, $Release, $Work, $Original, $Prior) {
+    $remote = Read-GitHubRelease $Repository $Release $Work $Original -MetadataOnly
+    # A missing download is never evidence that an existing release needs a new upload.
+    $remote.nuget = if (!$Release.publishToNuGet) { 'Disabled' }
+        elseif ($remote.complete) { 'Existing' }
+        elseif ($Prior -and $Prior.package -eq 'Accepted') { 'Accepted' }
+        else { Get-NuGetState $Release $remote.directory $remote.expected }
+    return $remote
 }
 
 function Assert-RegisteredRelease($Registry, $Release, $Remote) {
@@ -175,25 +200,43 @@ function Get-PublicationPlan($Context, $Bundle) {
         if ($Bundle -and @($Bundle.items | Where-Object { $_.tag -ceq $tag -and $_.manifestSha256 }).Count) {
             $original = Join-Path $Context.directory $tag
         }
-        $remote = Read-RemoteRelease $Context.repository $release $Context.work $original
+        $prior = if ($Context['previous']) { $Context.previous.packages[$tag] }
+        $remote = Read-RemoteRelease $Context.repository $release $Context.work $original $prior
         $action = Resolve-PublicationState $remote $Context.sha $Context.all $Context.skip ($Context.resume -and $original)
         if ($Bundle -and $action -in 'Resume','Publish' -and !$original) {
             throw "Missing qualified artifacts for $tag. Publication state changed."
         }
+        $uploads = @{}
+        foreach ($kind in 'package','symbols') {
+            $state = if (!$release.publishToNuGet) { 'Disabled' }
+                elseif ($remote.complete) { 'Existing' }
+                elseif ($kind -eq 'package' -and $remote.nuget -eq 'Verified') { 'Accepted' }
+                elseif ($prior) { $prior[$kind] }
+                else { 'Pending' }
+            if ($state -eq 'Rejected') { $state = 'Pending' }
+            if ($state -notin 'Pending','Existing','Accepted','Disabled' -or
+                (!$remote.complete -and $release.publishToNuGet -and $state -in 'Existing','Disabled')) {
+                throw "Uncertain $kind submission for $tag. Reconcile before recovery."
+            }
+            $uploads[$kind] = $state
+        }
         Write-Host "$tag $action"
-        [pscustomobject]@{release=$release; action=$action; remote=$remote; original=$original}
+        [pscustomobject]@{release=$release; action=$action; remote=$remote; original=$original; uploads=$uploads}
     }
     return $actions
 }
 
 function Update-BatchRegistry($Context, $Plan) {
+    $verified = @{}
     $published = foreach ($item in $Plan) {
+        $verified[$item.release.tag] = $item.remote
         $r = $item.release
         @{ Name=$r.packageId; ShortName=(Get-ShortName $r.packageId); Version=$r.version
            ReleaseTag=$r.tag; ReleaseDate=[datetime]::UtcNow; Artifacts=(Get-ArtifactNames $r.packageId) }
     }
-    & "$PSScriptRoot/../Update-PluginRegistry.ps1" -Repository $Context.repository -PublishedPlugins @($published)
-    $snapshot = Join-Path $Context.work 'plugin-registry.json'
+    & "$PSScriptRoot/../Update-PluginRegistry.ps1" -Repository $Context.repository -PublishedPlugins @($published) `
+        -VerifiedReleases $verified -PriorSnapshotPath (Join-Path $Context.work 'publication-before.json')
+    $snapshot = Join-Path $Context.work 'publication-registry.json'
     gh release download plugin-registry --pattern plugin-registry.json --output $snapshot --repo $Context.repository --clobber
     if ($LASTEXITCODE) { throw 'Cannot verify published registry.' }
     $registry = Get-Content -Raw -LiteralPath $snapshot | ConvertFrom-Json -AsHashtable
@@ -201,49 +244,76 @@ function Update-BatchRegistry($Context, $Plan) {
     return Get-ReleaseDigest $snapshot
 }
 
-function Invoke-VerifiedWrite($Context, $Item) {
+function Invoke-VerifiedWrite($Context, $Item, $Phase) {
     & "$PSScriptRoot/Publish-Release.ps1" -Repository $Context.repository -Release $Item.release `
-        -TargetCommitish $Context.sha -Remote $Item.remote -Action $Item.action -ArtifactDirectory $Item.original
+        -TargetCommitish $Context.sha -Remote $Item.remote -Phase $Phase -ArtifactDirectory $Item.original
 }
 
 function Invoke-PublicationBatch($Context, $Bundle) {
+    $record = $null
     $partial = Join-Path $Context.work 'publication-partial.json'
     $receipt = [ordered]@{
         repository=$Context.repository; branch=$Context.branch; sha=$Context.sha; build=$Context.build
+        schemaVersion=2; attempt=$env:GITHUB_RUN_ATTEMPT; bundleSHA256=$Context['digest']
         batch=$Context.run; resumedFrom=$Context.resume; packages=[ordered]@{}
     }
     try {
         # Preflight the complete selection inside the registry lock, before any write.
         $plan = @(Get-PublicationPlan $Context $Bundle)
-        # Downloading existing releases can take minutes. Check the tip again at the write boundary.
+        # Recheck the branch after all remote preflight requests.
         Assert-ReleaseTip $Context.repository $Context.branch $Context.sha
         foreach ($item in $plan) {
-            $receipt.packages[$item.release.tag] = @{action=$item.action;status='Pending'}
+            $receipt.packages[$item.release.tag] = @{
+                action=$item.action;status='Pending';package=$item.uploads.package;symbols=$item.uploads.symbols
+            }
         }
-        $receipt | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $partial
+        Save-ReleaseJson $partial $receipt
+        foreach ($item in $plan) {
+            $record = $receipt.packages[$item.release.tag]
+            foreach ($kind in 'package','symbols') {
+                if ($record[$kind] -ne 'Pending') { continue }
+                $record.status = 'Publishing'
+                # An interrupted process must never leave a sent request recorded as pending.
+                $record[$kind] = 'Uncertain'
+                Save-ReleaseJson $partial $receipt
+                try { Invoke-VerifiedWrite $Context $item $kind }
+                catch {
+                    if ($_.Exception.Message -match 'NuGet API key is required|NuGet push could not start|\b(401|403) \((Unauthorized|Forbidden)\)') {
+                        $record[$kind] = 'Rejected'
+                    }
+                    throw
+                }
+                $record[$kind] = 'Accepted'
+                Save-ReleaseJson $partial $receipt
+            }
+        }
         foreach ($item in $plan) {
             $release = $item.release
             $record = $receipt.packages[$release.tag]
-            if ($item.action -in 'Publish','Resume','RestoreNuGet') {
+            if ($item.action -in 'Publish','Resume') {
                 $record.status = 'Publishing'
-                Invoke-VerifiedWrite $Context $item
-                $item.remote = Wait-RemoteRelease $Context.repository $release $Context.work $item.original
-                if ($item.remote.target -cne $Context.sha) { throw "Incorrect tag target for $($release.tag)." }
+                Save-ReleaseJson $partial $receipt
+                Invoke-VerifiedWrite $Context $item GitHub
+                $item.remote = Read-GitHubRelease $Context.repository $release $Context.work $item.original -MetadataOnly
+                if (!$item.remote.complete -or $item.remote.target -cne $Context.sha) { throw "Incorrect tag target for $($release.tag)." }
             }
             $record.target = $item.remote.target
-            $record.nuget = $item.remote.nuget
+            $record.nuget = if ($release.publishToNuGet) { 'Indexing' } else { 'Disabled' }
             $record.assets = $item.remote.assets
-            $record.status = 'Verified'
-            $receipt | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $partial
+            $record.status = 'Published'
+            Save-ReleaseJson $partial $receipt
         }
+        $record = $null
         $receipt.registrySHA256 = Update-BatchRegistry $Context $plan
-        $receipt.verifiedAtUtc = [datetime]::UtcNow.ToString('o')
-        $receipt | ConvertTo-Json -Depth 12 | Set-Content (Join-Path $Context.work 'publication-complete.json')
+        $receipt.priorRegistrySHA256 = Get-ReleaseDigest (Join-Path $Context.work 'publication-before.json')
+        $receipt.submittedAtUtc = [datetime]::UtcNow.ToString('o')
+        Save-ReleaseJson (Join-Path $Context.work 'publication-submitted.json') $receipt
         Remove-Item -LiteralPath $partial
     }
     catch {
+        if ($record) { $record.status = 'Failed' }
         $receipt.failed = $true
-        $receipt | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $partial
+        Save-ReleaseJson $partial $receipt
         throw
     }
 }

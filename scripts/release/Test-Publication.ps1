@@ -18,7 +18,7 @@ Expect-Blocked {Resolve-PublicationState $old $sha $false $true $false} 'Conflic
 $old.target=$sha
 Expect-Blocked {Resolve-PublicationState $old $sha $true $false $false} 'already exists'
 $old.nuget='Missing'
-if ((Resolve-PublicationState $old $sha $true $true $false) -ne 'RestoreNuGet') { throw 'Missing NuGet recovery.' }
+if ((Resolve-PublicationState $old $sha $true $true $false) -ne 'Existing') { throw 'Unexpected NuGet resubmission.' }
 $old.complete=$false
 Expect-Blocked {Resolve-PublicationState $old $sha $true $true $false} 'original artifacts'
 if ((Resolve-PublicationState $old $sha $true $true $true) -ne 'Resume') { throw 'Expected asset repair.' }
@@ -32,14 +32,25 @@ $work = Join-Path ([IO.Path]::GetTempPath()) "release-recovery-$([guid]::NewGuid
 function Assert-ReleaseTip($Repository,$Branch,$Sha) {
     if ($store.moved) { throw 'Branch moved during preflight.' }
 }
-$store = @{moved=$true;writes=0;registry=0;fail=$true;releases=@{};indexing=0}
+$store = @{rejectSymbols=$false;expected=16;pushed=@{};moved=$true;writes=0;registry=0;fail=$true;releases=@{};indexing=0}
 function Read-RemoteRelease($Repository, $Release, $Directory, $Original) {
     $done = $store.releases.ContainsKey($Release.tag)
     $state = if (!$Release.publishToNuGet) { 'Disabled' } elseif (!$done) { 'Missing' }
         elseif ($store.indexing -gt 0) { $store.indexing--; 'Indexing' } else { 'Verified' }
     return @{target=$sha;tag=$Release.tag;exists=$done;complete=$done;nuget=$state;assets=@{}}
 }
-function Invoke-VerifiedWrite($Context,$Item) {
+function Read-GitHubRelease($Repository, $Release, $Directory, $Original) {
+    return @{target=$sha; complete=$store.releases.ContainsKey($Release.tag); assets=@{}}
+}
+function Invoke-VerifiedWrite($Context,$Item,$Phase) {
+    if ($Phase -ne 'GitHub') {
+        if ($Phase -eq 'symbols' -and $store.rejectSymbols) { throw '403 (Forbidden)' }
+        $key = "$($Item.release.tag)/$Phase"
+        if ($store.pushed.ContainsKey($key)) { throw "Duplicate submission $key." }
+        $store.pushed[$key]=$true
+        return
+    }
+    if ($store.pushed.Count -ne (2*$store.expected)) { throw 'GitHub upload before all submissions.' }
     if ($store.writes -eq 10 -and $store.fail) { throw 'Simulated interruption' }
     if ($store.releases.ContainsKey($Item.release.tag)) { throw 'Duplicate publication.' }
     $store.writes++
@@ -47,6 +58,7 @@ function Invoke-VerifiedWrite($Context,$Item) {
 }
 function Update-BatchRegistry($Context,$Plan) {
     if ($Plan.Count -ne 17 -or @($Plan | Where-Object { !$_.remote.complete }).Count) { throw 'Incomplete reconciliation.' }
+    '{}' | Set-Content (Join-Path $Context.work 'publication-before.json')
     $store.registry++
     return 'fixture'
 }
@@ -64,20 +76,50 @@ try {
     $bundle.items[-1].manifestSha256='digest'
     Expect-Blocked {Invoke-PublicationBatch $context $bundle} 'Simulated interruption'
     $partial = Get-Content "$work/publication-partial.json" -Raw | ConvertFrom-Json -AsHashtable
-    if ($store.writes -ne 10 -or $store.registry -or $partial.packages.Values.Where({$_.status -eq 'Verified'}).Count -ne 10) {
+    if ($store.writes -ne 10 -or $store.registry -or $partial.packages.Values.Where({$_.status -eq 'Published'}).Count -ne 10) {
         throw 'Partial state not recorded.'
     }
     $store.fail=$false
+    $context.previous=$partial
     $context.resume='20'
     $context.run=21
     Invoke-PublicationBatch $context $bundle
-    $result = Get-Content "$work/publication-complete.json" -Raw | ConvertFrom-Json -AsHashtable
+    $result = Get-Content "$work/publication-submitted.json" -Raw | ConvertFrom-Json -AsHashtable
     if ($store.writes -ne 17 -or $store.registry -ne 1 -or $result.packages.Count -ne 17 -or
         $result.packages[$selection[-1].tag].nuget -ne 'Disabled') { throw 'Resume failed.' }
-    $store.indexing=1
-    $null=Wait-RemoteRelease repo $selection[0] $work $null 5 0
-    $store.indexing=1
-    Expect-Blocked {Wait-RemoteRelease repo $selection[0] $work $null 0 0} 'indexing incomplete'
+    $store.expected=17
+    $store.pushed.Clear()
+    $store.releases.Clear()
+    $store.writes=0
+    $store.registry=0
+    $context.previous=$null
+    $context.resume=''
+    $selection[-1].publishToNuGet=$true
+    function Start-Sleep { throw 'Hosted wait' }
+    function Get-NuGetState { throw 'Unexpected availability check after submission' }
+    Invoke-PublicationBatch $context $bundle
+    if ($store.writes -ne 17 -or $store.registry -ne 1) { throw 'Full submission failed.' }
+    if ($store.pushed.Count -ne 34) { throw 'Missing NuGet uploads.' }
+    $store.pushed.Clear()
+    $store.releases.Clear()
+    $store.writes=0
+    $store.registry=0
+    $store.rejectSymbols=$true
+    Expect-Blocked {Invoke-PublicationBatch $context $bundle} 'Forbidden'
+    $partial = Get-Content "$work/publication-partial.json" -Raw | ConvertFrom-Json -AsHashtable
+    $first=$partial.packages[$selection[0].tag]
+    if ($first.package -ne 'Accepted' -or $first.symbols -ne 'Rejected' -or $store.writes) {
+        throw 'Package and symbol evidence was not persisted independently.'
+    }
+    $context.previous=$partial
+    $context.resume='21'
+    $first.symbols='Uncertain'
+    Expect-Blocked {Get-PublicationPlan $context $bundle} 'Uncertain symbols'
+    $first.symbols='Rejected'
+    $store.rejectSymbols=$false
+    Invoke-PublicationBatch $context $bundle
+    if ($store.pushed.Count -ne 34 -or $store.registry -ne 1) { throw 'Symbol recovery failed.' }
+    if ($result.packages[$selection[0].tag].nuget -ne 'Indexing') { throw 'Must defer feed verification.' }
 }
 finally {
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }

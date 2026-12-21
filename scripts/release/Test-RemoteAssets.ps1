@@ -11,7 +11,7 @@ $fixture.assets = @($assets)
 function Get-RepositoryResource($Repository,$Resource) {
     if ($Resource.StartsWith('git/ref/')) { return @{object=@{type='commit';sha=$fixture.manifest.commit}} }
     if ($Resource.StartsWith('releases/tags/')) {
-        return @{tag_name=$fixture.manifest.tag; prerelease=$fixture.manifest.isPrerelease;draft=$false;assets=$fixture.assets}
+        return @{tag_name=$fixture.manifest.tag; prerelease=$fixture.manifest.isPrerelease;draft=$false;created_at="2026-01-01T00:00:00Z";assets=$fixture.assets}
     }
     throw "Unexpected resource $Resource."
 }
@@ -40,15 +40,22 @@ function Invoke-RestMethod($Uri,$OutFile,[switch]$SkipHttpErrorCheck,$StatusCode
 }
 $temp = Join-Path ([IO.Path]::GetTempPath()) "release-assets-$([guid]::NewGuid())"
 try {
-    $remote = Read-RemoteRelease 'example/repo' $manifest $temp $Directory
+    $hosted = Read-GitHubRelease 'example/repo' $manifest $temp $Directory -MetadataOnly
+    if (!$hosted.complete -or (Get-ChildItem -LiteralPath $hosted.directory -File)) { throw 'Hosted verification downloaded assets.' }
+    $remote = Read-GitHubRelease 'example/repo' $manifest $temp $Directory
     if (!$remote.complete -or $remote.assets.Count -ne 7 -or $remote.target -cne $manifest.commit) { throw 'Remote verification failed.' }
     if ($manifest.publishToNuGet) {
+        if ((Get-NuGetState $manifest $remote.directory $remote.expected) -ne 'Verified') { throw 'Expected verified feed.' }
         $fixture.badPayload=$true
-        try { $null=Read-RemoteRelease 'example/repo' $manifest $temp $Directory; throw 'Accepted different package.' }
+        try { $null=Get-NuGetState $manifest $remote.directory $remote.expected; throw 'Accepted different package.' }
         catch { if ($_ -notmatch 'NuGet payload conflict') { throw } }
     }
+    $fixture.assets[0].size++
+    try { $null=Read-GitHubRelease 'example/repo' $manifest $temp $Directory -MetadataOnly; throw 'Accepted incorrect size.' }
+    catch { if ($_ -notmatch 'Asset verification failed') { throw } }
+    $fixture.assets[0].size--
     $fixture.assets[0].digest='sha256:incorrect'
-    try { $null=Read-RemoteRelease 'example/repo' $manifest $temp $Directory; throw 'Accepted corrupt digest.' }
+    try { $null=Read-GitHubRelease 'example/repo' $manifest $temp $Directory; throw 'Accepted corrupt digest.' }
     catch { if ($_ -notmatch 'Asset verification failed') { throw } }
     Write-Host "Asset verification fixtures passed for $($manifest.tag)."
 }
