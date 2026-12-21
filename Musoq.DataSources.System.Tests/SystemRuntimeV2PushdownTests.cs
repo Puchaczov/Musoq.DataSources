@@ -11,6 +11,14 @@ namespace Musoq.DataSources.System.Tests;
 [TestClass]
 public class SystemRuntimeV2PushdownTests
 {
+    [TestMethod, Timeout(5000)]
+    public void SkipAcrossInt64Boundary_SeeksWithoutOverflowOrScanning()
+    {
+        var plan = SourceExecutionPlan.Empty(CreateIdentity("range")) with { AcceptedSkip = long.MaxValue, AcceptedTake = 3 };
+        var source = new RangeSource(long.MinValue, long.MaxValue, RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan));
+        CollectionAssert.AreEqual(new long[] { -1, 0, 1 }, source.Chunks.Single().Select(row => row.Value).ToArray());
+    }
+
     [TestMethod]
     public void TryPlanSource_WhenRangePredicateNaturalOrderAndSliceAreRequested_AcceptsThem()
     {

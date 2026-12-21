@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
@@ -11,37 +12,39 @@ internal class RangeSource(long min, long max, SourceExecutionContext executionC
     protected override void CollectChunks(IChunkWriter<RangeItemEntity> writer)
     {
         executionContext.ReportDataSourceBegin(RangeSourceName);
-        var totalRows = max - min;
+        var totalRows = Int128.Max(0, (Int128)max - min);
         var plan = executionContext.Plan;
-        if (plan.AcceptedPredicate is null && !plan.AcceptedSkip.HasValue && !plan.AcceptedTake.HasValue)
-            executionContext.ReportDataSourceRowsKnown(RangeSourceName, totalRows);
-        long totalRowsProcessed = 0;
+        if (totalRows <= long.MaxValue && plan.AcceptedPredicate is null && !plan.AcceptedSkip.HasValue && !plan.AcceptedTake.HasValue)
+            executionContext.ReportDataSourceRowsKnown(RangeSourceName, (long)totalRows);
         var chunk = new List<RangeItemEntity>();
-        long skipped = 0;
+        var skip = plan.AcceptedSkip.GetValueOrDefault();
+        var first = min;
+        if (plan.AcceptedPredicate is null && skip > 0)
+        {
+            first = (long)Int128.Min(max, (Int128)min + skip);
+            skip = 0;
+        }
         long emitted = 0;
 
         try
         {
-            for (var i = min; i < max; ++i)
+            for (var i = first; i < max && (!plan.AcceptedTake.HasValue || emitted < plan.AcceptedTake.Value); ++i)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
+                executionContext.EndWorkToken.ThrowIfCancellationRequested();
                 var entity = new RangeItemEntity { Value = i };
 
                 if (!SystemSourcePlanner.Matches(plan.AcceptedPredicate, entity))
                     continue;
 
-                if (plan.AcceptedSkip.HasValue && skipped < plan.AcceptedSkip.Value)
+                if (skip > 0)
                 {
-                    skipped++;
+                    skip--;
                     continue;
                 }
 
-                if (plan.AcceptedTake.HasValue && emitted >= plan.AcceptedTake.Value)
-                    break;
-
                 chunk.Add(entity);
                 emitted++;
-                totalRowsProcessed++;
 
                 if (chunk.Count < RowChunking.DefaultChunkSize)
                     continue;
@@ -55,7 +58,7 @@ internal class RangeSource(long min, long max, SourceExecutionContext executionC
         }
         finally
         {
-            executionContext.ReportDataSourceEnd(RangeSourceName, totalRowsProcessed);
+            executionContext.ReportDataSourceEnd(RangeSourceName, emitted);
         }
     }
 }

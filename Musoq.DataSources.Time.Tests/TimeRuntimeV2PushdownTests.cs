@@ -13,6 +13,20 @@ namespace Musoq.DataSources.Time.Tests;
 [TestClass]
 public class TimeRuntimeV2PushdownTests
 {
+    [DataTestMethod]
+    [DataRow("seconds")]
+    [DataRow("minutes")]
+    [DataRow("hours")]
+    [DataRow("days")]
+    [DataRow("months")]
+    [DataRow("years")]
+    public void LastRepresentableInstant_IsEmittedExactlyOnce(string resolution)
+    {
+        var source = new TimeSource(DateTimeOffset.MaxValue, DateTimeOffset.MaxValue, resolution,
+            RuntimeV2TestContexts.CreateExecutionContext());
+        Assert.AreEqual(DateTimeOffset.MaxValue, source.Chunks.Single().Single().DateTime);
+    }
+
     [TestMethod]
     public void TryPlanSource_WhenDateTimePredicateNaturalOrderAndSliceAreRequested_AcceptsThem()
     {

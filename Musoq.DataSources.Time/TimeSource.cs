@@ -15,16 +15,29 @@ internal class TimeSource(
 {
     private const string TimeSourceName = "time";
     private readonly string _resolution = resolution.ToLowerInvariant();
-    private readonly DateTimeOffset _stopAt = resolution.ToLowerInvariant() switch
+    private readonly DateTimeOffset _stopAt = InclusiveStop(stopAt, resolution.ToLowerInvariant());
+
+    private static DateTimeOffset InclusiveStop(DateTimeOffset stopAt, string resolution)
     {
-        "seconds" => stopAt.Add(TimeSpan.FromMilliseconds(1)),
-        "minutes" => stopAt.AddSeconds(1),
-        "hours" => stopAt.AddMinutes(1),
-        "days" => stopAt.AddHours(1),
-        "months" => stopAt.AddDays(1),
-        "years" => stopAt.AddMonths(1),
-        _ => throw TimeDiagnostics.InvalidArgument("interval", 2)
-    };
+        try
+        {
+            return resolution switch
+            {
+                "seconds" => stopAt.AddMilliseconds(1),
+                "minutes" => stopAt.AddSeconds(1),
+                "hours" => stopAt.AddMinutes(1),
+                "days" => stopAt.AddHours(1),
+                "months" => stopAt.AddDays(1),
+                "years" => stopAt.AddMonths(1),
+                _ => throw TimeDiagnostics.InvalidArgument("interval", 2)
+            };
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // The interval tolerance may extend beyond the last representable instant.
+            return DateTimeOffset.MaxValue;
+        }
+    }
 
     protected override void CollectChunks(IChunkWriter<TimeEntity> writer)
     {
@@ -49,16 +62,14 @@ internal class TimeSource(
             };
 
             var chunk = new List<TimeEntity>();
-            var currentTime = startAt;
             var plan = executionContext.Plan;
             long skipped = 0;
-            long emitted = 0;
 
-            while (currentTime <= _stopAt)
+            foreach (var currentTime in Timestamps())
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
+                executionContext.EndWorkToken.ThrowIfCancellationRequested();
                 var entity = new TimeEntity(currentTime);
-                currentTime = modify(currentTime);
                 progress.RowRead();
 
                 if (!TimeSourcePlanner.Matches(plan.AcceptedPredicate, entity))
@@ -70,11 +81,7 @@ internal class TimeSource(
                     continue;
                 }
 
-                if (plan.AcceptedTake.HasValue && emitted >= plan.AcceptedTake.Value)
-                    break;
-
                 chunk.Add(entity);
-                emitted++;
                 totalRowsProcessed++;
 
                 if (chunk.Count < RowChunking.DefaultChunkSize)
@@ -86,6 +93,17 @@ internal class TimeSource(
 
             if (chunk.Count > 0)
                 writer.Write(chunk);
+
+            IEnumerable<DateTimeOffset> Timestamps()
+            {
+                var current = startAt;
+                while (current <= _stopAt && (!plan.AcceptedTake.HasValue || totalRowsProcessed < plan.AcceptedTake.Value))
+                {
+                    yield return current;
+                    try { current = modify(current); }
+                    catch (ArgumentOutOfRangeException) { yield break; }
+                }
+            }
         }
         finally
         {
