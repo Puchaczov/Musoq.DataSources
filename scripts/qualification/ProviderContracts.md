@@ -44,6 +44,25 @@ Clean paging requires a valid nonnegative window and no outstanding filter
 or order. Fixed sharing excludes accepted predicates and slices. Check
 `CompilationIdentityTests` before relying on a stock provider identity.
 
+## Check compilation identity
+
+Use the public stock `OsSchemaProvider` for direct OS compilation in the
+default load context. Its scope includes build, platform and culture.
+All method signatures and row shapes come from static registrations.
+File filters transfer name and extension values, never runtime readers.
+A subclass, mutable culture or isolated plugin load requires validation.
+Use `PreparationBoundaryTests` and `CompilationIdentityTests` to check
+activation and revision changes. `PreparationMeasurements` separates
+cold compilation, repeat calls, settings, profiling and reading.
+
+Search declares worker and buffering settings even for default scans.
+Keep validation for every call. An empty custom resolver result can allow
+emitted code reuse for OS after validation. Supplied settings and profiling
+still require the regular path. CSV and JSON shape depends on input, and
+DBC columns can change. A host combining providers must cover the whole
+set of bindings before exposing an identity. A wrapper that returns the
+stock schema alone does not carry its provider identity.
+
 ## Check enumeration reuse
 
 `ReuseMeasurements` compares the same compilation with and without the

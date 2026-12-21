@@ -5,8 +5,8 @@ See [Provider contracts](ProviderContracts.md) for conditions, evidence and rege
 | Package | Schema and method | Projection | Computed | Predicate | Natural order | Unique | Paging | Rows | Replay | Share | Identity | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | archives | `archives.file(String)` | N | N | C entry | N | N | N | N | ? | N | C stock | Patterns |
-| canbus | `can.messages(String)` | N | N | C metadata | N | N | N | N | ? | N | ? | CAN |
-| canbus | `can.signals(String)` | N | N | C metadata | N | N | N | N | ? | N | ? | CAN |
+| canbus | `can.messages(String)` | N | N | C metadata | N | N | N | N | ? | N | N | CAN |
+| canbus | `can.signals(String)` | N | N | C metadata | N | N | N | N | ? | N | N | CAN |
 | docker | `docker.containers()` | N | N | C fields | N | N | ? | N | ? | N | ? | Remote |
 | docker | `docker.images()` | N | N | C fields | N | N | ? | N | ? | N | ? | Remote |
 | docker | `docker.networks()` | N | N | C fields | N | N | ? | N | ? | N | ? | Remote |
@@ -75,55 +75,55 @@ See [Provider contracts](ProviderContracts.md) for conditions, evidence and rege
 | jira | `jira.issues(String)` | N | N | C fields | N | N | ? | N | ? | N | ? | Remote |
 | jira | `jira.projects()` | N | N | C text | N | N | ? | N | ? | N | ? | Remote |
 | jira | `jira.comments(String)` | N | N | C text | N | N | ? | N | ? | N | ? | Remote |
-| os | `os.file(String)` | N | N | C names | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.files(String, Boolean)` | N | N | C names | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.directories(String, Boolean)` | N | N | C names | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.zip(String)` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.processes()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.dlls(String, Boolean)` | N | N | C names | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.dirscompare(String, String)` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.cultures()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.currentculture()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.encodings()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.timezones()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.runtime()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.drives()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.specialfolders()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.fileattributes()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.environmentvariables()` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.pathinfo(String)` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.metadata(String)` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.metadata(String, Boolean)` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| os | `os.metadata(String, Boolean, Boolean)` | N | N | C text | N | N | N | N | ? | N | ? | Patterns |
-| search | `search.matches(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.matches(String, String, SearchMatchOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.many(String, IReadOnlyList<SearchPatternInput>)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.many(String, IReadOnlyList<SearchPatternInput>, SearchManyOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.lines(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.lines(String, String, SearchScanOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.files(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.files(String, String, SearchScanOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.counts(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.counts(String, String, SearchScanOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.paths(String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.paths(String, SearchPathsOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.bytes(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.bytes(String, String, SearchBytesOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.audit(String, String)` | C fields | N | C text | N | N | C clean | N | ? | N | ? | Search |
-| search | `search.audit(String, String, SearchScanOptionsInput)` | C fields | N | C text | N | N | C clean | N | ? | N | ? | Search |
+| os | `os.file(String)` | N | N | C names | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.files(String, Boolean)` | N | N | C names | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.directories(String, Boolean)` | N | N | C names | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.zip(String)` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.processes()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.dlls(String, Boolean)` | N | N | C names | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.dirscompare(String, String)` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.cultures()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.currentculture()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.encodings()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.timezones()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.runtime()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.drives()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.specialfolders()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.fileattributes()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.environmentvariables()` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.pathinfo(String)` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.metadata(String)` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.metadata(String, Boolean)` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| os | `os.metadata(String, Boolean, Boolean)` | N | N | C text | N | N | N | N | ? | N | C stock | Patterns |
+| search | `search.matches(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.matches(String, String, SearchMatchOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.many(String, IReadOnlyList<SearchPatternInput>)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.many(String, IReadOnlyList<SearchPatternInput>, SearchManyOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.lines(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.lines(String, String, SearchScanOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.files(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.files(String, String, SearchScanOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.counts(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.counts(String, String, SearchScanOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.paths(String)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.paths(String, SearchPathsOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.bytes(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.bytes(String, String, SearchBytesOptionsInput)` | C fields | N | C fields | N | N | C clean | N | ? | N | N | Search |
+| search | `search.audit(String, String)` | C fields | N | C text | N | N | C clean | N | ? | N | N | Search |
+| search | `search.audit(String, String, SearchScanOptionsInput)` | C fields | N | C text | N | N | C clean | N | ? | N | N | Search |
 | roslyn | `roslyn.solution(String)` | N | N | C project | N | N | N | N | ? | N | ? | Patterns |
 | system | `system.dual()` | N | N | N | N | N | N | N | S | S | C stock | Range |
 | system | `system.range(Int64)` | N | N | C integral | S Value ↑ | S | C clean | C bounds | C fixed | C fixed | C stock | Range |
 | system | `system.range(Int64, Int64)` | N | N | C integral | S Value ↑ | S | C clean | C bounds | C fixed | C fixed | C stock | Range |
 | time | `time.interval(String, String, String)` | N | N | C instant | S DateTime ↑ | S | C clean | C fixed | C fixed | C fixed | ? | Time |
-| json | `json.file(String)` | C layout | C layout | C typed | N | N | C clean | C page | ? | N | ? | JSON |
-| separatedvalues | `separatedvalues.comma(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C page | ? | N | ? | CSV |
-| separatedvalues | `separatedvalues.tab(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C page | ? | N | ? | CSV |
-| separatedvalues | `separatedvalues.semicolon(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C page | ? | N | ? | CSV |
-| separatedvalues | `separatedvalues.delimited(String, String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C page | ? | N | ? | CSV |
-| canbus | `can.separatedvalues(String, String)` | C dynamic | N | C frame | N | N | N | N | ? | N | ? | CAN |
-| canbus | `can.separatedvalues(String, String, String)` | C dynamic | N | C frame | N | N | N | N | ? | N | ? | CAN |
-| canbus | `can.separatedvalues(String, String, String, String)` | C dynamic | N | C frame | N | N | N | N | ? | N | ? | CAN |
+| json | `json.file(String)` | C layout | C layout | C typed | N | N | C clean | C page | ? | N | N | JSON |
+| separatedvalues | `separatedvalues.comma(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C page | ? | N | N | CSV |
+| separatedvalues | `separatedvalues.tab(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C page | ? | N | N | CSV |
+| separatedvalues | `separatedvalues.semicolon(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C page | ? | N | N | CSV |
+| separatedvalues | `separatedvalues.delimited(String, String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C page | ? | N | N | CSV |
+| canbus | `can.separatedvalues(String, String)` | C dynamic | N | C frame | N | N | N | N | ? | N | N | CAN |
+| canbus | `can.separatedvalues(String, String, String)` | C dynamic | N | C frame | N | N | N | N | ? | N | N | CAN |
+| canbus | `can.separatedvalues(String, String, String, String)` | C dynamic | N | C frame | N | N | N | N | ? | N | N | CAN |
 | openai | `openai.gpt()` | N | N | N | N | N | N | N | ? | N | ? | Volatile |
 | openai | `openai.gpt(String)` | N | N | N | N | N | N | N | ? | N | ? | Volatile |
 | openai | `openai.gpt(String, Int32)` | N | N | N | N | N | N | N | ? | N | ? | Volatile |

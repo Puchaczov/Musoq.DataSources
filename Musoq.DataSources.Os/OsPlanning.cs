@@ -7,12 +7,12 @@ using Musoq.Schema.Optimization;
 
 namespace Musoq.DataSources.Os;
 
-internal sealed class OsFileFilterParameters
+internal struct OsFileFilterParameters
 {
     public string? Extension { get; set; }
     public string? Name { get; set; }
 
-    public string? GetSearchPattern()
+    public readonly string? GetSearchPattern()
     {
         if (Name is not null)
             return Name;
@@ -24,7 +24,7 @@ internal sealed class OsFileFilterParameters
     }
 }
 
-internal sealed class OsDirectoryFilterParameters
+internal struct OsDirectoryFilterParameters
 {
     public string? Name { get; set; }
 }
@@ -40,6 +40,7 @@ internal static class OsSourcePlanner
     }
 
     public const string FileFiltersPropertyName = "OsFileFilters";
+    private const string ExtensionPropertyName = "OsFileExtension";
     public const string DirectoryFiltersPropertyName = "OsDirectoryFilters";
 
     public static SourcePlanResult Plan(string name, SourcePlanRequest request)
@@ -53,33 +54,32 @@ internal static class OsSourcePlanner
         switch (tableName)
         {
             case "files":
-                properties[FileFiltersPropertyName] = ExtractFileFilters(acceptedPredicate);
+                // Transfer only scalar plan values. Each reader owns its filter objects.
+                var file = ExtractFileFilters(acceptedPredicate);
+                properties[FileFiltersPropertyName] = file.Name;
+                properties[ExtensionPropertyName] = file.Extension;
                 break;
             case "directories":
-                properties[DirectoryFiltersPropertyName] = ExtractDirectoryFilters(acceptedPredicate);
+                properties[DirectoryFiltersPropertyName] = ExtractDirectoryFilters(acceptedPredicate).Name;
                 break;
         }
 
         return BuildPlanResult(request, acceptedPredicate, residualPredicate, properties);
     }
 
-    public static OsFileFilterParameters GetFileFilters(SourceExecutionPlan plan)
+    public static OsFileFilterParameters GetFileFilters(SourceExecutionPlan plan) => new()
     {
-        return plan.Properties is not null &&
-               plan.Properties.TryGetValue(FileFiltersPropertyName, out var value) &&
-               value is OsFileFilterParameters filters
-            ? filters
-            : new OsFileFilterParameters();
-    }
+        Name = GetFilter(plan, FileFiltersPropertyName),
+        Extension = GetFilter(plan, ExtensionPropertyName)
+    };
 
-    public static OsDirectoryFilterParameters GetDirectoryFilters(SourceExecutionPlan plan)
+    public static OsDirectoryFilterParameters GetDirectoryFilters(SourceExecutionPlan plan) => new()
     {
-        return plan.Properties is not null &&
-               plan.Properties.TryGetValue(DirectoryFiltersPropertyName, out var value) &&
-               value is OsDirectoryFilterParameters filters
-            ? filters
-            : new OsDirectoryFilterParameters();
-    }
+        Name = GetFilter(plan, DirectoryFiltersPropertyName)
+    };
+
+    private static string? GetFilter(SourceExecutionPlan plan, string key) =>
+        plan.Properties != null && plan.Properties.TryGetValue(key, out var value) ? value as string : null;
 
     public static bool MatchesFilePredicate(
         SourcePredicateExpression? predicate,
@@ -203,19 +203,19 @@ internal static class OsSourcePlanner
     private static OsFileFilterParameters ExtractFileFilters(SourcePredicateExpression? predicate)
     {
         var filters = new OsFileFilterParameters();
-        ExtractFileFilters(predicate, filters);
+        ExtractFileFilters(predicate, ref filters);
         return filters;
     }
 
-    private static void ExtractFileFilters(SourcePredicateExpression? predicate, OsFileFilterParameters filters)
+    private static void ExtractFileFilters(SourcePredicateExpression? predicate, ref OsFileFilterParameters filters)
     {
         switch (predicate)
         {
             case null:
                 return;
             case SourcePredicateLogical { Operator: SourcePredicateLogicalOperator.And } logical:
-                ExtractFileFilters(logical.Left, filters);
-                ExtractFileFilters(logical.Right, filters);
+                ExtractFileFilters(logical.Left, ref filters);
+                ExtractFileFilters(logical.Right, ref filters);
                 return;
             case SourcePredicateComparison comparison:
                 if (!TryGetComparisonParts(comparison, out var columnPath, out var literal, out _) ||
@@ -238,21 +238,21 @@ internal static class OsSourcePlanner
     private static OsDirectoryFilterParameters ExtractDirectoryFilters(SourcePredicateExpression? predicate)
     {
         var filters = new OsDirectoryFilterParameters();
-        ExtractDirectoryFilters(predicate, filters);
+        ExtractDirectoryFilters(predicate, ref filters);
         return filters;
     }
 
     private static void ExtractDirectoryFilters(
         SourcePredicateExpression? predicate,
-        OsDirectoryFilterParameters filters)
+        ref OsDirectoryFilterParameters filters)
     {
         switch (predicate)
         {
             case null:
                 return;
             case SourcePredicateLogical { Operator: SourcePredicateLogicalOperator.And } logical:
-                ExtractDirectoryFilters(logical.Left, filters);
-                ExtractDirectoryFilters(logical.Right, filters);
+                ExtractDirectoryFilters(logical.Left, ref filters);
+                ExtractDirectoryFilters(logical.Right, ref filters);
                 return;
             case SourcePredicateComparison comparison:
                 if (TryGetComparisonParts(comparison, out var columnPath, out var literal, out _) &&

@@ -50,7 +50,12 @@ public sealed partial class ConcreteDatasourceConformanceTests
         {
             var slug = packages[schemas[schema].GetType().Assembly.GetName().Name!];
             var signature = $"{schema}.{method}({string.Join(", ", types.Select(Display))})";
-            var identity = schema is "system" or "flatfile" or "archives" or "dotnet" ? "C stock" : "?";
+            var identity = schema switch
+            {
+                "system" or "flatfile" or "archives" or "dotnet" or "os" => "C stock",
+                "search" or "json" or "separatedvalues" or "can" => "N",
+                _ => "?"
+            };
             var cells = Capabilities(schema, method);
             lines.Add($"| {slug} | `{signature}` | {cells.Operations} | {identity} | {cells.Evidence} |");
         }

@@ -4,6 +4,7 @@ using Musoq.DataSources.CANBus;
 using Musoq.DataSources.DotNetDiagnostics;
 using Musoq.DataSources.FlatFile;
 using Musoq.DataSources.System;
+using Musoq.DataSources.Os;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Schema;
 
@@ -17,7 +18,7 @@ public sealed class CompilationIdentityTests
     public void IdentityCoversOnlyKnownFixedContracts()
     {
         ICompilationDependencyProvider[] providers = [new SystemSchemaProvider(), new FlatFileSchemaProvider(),
-            new ArchivesSchemaProvider(), new DotNetSchemaProvider()];
+            new ArchivesSchemaProvider(), new DotNetSchemaProvider(), new OsSchemaProvider()];
         Assert.IsTrue(providers.All(provider => provider.CompilationIdentity.HasValue));
         Assert.AreEqual(providers.Length, providers.Select(provider => provider.CompilationIdentity).Distinct().Count());
         Assert.IsNull(new DerivedProvider().CompilationIdentity);
