@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.Jira",
   "slug": "jira",
-  "version": "3.0.0-alpha.1",
+  "version": "3.0.0-alpha.2",
   "projectPath": "Musoq.DataSources.Jira/Musoq.DataSources.Jira.csproj",
   "entryProject": "Musoq.DataSources.Jira/Musoq.DataSources.Jira.csproj",
   "ownPackageId": "Musoq.DataSources.Jira",
@@ -25,7 +25,7 @@
     },
     {
       "path": "Directory.Build.props",
-      "sha256": "67498b5282ebc5eb43717d18d3c1e8336634422ed00a0836266e737188c32958"
+      "sha256": "099e7f05916741625a343ea7056a3af5c26ee64e738d1ea49b75898e307601ed"
     },
     {
       "path": "Directory.Build.targets",
@@ -65,11 +65,11 @@
     },
     {
       "path": "Musoq.DataSources.Jira/Musoq.DataSources.Jira.csproj",
-      "sha256": "6e8a4395519bc3c7b4a0760b732d1d465a3f2564439ee0f3e568f5601db78ced"
+      "sha256": "1f69e4c6811a657e99c7b269ef1ef98719832d92726fc2e948cd004ef9a2e8aa"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "b392ad5d3f6383b26bdeedfa2d55b1e57f0c6730022d55990863aba037691de3"
+      "sha256": "6692e98da630c83f5b577a01eb72825f579a6092e2f4ed617a0c20ae6bec279c"
     }
   ],
   "packageGraph": [
@@ -115,17 +115,17 @@
     },
     {
       "id": "Musoq.Abstractions",
-      "version": "18.0.0-alpha.1",
+      "version": "18.0.0-alpha.2",
       "direct": false
     },
     {
       "id": "Musoq.Plugins",
-      "version": "18.0.0-alpha.1",
+      "version": "18.0.0-alpha.2",
       "direct": true
     },
     {
       "id": "Musoq.Schema",
-      "version": "18.0.0-alpha.1",
+      "version": "18.0.0-alpha.2",
       "direct": true
     },
     {
@@ -213,7 +213,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 1622,
-      "sha256": "194da3961b6080f9062457274164ce19955c99c9f7eee1cf4961a49c6d873231"
+      "sha256": "32322c0ce8f2f93be052babea95e05a4ae5266f2450e6df715a409a92e1d082a"
     },
     {
       "path": "third-party-notices/RestSharp/license.txt",

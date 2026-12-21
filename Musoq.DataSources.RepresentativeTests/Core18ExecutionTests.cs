@@ -16,6 +16,39 @@ public sealed class Core18ExecutionTests
     private const string RangeSql = "select r.Value as Number from system.range(3l) r";
 
     [TestMethod]
+    public void RangeSmoke_UsesInt64AndPreservesOrder()
+    {
+        using var query = InstanceCreatorHelpers.CompileWithoutSettings(
+            "select Value from system.range(3l) order by Value", new SystemSchemaProvider());
+        CollectionAssert.AreEqual(new long[] { 0, 1, 2 }, query.Run().Select(r => r.GetValue<long>(0)).ToArray());
+    }
+
+    [TestMethod]
+    public void OlderFormats_AreRejectedBeforeExecution()
+    {
+        var logger = new SilentLogger();
+        var options = new CompilationOptions();
+        var provider = new SystemSchemaProvider();
+        var stored = InstanceCreator.CompileArtifactWithDiagnostics(RangeSql, Guid.NewGuid().ToString(),
+            provider, logger, options);
+        Assert.IsTrue(stored.Succeeded);
+        var artifact = stored.Artifact!;
+        var legacy = new CompiledQueryArtifact(artifact.AssemblyBytes, artifact.SymbolsBytes,
+            artifact.RunnableTypeName, artifact.EngineVersion, "11", artifact.CompilationOptionsSignature,
+            artifact.Metadata);
+        var rejected = InstanceCreator.CreateExecutableFromArtifactWithDiagnostics(
+            RangeSql, legacy, provider, logger, options);
+        Assert.IsFalse(rejected.Succeeded);
+        Assert.IsNull(rejected.CompiledQuery);
+        Assert.IsTrue(rejected.Diagnostics.Any());
+
+        var typed = Moq.Mock.Of<ICompiledTypedQueryArtifact>(a => a.ArtifactVersion == 9);
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            InstanceCreator.LoadTypedArtifact<NumberRow>(typed, provider, logger));
+        StringAssert.Contains(error.Message, "version", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [TestMethod]
     public async Task RecompiledArtifacts_RunWithFreshProviderInstances()
     {
         var logger = new SilentLogger();

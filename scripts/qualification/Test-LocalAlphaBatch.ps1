@@ -34,7 +34,7 @@ foreach ($item in $selection) {
     $stable[$id] = (Get-MusoqPluginRegistryProjection $versions).LatestStableVersion
     $major = (ConvertTo-MusoqSemVer $stable[$id]).Major + 1
     if (!$item.publishToNuGet -or !$item.isPrerelease -or $item.channel -ne 'alpha' -or
-        $item.version -cne "$major.0.0-alpha.1") { throw "Unexpected alpha version or channel for $id" }
+        $item.version -cne "$major.0.0-alpha.2") { throw "Unexpected alpha version or channel for $id" }
 }
 
 $solution = Join-Path $root 'Musoq.DataSources.sln'
@@ -53,7 +53,7 @@ $checks = foreach ($item in $selection) {
     if ($manifest.channel -ne 'alpha' -or !$manifest.isPrerelease) { throw "Wrong release channel for $id" }
     foreach ($name in 'Musoq.Schema','Musoq.Plugins') {
         $range = $manifest.runtimeCompatibility.hostPackages.$name
-        if ($range.minimumVersionInclusive -ne '18.0.0-alpha.1' -or $range.maximumVersionExclusive -ne '19.0.0') {
+        if ($range.minimumVersionInclusive -ne '18.0.0-alpha.2' -or $range.maximumVersionExclusive -ne '19.0.0') {
             throw "Unexpected ABI for $id"
         }
     }

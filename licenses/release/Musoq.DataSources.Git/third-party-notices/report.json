@@ -31,22 +31,22 @@
   },
   {
     "PackageId": "Musoq.Abstractions",
-    "PackageVersion": "18.0.0-alpha.1",
+    "PackageVersion": "18.0.0-alpha.2",
     "License": "MIT"
   },
   {
     "PackageId": "Musoq.Plugins",
-    "PackageVersion": "18.0.0-alpha.1",
+    "PackageVersion": "18.0.0-alpha.2",
     "License": "MIT"
   },
   {
     "PackageId": "Musoq.Schema",
-    "PackageVersion": "18.0.0-alpha.1",
+    "PackageVersion": "18.0.0-alpha.2",
     "License": "MIT"
   },
   {
     "PackageId": "Musoq.DataSources.Git",
-    "PackageVersion": "5.0.0-alpha.1",
+    "PackageVersion": "5.0.0-alpha.2",
     "License": "MIT"
   }
 ]

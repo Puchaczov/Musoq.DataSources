@@ -27,7 +27,7 @@ Assert-Condition ($searchPackages.Count -eq 1) "The release registry must resolv
 $search = $searchPackages[0]
 
 Assert-Condition ($search.Slug -eq "search") "Search must use the canonical release slug."
-Assert-Condition ($search.Version -eq "3.0.0-alpha.1") "Search must use the Core 18 alpha release version."
+Assert-Condition ($search.Version -eq "3.0.0-alpha.2") "Search must use the Core 18 alpha release version."
 Assert-Condition ($search.ProjectPath -eq "Musoq.DataSources.Search/Musoq.DataSources.Search.csproj") "Search must resolve to the production project path."
 Assert-Condition ($search.PublishToNuGet) "Search must be configured for NuGet publication."
 Assert-Condition (Test-ReleasePluginProject -ProjectPath $search.FullProjectPath) "The registered Search project must contain a production datasource schema."

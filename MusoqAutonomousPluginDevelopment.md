@@ -278,7 +278,8 @@ For host upgrades and saved queries, follow the [Core 18 migration guide](MIGRAT
   without additional effects. Include every input affecting the stream.
   Fixed ranges and fully specified round-trip time intervals can qualify.
   Mutable files, live services and model requests require independent reads.
-  Core 18 alpha 1 restricts some subquery reductions to argument-free scans.
+  Core 18 alpha 2 also supports fixed integral literals for eligible quantified
+  comparisons. Ordered lookup reuse still requires argument-free scans.
 * Use `ICompilationDependencyProvider` only when the identity covers all
   binding and planning inputs. Change its revision when the contract changes.
   Return no identity for unknown or dynamic shapes. A cached plan must bind

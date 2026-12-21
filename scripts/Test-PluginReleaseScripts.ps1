@@ -293,8 +293,8 @@ function Test-PluginCompatibilityManifestGeneration {
         Assert-True ($script:MusoqHostOwnedAssemblyPatterns -contains $assembly) "$assembly must come from the host."
     }
     Assert-Equal "19.0.0" $evaluated.hostPackages.'Musoq.Schema'.maximumVersionExclusive "Next major is excluded."
-    Assert-Equal "18.0.0-alpha.1" $evaluated.hostPackages.'Musoq.Schema'.minimumVersionInclusive "Evaluated Schema version should be used."
-    Assert-Equal "18.0.0-alpha.1" $evaluated.hostPackages.'Musoq.Plugins'.minimumVersionInclusive "Evaluated Plugins version should be used."
+    Assert-Equal "18.0.0-alpha.2" $evaluated.hostPackages.'Musoq.Schema'.minimumVersionInclusive "Evaluated Schema version should be used."
+    Assert-Equal "18.0.0-alpha.2" $evaluated.hostPackages.'Musoq.Plugins'.minimumVersionInclusive "Evaluated Plugins version should be used."
 }
 
 function Test-PluginDirectAssemblyReferenceGuard {
@@ -548,23 +548,23 @@ function Test-RuntimeV2ReleaseTrain {
     Assert-Equal 17 $packages.Count "Runtime-v2 release train should contain all 17 datasource packages."
 
     $expectedVersions = @{
-        'Musoq.DataSources.Archives' = '7.0.0-alpha.1'
-        'Musoq.DataSources.CANBus' = '5.0.0-alpha.1'
-        'Musoq.DataSources.Docker' = '6.0.0-alpha.1'
-        'Musoq.DataSources.DotNetDiagnostics' = '1.0.0-alpha.1'
-        'Musoq.DataSources.FlatFile' = '9.0.0-alpha.1'
-        'Musoq.DataSources.Git' = '5.0.0-alpha.1'
-        'Musoq.DataSources.GitHub' = '3.0.0-alpha.1'
-        'Musoq.DataSources.Jira' = '3.0.0-alpha.1'
-        'Musoq.DataSources.Json' = '11.0.0-alpha.1'
-        'Musoq.DataSources.Ollama' = '6.0.0-alpha.1'
-        'Musoq.DataSources.OpenAI' = '7.0.0-alpha.1'
-        'Musoq.DataSources.Os' = '10.0.0-alpha.1'
-        'Musoq.DataSources.Roslyn' = '4.0.0-alpha.1'
-        'Musoq.DataSources.Search' = '3.0.0-alpha.1'
-        'Musoq.DataSources.SeparatedValues' = '12.0.0-alpha.1'
-        'Musoq.DataSources.System' = '9.0.0-alpha.1'
-        'Musoq.DataSources.Time' = '9.0.0-alpha.1'
+        'Musoq.DataSources.Archives' = '7.0.0-alpha.2'
+        'Musoq.DataSources.CANBus' = '5.0.0-alpha.2'
+        'Musoq.DataSources.Docker' = '6.0.0-alpha.2'
+        'Musoq.DataSources.DotNetDiagnostics' = '1.0.0-alpha.2'
+        'Musoq.DataSources.FlatFile' = '9.0.0-alpha.2'
+        'Musoq.DataSources.Git' = '5.0.0-alpha.2'
+        'Musoq.DataSources.GitHub' = '3.0.0-alpha.2'
+        'Musoq.DataSources.Jira' = '3.0.0-alpha.2'
+        'Musoq.DataSources.Json' = '11.0.0-alpha.2'
+        'Musoq.DataSources.Ollama' = '6.0.0-alpha.2'
+        'Musoq.DataSources.OpenAI' = '7.0.0-alpha.2'
+        'Musoq.DataSources.Os' = '10.0.0-alpha.2'
+        'Musoq.DataSources.Roslyn' = '4.0.0-alpha.2'
+        'Musoq.DataSources.Search' = '3.0.0-alpha.2'
+        'Musoq.DataSources.SeparatedValues' = '12.0.0-alpha.2'
+        'Musoq.DataSources.System' = '9.0.0-alpha.2'
+        'Musoq.DataSources.Time' = '9.0.0-alpha.2'
     }
 
     foreach ($package in $packages) {

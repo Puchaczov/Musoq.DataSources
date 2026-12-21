@@ -36,7 +36,7 @@ GitHub release tags must be path-safe and must include both the exact version an
 Examples:
 
 - `10.0.17-Musoq.DataSources.Json`
-- `11.0.0-alpha.1-Musoq.DataSources.Json`
+- `11.0.0-alpha.2-Musoq.DataSources.Json`
 - `8.4.9-beta.1-Musoq.DataSources.Json`
 - `8.4.9-rc.1-Musoq.DataSources.Json`
 
@@ -66,7 +66,7 @@ The following example uses illustrative timestamps and artifact values.
       "releaseTag": "10.0.17-Musoq.DataSources.Json",
       "releaseDate": "2026-06-20T10:15:00Z",
       "latestStableVersion": "10.0.17",
-      "latestPrereleaseVersion": "11.0.0-alpha.1",
+      "latestPrereleaseVersion": "11.0.0-alpha.2",
       "channels": {
         "stable": {
           "version": "10.0.17",
@@ -74,8 +74,8 @@ The following example uses illustrative timestamps and artifact values.
           "releaseDate": "2026-06-20T10:15:00Z"
         },
         "alpha": {
-          "version": "11.0.0-alpha.1",
-          "releaseTag": "11.0.0-alpha.1-Musoq.DataSources.Json",
+          "version": "11.0.0-alpha.2",
+          "releaseTag": "11.0.0-alpha.2-Musoq.DataSources.Json",
           "releaseDate": "2026-06-28T12:00:00Z"
         }
       },
@@ -95,8 +95,8 @@ The following example uses illustrative timestamps and artifact values.
         "channel": "stable",
         "isPrerelease": false
       },
-      "11.0.0-alpha.1": {
-        "releaseTag": "11.0.0-alpha.1-Musoq.DataSources.Json",
+      "11.0.0-alpha.2": {
+        "releaseTag": "11.0.0-alpha.2-Musoq.DataSources.Json",
         "releaseDate": "2026-06-28T12:00:00Z",
         "channel": "alpha",
         "isPrerelease": true,
@@ -106,11 +106,11 @@ The following example uses illustrative timestamps and artifact values.
           "targetFramework": "net10.0",
           "hostPackages": {
             "Musoq.Schema": {
-              "minimumVersionInclusive": "18.0.0-alpha.1",
+              "minimumVersionInclusive": "18.0.0-alpha.2",
               "maximumVersionExclusive": "19.0.0"
             },
             "Musoq.Plugins": {
-              "minimumVersionInclusive": "18.0.0-alpha.1",
+              "minimumVersionInclusive": "18.0.0-alpha.2",
               "maximumVersionExclusive": "19.0.0"
             }
           }
@@ -238,11 +238,11 @@ remove or satisfy an invalid assembly reference.
   "targetFramework": "net10.0",
   "hostPackages": {
     "Musoq.Schema": {
-      "minimumVersionInclusive": "18.0.0-alpha.1",
+      "minimumVersionInclusive": "18.0.0-alpha.2",
       "maximumVersionExclusive": "19.0.0"
     },
     "Musoq.Plugins": {
-      "minimumVersionInclusive": "18.0.0-alpha.1",
+      "minimumVersionInclusive": "18.0.0-alpha.2",
       "maximumVersionExclusive": "19.0.0"
     }
   }

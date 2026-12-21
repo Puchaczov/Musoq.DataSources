@@ -33,7 +33,7 @@ public sealed class MusoqDependencyBoundaryTests
     {
         var root = FindSolutionRoot();
         var properties = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
-        Assert.AreEqual("18.0.0-alpha.1",
+        Assert.AreEqual("18.0.0-alpha.2",
             properties.Descendants("MusoqTypedCoreVersion").Single().Value, "Musoq runtime package versions must remain aligned.");
 
         foreach (var (propertyName, expectedVersion) in ExpectedVersions)
