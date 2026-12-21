@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -193,6 +195,125 @@ public class CANBusRuntimeV2ProjectionTests
 
         Assert.AreEqual(2, rows.Length);
         Assert.IsTrue(rows.All(row => row.MessageName == "Engine"));
+    }
+
+    [TestMethod]
+    public async global::System.Threading.Tasks.Task EarlyDisposalAndCancellation_ReleaseFrameStream()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllLines(path, Enumerable.Repeat("1,292,8,0x6901000000000000", RowChunking.DefaultChunkSize * 4)
+                .Prepend("Timestamp,ID,DLC,Data"));
+            foreach (var cancel in new[] { false, true })
+            {
+                using var token = new CancellationTokenSource();
+                var context = RuntimeV2TestContexts.CreateExecutionContext(token.Token,
+                    executionPlan: CreateExecutionPlan([], Equal("ID", 292u)));
+                var source = NativeSourceCalls.Source(new CANBusSchema(), SourceArguments.Create(path,
+                    SourceArguments.Create("./Data/1/1.dbc", SourceArguments.Create("dec",
+                        SourceArguments.Create("big", SourceArguments.Empty))))).Read<MessageFrameEntity>("separatedvalues", context);
+                var stream = (IAsyncRowSource<MessageFrameEntity>)source;
+                await using (var chunks = stream.ChunksAsync.GetAsyncEnumerator())
+                {
+                    Assert.IsTrue(await chunks.MoveNextAsync());
+                    Assert.AreEqual(RowChunking.DefaultChunkSize, chunks.Current.Count);
+                    if (cancel)
+                    {
+                        token.Cancel();
+                        await Assert.ThrowsAsync<OperationCanceledException>(async () => await chunks.MoveNextAsync());
+                    }
+                }
+                using var exclusive = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            }
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RepeatedSignalAndResidual_AgreeWithReference()
+    {
+        const string query = "select Timestamp, Engine.Oil_Temperature as A, Engine.Oil_Temperature as B " +
+            "from can.separatedvalues('./Data/1/1.csv', './Data/1/1.dbc', 'dec', 'big') " +
+            "where ID = 292 and Engine.Oil_Temperature > 91";
+        using var compiled = InstanceCreatorHelpers.CompileWithoutSettings(query, new CANBusSchemaProvider());
+        var row = compiled.Run().Single();
+        Assert.AreEqual(1UL, row.GetValue<ulong>(0));
+        Assert.AreEqual(95d, row.GetValue<double?>(1));
+        Assert.AreEqual(95d, row.GetValue<double?>(2));
+    }
+
+    [TestMethod]
+    public void ExtendedAndUnknownFrames_PreserveBytesAndSignedScale()
+    {
+        var path = Path.GetTempFileName();
+        var dbc = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(dbc, """
+                VERSION ""
+
+                BO_ 2147487744 Extended: 8 Vector__XXX
+                 SG_ Mode M : 0|8@1+ (1,0) [0|255] "" Vector__XXX
+                 SG_ Scaled m1 : 8|8@1- (2,1) [-255|255] "" Vector__XXX
+
+                """);
+            File.WriteAllText(path, "Timestamp,ID,DLC,Data\n1,4096,8,0xFE01\n2,9,4,0b10\n3,4096,8,65025\n");
+            MessageFrameEntity[] Read(string order, SourcePredicateExpression? filter)
+            {
+                var context = RuntimeV2TestContexts.CreateExecutionContext(executionPlan: CreateExecutionPlan([], filter));
+                return NativeSourceCalls.Source(new CANBusSchema(), SourceArguments.Create(path,
+                    SourceArguments.Create(dbc, SourceArguments.Create("dec", SourceArguments.Create(order, SourceArguments.Empty)))))
+                    .Read<MessageFrameEntity>("separatedvalues", context).Chunks.SelectMany(c => c).ToArray();
+            }
+
+            var all = Read("little", null);
+            var filtered = Read("little", Equal("ID", 4096u));
+            Assert.AreEqual(3, all.Length);
+            Assert.AreEqual(2, filtered.Length);
+            Assert.IsFalse(all[1].IsWellKnown);
+            CollectionAssert.AreEqual(new byte[] { 2, 0, 0, 0 }, all[1].DataAsBytes);
+            for (var i = 0; i < 2; i++)
+            {
+                Assert.AreEqual(all[2 * i].Timestamp, filtered[i].Timestamp);
+                Assert.IsTrue(filtered[i].IsWellKnown);
+                Assert.AreEqual(1d, filtered[i]["Extended"]!["Mode"]);
+                Assert.AreEqual(-3d, filtered[i]["Extended"]!["Scaled"]);
+                Assert.IsNull(filtered[i]["Extended"]!["Missing"]);
+                CollectionAssert.AreEqual(all[2 * i].DataAsBytes, filtered[i].DataAsBytes);
+            }
+            CollectionAssert.AreEqual(filtered[0].DataAsBytes.Reverse().ToArray(),
+                Read("big", Equal("ID", 4096u))[0].DataAsBytes);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(dbc);
+        }
+    }
+
+    [TestMethod]
+    public void RejectedMalformedPayload_StillFailsBeforeIdConversion()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            string? firstError = null;
+            foreach (var id in new[] { "293", "invalid" })
+            {
+                File.WriteAllText(path, $"Timestamp,ID,DLC,Data\n1,{id},8,0xNOTHEX\n");
+                var context = RuntimeV2TestContexts.CreateExecutionContext(executionPlan:
+                    CreateExecutionPlan([], Equal("ID", 292u)));
+                var source = NativeSourceCalls.Source(new CANBusSchema(), SourceArguments.Create(path,
+                    SourceArguments.Create("./Data/1/1.dbc", SourceArguments.Create("dec",
+                        SourceArguments.Create("big", SourceArguments.Empty))))).Read<MessageFrameEntity>("separatedvalues", context);
+                var error = Assert.Throws<Exception>(() => source.Chunks.ToList());
+                Assert.IsInstanceOfType<FormatException>(error.GetBaseException(), error.ToString());
+                firstError ??= error.GetBaseException().Message;
+                Assert.AreEqual(firstError, error.GetBaseException().Message);
+            }
+        }
+        finally { File.Delete(path); }
     }
 
     private static SourcePlanRequest CreateRequest(

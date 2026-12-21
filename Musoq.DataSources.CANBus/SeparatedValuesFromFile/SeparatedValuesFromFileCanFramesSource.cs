@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CsvHelper;
 using CsvHelper.Configuration;
+using DbcParserLib.Model;
 using Musoq.DataSources.CANBus.Components;
 using Musoq.Schema.Optimization;
 
@@ -22,6 +23,8 @@ internal class SeparatedValuesFromFileCanFramesSource : MessageFrameSourceBase
     private readonly FileInfo _file;
     private readonly string _idOfType;
     private readonly MessagesLookup _messages;
+    private readonly Dictionary<uint, Message> _byId = new();
+    private bool _duplicateIds;
 
     public SeparatedValuesFromFileCanFramesSource(string framesCsvPath, ICANBusApi canBusApi,
         SourceExecutionContext executionContext, string idOfType, string bigOrLittle)
@@ -40,7 +43,11 @@ internal class SeparatedValuesFromFileCanFramesSource : MessageFrameSourceBase
     {
         var messages = await _canBusApi.GetMessagesAsync(cancellationToken);
 
-        foreach (var message in messages) _messages.Add(message.Name, message);
+        foreach (var message in messages)
+        {
+            _messages.Add(message.Name, message);
+            if (!_byId.TryAdd(message.ID, message)) _duplicateIds = true;
+        }
     }
 
     protected override async IAsyncEnumerable<SourceCanFrame> GetFramesAsync(
@@ -62,75 +69,48 @@ internal class SeparatedValuesFromFileCanFramesSource : MessageFrameSourceBase
             _ => throw new ArgumentOutOfRangeException(nameof(_idOfType), _idOfType, null)
         };
 
+        var keepId = _duplicateIds ? null : TakeIdFilter();
         using var csvReader = new CsvReader(reader, configuration);
         while (await csvReader.ReadAsync())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var record = csvReader.GetRecord<SeparatedValuesFromFileCanFrameEntity>();
 
             if (record is null)
                 throw new InvalidOperationException("Record cannot be null.");
 
-            var canFrame = new CANFrame
-            {
-                Data = ConvertStringToByteArray(record.Data, _bigOrLittle == "little"),
-                Id = ConvertStringToUInt32(record.ID, convertFrom)
-            };
+            // Payload validation precedes ID conversion even when the frame will be rejected.
+            var payload = ParsePayload(record.Data);
+            var id = ConvertStringToUInt32(record.ID, convertFrom);
+            if (keepId != null && !keepId(id)) continue;
+            var canFrame = new CANFrame(id, payload.GetBytes(_bigOrLittle == "little"));
 
-            var message = _messages.SingleOrDefault(f => f.Value.ID == canFrame.Id).Value;
-
-            if (message is null)
-            {
-                yield return new SourceCanFrame(record.Timestamp, canFrame, record.DLC, null);
-                continue;
-            }
-
+            // Duplicate IDs must still fail only when the corresponding frame is encountered.
+            var message = _duplicateIds
+                ? _messages.SingleOrDefault(f => f.Value.ID == canFrame.Id).Value
+                : _byId.GetValueOrDefault(canFrame.Id);
             yield return new SourceCanFrame(record.Timestamp, canFrame, record.DLC, message);
         }
     }
 
-    private static byte[] ConvertStringToByteArray(string? recordData, bool isLittleEndian)
+    private static Payload ParsePayload(string? text)
     {
-        if (recordData is null)
-            return [];
+        if (text is null) return new Payload(0, []);
+        if (text.StartsWith("0x")) return new Payload(Convert.ToUInt64(text[2..], 16));
+        if (text.All(char.IsDigit)) return new Payload(ulong.Parse(text));
+        if (text.StartsWith("0b")) return new Payload(Convert.ToUInt32(text[2..], 2), Binary: true);
+        return new Payload(0, Convert.FromHexString(text.PadLeft(16, '0')));
+    }
 
-
-        if (recordData.StartsWith("0x"))
+    private readonly record struct Payload(ulong Value, byte[]? Raw = null, bool Binary = false)
+    {
+        public byte[] GetBytes(bool littleEndian)
         {
-            var convertedNumber = Convert.ToUInt64(recordData[2..], 16);
-            var bytes = BitConverter.GetBytes(convertedNumber);
-
-            if (BitConverter.IsLittleEndian != isLittleEndian)
-                Array.Reverse(bytes);
-
+            if (Raw != null) return Raw;
+            var bytes = Binary ? BitConverter.GetBytes((uint)Value) : BitConverter.GetBytes(Value);
+            if (BitConverter.IsLittleEndian != littleEndian) Array.Reverse(bytes);
             return bytes;
         }
-
-
-        if (recordData.All(char.IsDigit))
-        {
-            var value = ulong.Parse(recordData);
-            var bytes = BitConverter.GetBytes(value);
-
-            if (BitConverter.IsLittleEndian != isLittleEndian)
-                Array.Reverse(bytes);
-
-            return bytes;
-        }
-
-
-        if (recordData.StartsWith("0b"))
-        {
-            var binaryString = recordData.Substring(2);
-            var value = Convert.ToUInt32(binaryString, 2);
-            var bytes = BitConverter.GetBytes(value);
-
-            if (BitConverter.IsLittleEndian != isLittleEndian)
-                Array.Reverse(bytes);
-
-            return bytes;
-        }
-
-        return Convert.FromHexString(recordData.PadLeft(16, '0'));
     }
 
     private static uint ConvertStringToUInt32(string? recordData, ConvertFrom convertFrom)

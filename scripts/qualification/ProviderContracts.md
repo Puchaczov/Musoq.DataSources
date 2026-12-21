@@ -16,6 +16,7 @@ provider instances. Check the actual execution plan for selection.
 | --- | --- |
 | Inventory | `RegisteredConstructors_HaveExactly112ConcreteAnd15DynamicCases` verifies signatures. Leave untested cells unverified. Live inputs cannot be shared. |
 | Range | `SystemRuntimeV2PushdownTests` and `EnumerationReuseTests` cover Value comparisons and the separate dual path. Fixed bounds give the emitted count after accepted filters and paging when representable. An accepted TAKE bounds unresolved input. |
+| CAN | `CANBusRuntimeV2ProjectionTests` checks metadata predicates, dynamic signals and native byte order. A direct ID filter can avoid message resolution only after mandatory payload validation. Signal comparisons remain residual. |
 | Time | `TimeRuntimeV2PushdownTests` covers DateTime comparisons. Sharing requires complete round-trip instants and a known resolution. Seconds through days use the inclusive tolerance and offset for exact counts with fixed endpoints and proven bounds. Progress counts visited timestamps, excluding steps skipped arithmetically. Calendar steps and exclusions remain iterative. |
 | Flat | `FlatFileRuntimeV2PushdownTests` covers LineNumber comparisons and natural ascending order. |
 | Path | `CapabilityPlans_RespectKeysAndResidualWork` and `GraphTests` cover retentionPath. Both order keys must survive projection. Ties are allowed. |

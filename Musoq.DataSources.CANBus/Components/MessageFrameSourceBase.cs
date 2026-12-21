@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,7 +11,14 @@ namespace Musoq.DataSources.CANBus.Components;
 internal abstract class MessageFrameSourceBase(SourceExecutionContext executionContext)
     : AsyncRowsSourceBase<MessageFrameEntity>(executionContext.EndWorkToken)
 {
-    private readonly SourcePredicateExpression? _acceptedPredicate = executionContext.Plan.AcceptedPredicate;
+    private SourcePredicateExpression? _remainingPredicate = executionContext.Plan.AcceptedPredicate;
+
+    protected Func<uint, bool>? TakeIdFilter()
+    {
+        var filter = CANBusSourcePlanner.IdFilter(_remainingPredicate);
+        if (filter != null) _remainingPredicate = null;
+        return filter;
+    }
 
     protected abstract HashSet<string> AllMessagesSet { get; }
 
@@ -24,18 +32,19 @@ internal abstract class MessageFrameSourceBase(SourceExecutionContext executionC
     {
         await InitializeAsync(cancellationToken);
 
+        var names = AllMessagesSet;
         var chunk = new List<MessageFrameEntity>();
 
         await foreach (var frame in GetFramesAsync(cancellationToken))
         {
-            if (!CANBusSourcePlanner.MatchesFrame(_acceptedPredicate, frame))
+            if (!CANBusSourcePlanner.MatchesFrame(_remainingPredicate, frame))
                 continue;
 
             chunk.Add(new MessageFrameEntity(
                 frame.Timestamp,
                 frame.Frame,
                 frame.Message,
-                AllMessagesSet));
+                names));
 
             if (chunk.Count < RowChunking.DefaultChunkSize)
                 continue;

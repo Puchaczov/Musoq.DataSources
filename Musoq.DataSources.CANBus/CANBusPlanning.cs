@@ -28,6 +28,15 @@ internal static class CANBusSourcePlanner
             "CAN bus signal cardinality depends on DBC contents.");
     }
 
+    public static Func<uint, bool>? IdFilter(SourcePredicateExpression? predicate)
+    {
+        if (predicate is SourcePredicateComparison comparison &&
+            TryGetComparisonParts(comparison, out var name, out var literal, out var op) &&
+            name == "ID" && TryGetUInt32(literal.Value, out var expected))
+            return id => Compare(id, expected, op);
+        return null;
+    }
+
     public static bool MatchesFrame(SourcePredicateExpression? predicate, SourceCanFrame frame)
     {
         return predicate switch

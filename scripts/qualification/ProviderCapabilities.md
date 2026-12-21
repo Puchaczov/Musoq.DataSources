@@ -5,8 +5,8 @@ See [Provider contracts](ProviderContracts.md) for conditions, evidence and rege
 | Package | Schema and method | Projection | Computed | Predicate | Natural order | Unique | Paging | Rows | Replay | Share | Identity | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | archives | `archives.file(String)` | ? | ? | ? | ? | ? | ? | N | ? | N | C stock | Inventory |
-| canbus | `can.messages(String)` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
-| canbus | `can.signals(String)` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
+| canbus | `can.messages(String)` | N | N | C metadata | N | N | N | N | ? | N | ? | CAN |
+| canbus | `can.signals(String)` | N | N | C metadata | N | N | N | N | ? | N | ? | CAN |
 | docker | `docker.containers()` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
 | docker | `docker.images()` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
 | docker | `docker.networks()` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
@@ -121,9 +121,9 @@ See [Provider contracts](ProviderContracts.md) for conditions, evidence and rege
 | separatedvalues | `separatedvalues.tab(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C complete | ? | N | ? | CSV |
 | separatedvalues | `separatedvalues.semicolon(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C complete | ? | N | ? | CSV |
 | separatedvalues | `separatedvalues.delimited(String, String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C complete | ? | N | ? | CSV |
-| canbus | `can.separatedvalues(String, String)` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
-| canbus | `can.separatedvalues(String, String, String)` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
-| canbus | `can.separatedvalues(String, String, String, String)` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
+| canbus | `can.separatedvalues(String, String)` | C dynamic | N | C frame | N | N | N | N | ? | N | ? | CAN |
+| canbus | `can.separatedvalues(String, String, String)` | C dynamic | N | C frame | N | N | N | N | ? | N | ? | CAN |
+| canbus | `can.separatedvalues(String, String, String, String)` | C dynamic | N | C frame | N | N | N | N | ? | N | ? | CAN |
 | openai | `openai.gpt()` | ? | ? | ? | N | N | ? | ? | ? | N | ? | Volatile |
 | openai | `openai.gpt(String)` | ? | ? | ? | N | N | ? | ? | ? | N | ? | Volatile |
 | openai | `openai.gpt(String, Int32)` | ? | ? | ? | N | N | ? | ? | ? | N | ? | Volatile |
