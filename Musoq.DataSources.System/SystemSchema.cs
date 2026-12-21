@@ -124,7 +124,32 @@ public class SystemSchema : SchemaBase
 
     public override SourcePlanResult TryPlanSource(string name, SourcePlanRequest request, params object[] parameters)
     {
-        return SystemSourcePlanner.Plan(name, request);
+        var plan = SystemSourcePlanner.Plan(name, request);
+        // System generators never consult runtime settings. Only the typed bounds affect rows.
+        if (plan.AcceptedPredicate != null ||
+            plan.AcceptedSkip != null || plan.AcceptedTake != null)
+            return plan;
+
+        string key;
+        if (name.Equals(Dual, StringComparison.OrdinalIgnoreCase) && parameters.Length == 0)
+            key = "system.dual";
+        else if (name.Equals(Range, StringComparison.OrdinalIgnoreCase) &&
+                 parameters.Length is 1 or 2 && Array.TrueForAll(parameters, IsFixedBound))
+        {
+            var start = parameters.Length == 1 ? 0 : Convert.ToInt64(parameters[0]);
+            var end = Convert.ToInt64(parameters[^1]);
+            key = FormattableString.Invariant($"system.range({start},{end})");
+        }
+        else return plan;
+
+        return plan with
+        {
+            Replayability = RowStreamReplayability.Replayable,
+            ExecutionPlan = plan.ExecutionPlan with { Replayability = RowStreamReplayability.Replayable },
+            EnumerationReuseKey = key
+        };
+
+        static bool IsFixedBound(object value) => value is long or int or uint or short or ushort or byte or sbyte or char;
     }
 
     public override SchemaMethodInfo[] GetConstructors()

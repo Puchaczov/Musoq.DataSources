@@ -13,6 +13,21 @@ namespace Musoq.DataSources.Time.Tests;
 [TestClass]
 public class TimeRuntimeV2PushdownTests
 {
+    [TestMethod]
+    public void ReusePermission_RequiresFixedInstantsAndIncludesResolution()
+    {
+        var request = SourcePlanRequest.Empty(CreateIdentity("interval"));
+        var schema = new TimeSchema();
+        var start = DateTimeOffset.UnixEpoch.ToString("O");
+        var end = DateTimeOffset.UnixEpoch.AddDays(1).ToString("O");
+        var seconds = schema.TryPlanSource("interval", request, start, end, "seconds");
+        Assert.IsNotNull(seconds.EnumerationReuseKey);
+        Assert.AreEqual(RowStreamReplayability.Replayable, seconds.ExecutionPlan.Replayability);
+        Assert.AreNotEqual(seconds.EnumerationReuseKey,
+            schema.TryPlanSource("interval", request, start, end, "hours").EnumerationReuseKey);
+        Assert.IsNull(schema.TryPlanSource("interval", request, "08:00", "09:00", "seconds").EnumerationReuseKey);
+    }
+
     [DataTestMethod]
     [DataRow("seconds")]
     [DataRow("minutes")]

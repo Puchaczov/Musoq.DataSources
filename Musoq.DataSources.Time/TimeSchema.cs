@@ -79,7 +79,26 @@ public class TimeSchema : SchemaBase
 
     public override SourcePlanResult TryPlanSource(string name, SourcePlanRequest request, params object[] parameters)
     {
-        return TimeSourcePlanner.Plan(name, request);
+        var plan = TimeSourcePlanner.Plan(name, request);
+        // Only fully specified instants are independent of the current date and local time zone.
+        if (!name.Equals(Interval, StringComparison.OrdinalIgnoreCase) || plan.AcceptedPredicate != null ||
+            plan.AcceptedSkip != null || plan.AcceptedTake != null ||
+            parameters is not [string start, string stop, string resolution] ||
+            resolution is not ("seconds" or "minutes" or "hours" or "days" or "months" or "years") ||
+            !IsFixedInstant(start) || !IsFixedInstant(stop))
+            return plan;
+
+        return plan with
+        {
+            Replayability = RowStreamReplayability.Replayable,
+            ExecutionPlan = plan.ExecutionPlan with { Replayability = RowStreamReplayability.Replayable },
+            EnumerationReuseKey = $"time.interval({start},{stop},{resolution})"
+        };
+
+        static bool IsFixedInstant(string value) =>
+            DateTimeOffset.TryParseExact(value, "O", global::System.Globalization.CultureInfo.InvariantCulture,
+                global::System.Globalization.DateTimeStyles.None, out var exact) &&
+            DateTimeOffset.TryParse(value, out var actual) && actual.EqualsExact(exact);
     }
 
     public override SchemaMethodInfo[] GetConstructors()
