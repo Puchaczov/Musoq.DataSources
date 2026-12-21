@@ -85,14 +85,14 @@ internal class DirectoriesSource : AsyncRowsSourceBase<DirectoryInfo>
                 if (chunk.Count < ChunkSize)
                     continue;
 
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
                 totalRowsProcessed += chunk.Count;
                 chunk = [];
             }
 
             if (chunk.Count > 0)
             {
-                writer.Write(chunk);
+                await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
                 totalRowsProcessed += chunk.Count;
             }
         }

@@ -42,7 +42,7 @@ internal abstract class GitDiagnosticRowsSourceBase<T> : DiagnosticChunkedRowSou
             if (_context.Plan.AcceptedTake == 0) return;
             if (_repositoryPath is not null)
                 _readContext = new GitRepositoryContext(RepositoryLocation ?? GitRepositoryLocation.Resolve(_repositoryPath),
-                    _context.SourceRuntimeSettings, _context.EndWorkToken, _context.Diagnostics);
+                    _context.SourceRuntimeSettings, token, _context.Diagnostics);
             if (_readContext?.RequiresCli == true)
             {
                 _readContext.EnsureBackend(_sourceName);

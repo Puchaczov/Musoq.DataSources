@@ -59,11 +59,14 @@ internal class CSharpImmediateLoadSolutionRowsSource(
         await Parallel.ForEachAsync(solutionEntity.Projects, cancellationToken, async (project, token) =>
         {
             foreach (var document in project.Documents)
+            {
+                token.ThrowIfCancellationRequested();
                 await document.InitializeAsync(token);
+            }
         });
 
         logger.LogTrace("Solution initialized.");
 
-        writer.Write([solutionEntity]);
+        await WriteChunkAsync(writer, [solutionEntity]).ConfigureAwait(false);
     }
 }

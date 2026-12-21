@@ -24,6 +24,7 @@ internal sealed class CSharpInMemorySolutionRowsSource(
 {
     protected override Task CollectChunksAsync(IChunkWriter<SolutionEntity> writer, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var packageVersionConcurrencyManager = new PackageVersionConcurrencyManager();
         var filters = RoslynSourcePlanner.GetFilters(ExecutionContext.Plan);
         var acceptedPredicate = ExecutionContext.Plan.AcceptedPredicate;
@@ -50,8 +51,6 @@ internal sealed class CSharpInMemorySolutionRowsSource(
                            RoslynSourcePlanner.Matches(acceptedPredicate, project))
         ;
         scopedSolution.Reporting = ReportingContext;
-        writer.Write([scopedSolution]);
-
-        return Task.CompletedTask;
+        return WriteChunkAsync(writer, [scopedSolution]).AsTask();
     }
 }

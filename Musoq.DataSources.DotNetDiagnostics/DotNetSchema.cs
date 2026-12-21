@@ -792,6 +792,7 @@ public sealed class DotNetSchema : SchemaBase
             long count = 0;
             try
             {
+                cancel.Token.ThrowIfCancellationRequested();
                 var started = System.Diagnostics.Stopwatch.GetTimestamp();
                 using var store = Open(cancel.Token);
                 var metrics = context.Diagnostics;
@@ -832,6 +833,7 @@ public sealed class DotNetSchema : SchemaBase
                     var warned = new HashSet<string>();
                     foreach (var warning in store.Rows<DiagnosticRow>(Relation.Find("diagnostics")))
                     {
+                        cancel.Token.ThrowIfCancellationRequested();
                         var scope = warning.Relation;
                         if (scope == "eventPayloads" && selection != null && store.Coverage is { } fields
                             && !fields.Any(item => item.Matches(selection) && item.MatchedRows == 0))
@@ -866,6 +868,7 @@ public sealed class DotNetSchema : SchemaBase
                         .Chunk(512)
                 )
                 {
+                    cancel.Token.ThrowIfCancellationRequested();
                     foreach (var _ in chunk)
                         progress.RowRead();
                     writer.Write(chunk);

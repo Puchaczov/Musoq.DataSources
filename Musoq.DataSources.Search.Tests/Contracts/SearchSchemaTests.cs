@@ -811,6 +811,24 @@ public sealed class SearchSchemaTests
     }
 
     [TestMethod]
+    public async global::System.Threading.Tasks.Task AsyncSearch_RestartsAfterFirstMatch()
+    {
+        using var compiled = Compile($"select MatchIndex from search.matches('{EscapedFixtureRoot}', 'TODO')");
+        var expected = compiled.Run().Select(row => row.GetValue<long>(0)).ToArray();
+        Assert.AreEqual(2, expected.Length);
+        await using (var first = compiled.RunAsync().GetAsyncEnumerator())
+        {
+            Assert.IsTrue(await first.MoveNextAsync());
+            Assert.AreEqual(expected[0], first.Current.GetValue<long>(0));
+        }
+
+        var count = 0;
+        await foreach (var row in compiled.RunAsync())
+            Assert.AreEqual(expected[count++], row.GetValue<long>(0));
+        Assert.AreEqual(expected.Length, count);
+    }
+
+    [TestMethod]
     public void CompiledSearch_ShouldRepeatWithoutCrossRunRowsOrState()
     {
         using var compiled = Compile(

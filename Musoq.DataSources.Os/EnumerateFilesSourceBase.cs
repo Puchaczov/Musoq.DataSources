@@ -125,6 +125,7 @@ internal abstract class EnumerateFilesSourceBase<TEntity>(
                     bool hasNext;
                     try
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         hasNext = files.MoveNext();
                     }
                     catch (UnauthorizedAccessException error)
