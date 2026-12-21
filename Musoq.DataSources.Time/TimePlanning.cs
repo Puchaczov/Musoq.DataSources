@@ -48,6 +48,70 @@ internal static class TimeSourcePlanner
         };
     }
 
+    internal static bool TryFixedInstant(string value, out DateTimeOffset exact) =>
+        DateTimeOffset.TryParseExact(value, "O", global::System.Globalization.CultureInfo.InvariantCulture,
+            global::System.Globalization.DateTimeStyles.None, out exact) &&
+        DateTimeOffset.TryParse(value, out var actual) && actual.EqualsExact(exact);
+
+    internal static bool TryWindow(DateTimeOffset start, DateTimeOffset inclusiveStop, string resolution,
+        SourceExecutionPlan plan, out DateTimeOffset first, out long count, out long step)
+    {
+        first = start;
+        count = 0;
+        step = resolution switch
+        {
+            "seconds" => TimeSpan.TicksPerSecond,
+            "minutes" => TimeSpan.TicksPerMinute,
+            "hours" => TimeSpan.TicksPerHour,
+            "days" => TimeSpan.TicksPerDay,
+            _ => 0
+        };
+
+        // Comparisons use UTC. AddTicks must also keep the original local clock representable.
+        var lower = start.UtcTicks;
+        var upper = Math.Min(inclusiveStop.UtcTicks, lower + (DateTimeOffset.MaxValue.Ticks - start.Ticks));
+        if (step == 0 || !Restrict(plan.AcceptedPredicate)) return false;
+        if (upper < lower) return true;
+
+        var begin = (lower - start.UtcTicks + step - 1) / step;
+        var end = (upper - start.UtcTicks) / step;
+        var available = end - begin + 1;
+        var skip = Math.Clamp(plan.AcceptedSkip ?? 0, 0, available);
+        count = Math.Clamp(plan.AcceptedTake ?? long.MaxValue, 0, available - skip);
+        if (count > 0) first = start.AddTicks((begin + skip) * step);
+        return true;
+
+        bool Restrict(SourcePredicateExpression? predicate)
+        {
+            if (predicate is null) return true;
+            if (predicate is SourcePredicateLogical { Operator: SourcePredicateLogicalOperator.And } and)
+                return Restrict(and.Left) && Restrict(and.Right);
+            if (predicate is not SourcePredicateComparison comparison ||
+                !TryGetComparisonParts(comparison, out var column, out var literal, out var op) ||
+                !column.Equals(nameof(TimeEntity.DateTime), StringComparison.OrdinalIgnoreCase)) return false;
+
+            DateTimeOffset bound;
+            if (literal.Value is DateTimeOffset instant) bound = instant;
+            else if (literal.Value is not string text || !TryFixedInstant(text, out bound)) return false;
+
+            var ticks = bound.UtcTicks;
+            switch (op)
+            {
+                case SourcePredicateComparisonOperator.Equal:
+                    lower = Math.Max(lower, ticks);
+                    upper = Math.Min(upper, ticks);
+                    break;
+                case SourcePredicateComparisonOperator.GreaterOrEqual: lower = Math.Max(lower, ticks); break;
+                case SourcePredicateComparisonOperator.GreaterThan: lower = Math.Max(lower, ticks + 1); break;
+                case SourcePredicateComparisonOperator.LessOrEqual: upper = Math.Min(upper, ticks); break;
+                case SourcePredicateComparisonOperator.LessThan: upper = Math.Min(upper, ticks - 1); break;
+                default: return false;
+            }
+
+            return true;
+        }
+    }
+
     public static bool Matches(SourcePredicateExpression? predicate, TimeEntity entity)
     {
         return predicate switch

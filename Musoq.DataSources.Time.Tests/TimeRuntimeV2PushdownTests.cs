@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
+using Musoq.Schema;
 using Musoq.Schema.Optimization;
 
 namespace Musoq.DataSources.Time.Tests;
@@ -125,6 +126,86 @@ public class TimeRuntimeV2PushdownTests
         Assert.AreEqual(2, rows.Length);
         Assert.AreEqual(start.AddMinutes(2), rows[0].DateTime);
         Assert.AreEqual(start.AddMinutes(3), rows[1].DateTime);
+    }
+
+    [TestMethod]
+    public void DeepSkip_VisitsOnlyThePage()
+    {
+        var start = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var stop = start.AddYears(26);
+        var request = CreateRequest("interval", null, [], 500000000, 10);
+        var plan = new TimeSchema().TryPlanSource("interval", request, start.ToString("O"), stop.ToString("O"), "seconds");
+        Assert.AreEqual(request.Skip, plan.ExecutionPlan.AcceptedSkip);
+        Assert.AreEqual(10L, plan.Cardinality.ExactRows);
+        Assert.IsTrue(TimeSourcePlanner.TryWindow(start, stop, "seconds", plan.ExecutionPlan,
+            out var first, out var count, out _));
+        Assert.AreEqual(start.AddSeconds(500000000), first);
+        Assert.AreEqual(10L, count);
+        var capture = new DataSourceProgressCapture();
+        var rows = new TimeSource(start, stop, "seconds", RuntimeV2TestContexts.CreateExecutionContext(
+            default, executionPlan: plan.ExecutionPlan, dataSourceProgressCallback: capture.Handler))
+            .Chunks.Single();
+        Assert.AreEqual(first, rows.First().DateTime);
+        Assert.AreEqual(first.AddSeconds(9), rows.Last().DateTime);
+        Assert.AreEqual(10L, capture.For("time", DataSourcePhase.RowsRead).Single().RowsProcessed);
+        Assert.AreEqual(10L, capture.For("time", DataSourcePhase.End).Single().RowsProcessed);
+    }
+
+    [DataTestMethod]
+    [DataRow("seconds", TimeSpan.TicksPerSecond, TimeSpan.TicksPerMillisecond)]
+    [DataRow("minutes", TimeSpan.TicksPerMinute, TimeSpan.TicksPerSecond)]
+    [DataRow("hours", TimeSpan.TicksPerHour, TimeSpan.TicksPerMinute)]
+    [DataRow("days", TimeSpan.TicksPerDay, TimeSpan.TicksPerHour)]
+    public void FixedPages_AgreeWithStepping(string resolution, long step, long tolerance)
+    {
+        var start = new DateTimeOffset(2020, 2, 28, 12, 0, 0, TimeSpan.FromHours(5.5)).AddTicks(123);
+        var bound = start.AddTicks(step + 1).ToOffset(TimeSpan.FromHours(-4));
+        var predicate = And(Compare(SourcePredicateComparisonOperator.GreaterThan, "t.DateTime", bound),
+            LessOrEqual("DateTime", start.AddTicks(8 * step)));
+        foreach (var delta in new[] { -step, 6 * step - tolerance - 1, 6 * step - tolerance, 10 * step })
+        foreach (var skip in new[] { 0L, 2L, long.MaxValue })
+        foreach (var take in new[] { 0, 3, 10 })
+        {
+            var stop = start.AddTicks(delta);
+            var expected = new List<DateTimeOffset>();
+            for (var t = start; t <= stop.AddTicks(tolerance); t = t.AddTicks(step))
+                if (t > bound && t <= start.AddTicks(8 * step)) expected.Add(t);
+
+            var page = expected.Skip((int)Math.Min(skip, expected.Count)).Take(take).ToArray();
+            var plan = new TimeSchema().TryPlanSource("interval", CreateRequest("interval", predicate, [], skip, take),
+                start.ToString("O"), stop.ToString("O"), resolution);
+            Assert.AreEqual(page.LongLength, plan.Cardinality.ExactRows);
+            var actual = new TimeSource(start, stop, resolution,
+                RuntimeV2TestContexts.CreateExecutionContext(default, executionPlan: plan.ExecutionPlan))
+                .Chunks.SelectMany(c => c).Select(t => t.DateTime).ToArray();
+            CollectionAssert.AreEqual(page, actual);
+            Assert.IsTrue(actual.All(t => t.Offset == start.Offset));
+        }
+    }
+
+    [TestMethod]
+    public void CalendarAndExcludedInstants_KeepSequentialStepping()
+    {
+        var jan = new DateTimeOffset(2020, 1, 31, 0, 0, 0, TimeSpan.Zero);
+        var leap = jan.AddMonths(1);
+        Check(jan, "months", null, leap.AddMonths(1));
+        Check(leap, "years", null, leap.AddYears(2));
+        Check(jan, "seconds", Compare(SourcePredicateComparisonOperator.NotEqual, "DateTime", jan), jan.AddSeconds(3));
+        var request = CreateRequest("interval", Equal("Day", 1), [], 1, 3);
+        Assert.IsNull(new TimeSchema().TryPlanSource("interval", request, jan.ToString("O"), leap.ToString("O"),
+            "seconds").Cardinality.ExactRows);
+
+        static void Check(DateTimeOffset start, string resolution, SourcePredicateExpression? predicate,
+            DateTimeOffset expected)
+        {
+            var stop = start.AddYears(4);
+            var plan = new TimeSchema().TryPlanSource("interval", CreateRequest("interval", predicate, [], 2, 1),
+                start.ToString("O"), stop.ToString("O"), resolution);
+            Assert.IsNull(plan.Cardinality.ExactRows);
+            Assert.AreEqual(expected, new TimeSource(start, stop, resolution,
+                RuntimeV2TestContexts.CreateExecutionContext(default, executionPlan: plan.ExecutionPlan))
+                .Chunks.Single().Single().DateTime);
+        }
     }
 
     private static SourcePlanRequest CreateRequest(

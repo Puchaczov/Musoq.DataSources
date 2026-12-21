@@ -81,11 +81,18 @@ public class TimeSchema : SchemaBase
     {
         var plan = TimeSourcePlanner.Plan(name, request);
         // Only fully specified instants are independent of the current date and local time zone.
-        if (!name.Equals(Interval, StringComparison.OrdinalIgnoreCase) || plan.AcceptedPredicate != null ||
-            plan.AcceptedSkip != null || plan.AcceptedTake != null ||
+        if (!name.Equals(Interval, StringComparison.OrdinalIgnoreCase) ||
             parameters is not [string start, string stop, string resolution] ||
             resolution is not ("seconds" or "minutes" or "hours" or "days" or "months" or "years") ||
-            !IsFixedInstant(start) || !IsFixedInstant(stop))
+            !TimeSourcePlanner.TryFixedInstant(start, out var from) ||
+            !TimeSourcePlanner.TryFixedInstant(stop, out var to)) return plan;
+
+        if (plan.ResidualPredicate is null &&
+            TimeSourcePlanner.TryWindow(from, TimeSource.InclusiveStop(to, resolution), resolution,
+                plan.ExecutionPlan, out _, out var count, out _))
+            plan = plan with { Cardinality = CardinalityEstimate.Exact(count) };
+
+        if (plan.AcceptedPredicate != null || plan.AcceptedSkip != null || plan.AcceptedTake != null)
             return plan;
 
         return plan with
@@ -94,11 +101,6 @@ public class TimeSchema : SchemaBase
             ExecutionPlan = plan.ExecutionPlan with { Replayability = RowStreamReplayability.Replayable },
             EnumerationReuseKey = $"time.interval({start},{stop},{resolution})"
         };
-
-        static bool IsFixedInstant(string value) =>
-            DateTimeOffset.TryParseExact(value, "O", global::System.Globalization.CultureInfo.InvariantCulture,
-                global::System.Globalization.DateTimeStyles.None, out var exact) &&
-            DateTimeOffset.TryParse(value, out var actual) && actual.EqualsExact(exact);
     }
 
     public override SchemaMethodInfo[] GetConstructors()

@@ -73,7 +73,7 @@ public sealed partial class ConcreteDatasourceConformanceTests
         {
             ("system", "range") => ("N | N | C integral | S Value ↑ | S | C clean | C bounds | C fixed | C fixed", "Range"),
             ("system", "dual") => ("N | N | N | N | N | N | N | S | S", "Range"),
-            ("time", _) => ("N | N | C instant | S DateTime ↑ | S | C clean | N | C fixed | C fixed", "Time"),
+            ("time", _) => ("N | N | C instant | S DateTime ↑ | S | C clean | C fixed | C fixed | C fixed", "Time"),
             ("flatfile", _) => ("N | N | C integral | S LineNumber ↑ | S | C clean | N | ? | N", "Flat"),
             ("dotnet", "retentionPath") => ("C fields | N | C fields | C RuntimeId, Depth ↑ | N | N | N | ? | N", "Path"),
             ("dotnet", _) => ("C fields | N | C fields | N | N | C clean | N | ? | N", "Index"),

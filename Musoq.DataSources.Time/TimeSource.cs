@@ -17,7 +17,7 @@ internal class TimeSource(
     private readonly string _resolution = resolution.ToLowerInvariant();
     private readonly DateTimeOffset _stopAt = InclusiveStop(stopAt, resolution.ToLowerInvariant());
 
-    private static DateTimeOffset InclusiveStop(DateTimeOffset stopAt, string resolution)
+    internal static DateTimeOffset InclusiveStop(DateTimeOffset stopAt, string resolution)
     {
         try
         {
@@ -63,6 +63,8 @@ internal class TimeSource(
 
             var chunk = new List<TimeEntity>();
             var plan = executionContext.Plan;
+            var seek = TimeSourcePlanner.TryWindow(startAt, _stopAt, _resolution, plan,
+                out var first, out var count, out var step);
             long skipped = 0;
 
             foreach (var currentTime in Timestamps())
@@ -72,10 +74,10 @@ internal class TimeSource(
                 var entity = new TimeEntity(currentTime);
                 progress.RowRead();
 
-                if (!TimeSourcePlanner.Matches(plan.AcceptedPredicate, entity))
+                if (!seek && !TimeSourcePlanner.Matches(plan.AcceptedPredicate, entity))
                     continue;
 
-                if (plan.AcceptedSkip.HasValue && skipped < plan.AcceptedSkip.Value)
+                if (!seek && plan.AcceptedSkip.HasValue && skipped < plan.AcceptedSkip.Value)
                 {
                     skipped++;
                     continue;
@@ -96,6 +98,12 @@ internal class TimeSource(
 
             IEnumerable<DateTimeOffset> Timestamps()
             {
+                if (seek)
+                {
+                    for (long i = 0; i < count; i++) yield return first.AddTicks(i * step);
+                    yield break;
+                }
+
                 var current = startAt;
                 while (current <= _stopAt && (!plan.AcceptedTake.HasValue || totalRowsProcessed < plan.AcceptedTake.Value))
                 {
