@@ -37,6 +37,9 @@ jobs:
       - run: dotnet restore Musoq.DataSources.sln --nologo
       - run: dotnet build Musoq.DataSources.sln --configuration Release --no-restore --nologo
       - run: dotnet test Musoq.DataSources.sln --configuration Release --no-build --logger "trx;LogFileName=results.trx"
+      - name: Verify provider comparison fixtures
+        shell: pwsh
+        run: ./scripts/qualification/Measure-Providers.ps1 -Revision HEAD -OutputDirectory .artifacts/provider-check -VerifyOnly -Size 64
       - name: Retain test results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

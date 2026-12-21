@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Musoq.DataSources.Tests.Common/Musoq.DataSources.Tests.Common.csproj" />
+    <ProjectReference Include="../Musoq.DataSources.SeparatedValues/Musoq.DataSources.SeparatedValues.csproj" />
+    <ProjectReference Include="../Musoq.DataSources.Json/Musoq.DataSources.Json.csproj" />
+    <ProjectReference Include="../Musoq.DataSources.Search/Musoq.DataSources.Search.csproj" />
+    <ProjectReference Include="../Musoq.DataSources.Git/Musoq.DataSources.Git.csproj" />
+  </ItemGroup>
+</Project>
