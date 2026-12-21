@@ -281,6 +281,7 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                             _request.MaxRecordBytes);
                     }
 
+                    if (sink.HasPublishedWindow) return;
                     VerifySource();
                     fileCancellationToken.ThrowIfCancellationRequested();
                     sink.CompleteFile(file);

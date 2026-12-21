@@ -148,6 +148,7 @@ public sealed class SearchOrderingAndSlicingTests
 
     [TestMethod]
     [DataRow(1, 1, 1)]
+    [DataRow(10, 1, 10)]
     [DataRow(10, 2, 5)]
     public async Task AcceptedTake_ShouldDeliverSparseBlocksBeforeEof(int take, int fileCount, int matchesPerFile)
     {
@@ -193,6 +194,11 @@ public sealed class SearchOrderingAndSlicingTests
                     Enumerable.Range(1, matchesPerFile).SelectMany(line => Enumerable.Repeat((long)line, fileCount)).ToArray(),
                     lines.OrderBy(static line => line).ToArray());
                 Assert.IsTrue(readers.Values.All(static reader => !reader.ReachedEof));
+                if (fileCount == 1)
+                {
+                    await query.WaitAsync(TimeSpan.FromSeconds(10));
+                    Assert.IsTrue(readers.Values.Single().Disposed);
+                }
             }
             finally
             {
@@ -236,7 +242,130 @@ public sealed class SearchOrderingAndSlicingTests
         }
     }
 
-    private sealed class GatedTailReader(string head, ManualResetEventSlim releaseTail) : TextReader
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void EnoughRowsInEveryHead_ShouldBoundReadsAndOpens(bool regex, bool completion)
+    {
+        var root = CreateTemporaryRoot();
+        using var release = new ManualResetEventSlim();
+        release.Set();
+        try
+        {
+            Directory.CreateDirectory(root);
+            for (var i = 0; i < 12; i++) File.WriteAllText(Path.Combine(root, $"{i}.txt"), "synthetic");
+            var readers = new global::System.Collections.Concurrent.ConcurrentBag<GatedTailReader>();
+            var plan = new SourceExecutionPlan { Identity = Identity(), AcceptedSkip = 1, AcceptedTake = 1 };
+            var counters = new SearchScopeCounters();
+            var source = new SearchMatchesSource(
+                regex ? SearchRequest.CreateRegex(root, "TO[D]O") : SearchRequest.Create(root, "TODO"),
+                RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan),
+                _ =>
+                {
+                    var reader = new GatedTailReader("TODO\nTODO\n", release);
+                    readers.Add(reader);
+                    return reader;
+                }, counters, new SearchFileParallelOptions(2, 4, bufferedChunksPerFile: 1,
+                    outputOrder: completion ? SearchFileOutputOrder.CompletionOrder : SearchFileOutputOrder.FileEnumerationOrder));
+            Assert.AreEqual(2L, source.Chunks.SelectMany(c => c).Single().LineNumber);
+            Assert.IsTrue(counters.CandidatesYielded <= 4);
+            Assert.IsTrue(readers.Count is 1 or 2);
+            Assert.IsTrue(readers.All(r => r.Disposed && !r.ReachedEof));
+            Assert.AreEqual(SearchOutcome.QuerySatisfied, source.LastExecution!.Outcome);
+            Assert.IsFalse(source.LastExecution.CountsExact);
+        }
+        finally { DeleteTemporaryRoot(root); }
+    }
+
+    [TestMethod]
+    public async Task CompletionOrder_ShouldReleaseTheInFlightReaderAfterOtherFileSatisfiesDemand()
+    {
+        var root = CreateTemporaryRoot();
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var blocked = new GatedTailReader("no hit\n", release, entered);
+        try
+        {
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(root, "one.txt"), "fixture");
+            File.WriteAllText(Path.Combine(root, "two.txt"), "fixture");
+            var plan = new SourceExecutionPlan { Identity = Identity(), AcceptedTake = 1 };
+            var source = new SearchMatchesSource(SearchRequest.Create(root, "TODO"),
+                RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan),
+                path =>
+                {
+                    if (Path.GetFileName(path) == "one.txt") return blocked;
+                    Assert.IsTrue(entered.Wait(TimeSpan.FromSeconds(10)));
+                    return new StringReader("TODO\n");
+                }, parallelOptions: new SearchFileParallelOptions(2, 2, outputOrder: SearchFileOutputOrder.CompletionOrder));
+            var first = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var drain = Task.Run(() =>
+            {
+                foreach (var chunk in source.Chunks) first.TrySetResult(chunk.Single().LineNumber);
+            });
+            try
+            {
+                Assert.AreEqual(1L, await first.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+                Assert.IsFalse(blocked.Disposed);
+            }
+            finally
+            {
+                release.Set();
+                await drain.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+
+            Assert.IsTrue(blocked.Disposed);
+            Assert.AreEqual(SearchOutcome.QuerySatisfied, source.LastExecution!.Outcome);
+        }
+        finally
+        {
+            release.Set();
+            DeleteTemporaryRoot(root);
+        }
+    }
+
+    [TestMethod]
+    public async Task CancellationWhileWaitingForAnotherBlock_ShouldCloseReaderWithoutClaimingTake()
+    {
+        var root = CreateTemporaryRoot();
+        using var release = new ManualResetEventSlim();
+        using var entered = new ManualResetEventSlim();
+        using var cancel = new CancellationTokenSource();
+        var reader = new GatedTailReader("no hit\n", release, entered);
+        try
+        {
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(root, "fixture.txt"), "fixture");
+            var plan = new SourceExecutionPlan { Identity = Identity(), AcceptedTake = 1 };
+            var source = new SearchMatchesSource(root, "TODO",
+                RuntimeV2TestContexts.CreateExecutionContext(cancel.Token, executionPlan: plan), _ => reader);
+            var drain = Task.Run(() =>
+            {
+                try { return source.Chunks.SelectMany(c => c).Count(); }
+                catch (OperationCanceledException) { return 0; }
+            });
+            try
+            {
+                Assert.IsTrue(entered.Wait(TimeSpan.FromSeconds(10)));
+                cancel.Cancel();
+            }
+            finally { release.Set(); }
+
+            Assert.AreEqual(0, await drain.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.IsTrue(reader.Disposed);
+            Assert.AreEqual(SearchOutcome.Failed, source.LastExecution!.Outcome);
+            Assert.IsFalse(source.LastExecution.CountsExact);
+        }
+        finally
+        {
+            release.Set();
+            DeleteTemporaryRoot(root);
+        }
+    }
+
+    private sealed class GatedTailReader(string head, ManualResetEventSlim releaseTail, ManualResetEventSlim? entered = null) : TextReader
     {
         private bool _deliveredHead;
 
@@ -253,6 +382,7 @@ public sealed class SearchOrderingAndSlicingTests
                 return head.Length;
             }
 
+            entered?.Set();
             releaseTail.Wait();
             ReachedEof = true;
             return 0;

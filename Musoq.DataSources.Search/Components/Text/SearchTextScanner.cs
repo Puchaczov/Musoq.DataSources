@@ -32,6 +32,8 @@ internal interface ISearchTextMatcher
 
 internal interface ISearchTextScanSink
 {
+    bool HasPublishedWindow => false;
+
     bool NeedsByteCoordinates => true;
 
     bool NeedsLineText { get; }
@@ -172,6 +174,10 @@ internal abstract class SearchTextRowSink<TRow> : ISearchTextScanSink, IDisposab
     public virtual void CompleteFile(string filePath)
     {
     }
+
+    // Each file contributes a prefix to one global page. Only count accepted, verified output.
+    public bool HasPublishedWindow => _earlyChunkSize is { } size && RowsEmitted >= size &&
+                                      _rows is not { Count: > 0 };
 
     internal void ConfigureEarlyDelivery(int? earlyChunkSize, Action verifyBeforeWrite)
     {
@@ -440,6 +446,7 @@ internal static class SearchTextScanner
                     }
 
                     sink.CompleteBlock();
+                    if (sink.HasPublishedWindow) return;
                 }
 
                 spans.Clear();

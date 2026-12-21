@@ -122,6 +122,7 @@ internal static class SearchRegexScanner
                                 wholeWord, sink, matchSpans, ref lineStart, ref lineNumber, cancellationToken))
                             return;
                         sink.CompleteBlock();
+                        if (sink.HasPublishedWindow) return;
                         continue;
                     }
 
@@ -185,6 +186,7 @@ internal static class SearchRegexScanner
                     }
 
                     sink.CompleteBlock();
+                    if (sink.HasPublishedWindow) return;
                 }
 
                 if (pending is { WrittenCount: > 0 })
@@ -546,6 +548,7 @@ internal static class SearchRegexScanner
                     }
 
                     sink.CompleteBlock();
+                    if (sink.HasPublishedWindow) return;
                 }
 
                 framer.Complete();

@@ -20,7 +20,7 @@ provider instances. Check the actual execution plan for selection.
 | Flat | `FlatFileRuntimeV2PushdownTests` covers LineNumber comparisons and natural ascending order. |
 | Path | `CapabilityPlans_RespectKeysAndResidualWork` and `GraphTests` cover retentionPath. Both order keys must survive projection. Ties are allowed. |
 | Index | `PlanningTests` and `SqlTests` check relation-specific fields, compatible scalar types and integral ordering. |
-| Search | `SearchOrderingAndSlicingTests` covers per-method field selection, residual order and filtering. The audit method accepts no predicate fields. |
+| Search | `SearchOrderingAndSlicingTests` covers per-method field selection, residual order and filtering. The audit method accepts no predicate fields. `SearchOrderingAndSlicingTests` checks both order policies, in-flight reads and global demand. A short accepted window bounds published prefixes after filtering. Exhaustion and cancellation have distinct outcomes. |
 | CSV | `SeparatedValuesRuntimeV2ProjectionTests` and `ComputedProjectionIntegrationTests` require compatible typed slots. Only complete discovery can establish a total. `CsvProbeTests` checks optional hash membership for unsliced declared scans with one nullable Int32 and string outputs. Keep numeric validation even on rejected rows. |
 | JSON | `JsonRuntimeV2ProjectionTests` and `ComputedProjectionIntegrationTests` require a compatible layout. A filter can reduce the discovery count to zero. `JsonTraversalMeasurements` checks last-value replacement during filtering and projection. Verify selective and dense inputs independently. |
 | Volatile | Check the dynamic constructor exclusions. Model calls can observe external state and must retain their invocation count. |

@@ -199,6 +199,7 @@ internal static class SearchFileParallelCoordinator
                 () => RunWorker(
                     work.Reader,
                     processFile,
+                    stopDuringDrain ? acceptedWindow!.EarlyChunkSize : null,
                     stop,
                     cancellationToken,
                     ref firstFailure),
@@ -557,6 +558,7 @@ internal static class SearchFileParallelCoordinator
     private static void RunWorker<T>(
         ChannelReader<WorkItem<T>> reader,
         Action<string, IChunkWriter<T>, CancellationToken> processFile,
+        int? windowSize,
         CancellationTokenSource stop,
         CancellationToken callerCancellationToken,
         ref ExceptionDispatchInfo? firstFailure)
@@ -576,6 +578,9 @@ internal static class SearchFileParallelCoordinator
                         var writer = new ChannelChunkWriter<T>(item, stop.Token);
                         processFile(item.FilePath, writer, stop.Token);
                         item.Complete();
+                        // This item alone covers the full window, including SKIP. Earlier files
+                        // are already assigned. Leave the global slice decision to the drain.
+                        if (windowSize.HasValue && writer.Published >= windowSize.Value) return;
                     }
                     catch (Exception exception)
                     {
@@ -1024,6 +1029,8 @@ internal static class SearchFileParallelCoordinator
     {
         public CancellationToken CancellationToken => cancellationToken;
 
+        public long Published { get; private set; }
+
         public void Write(IReadOnlyList<T> chunk)
         {
             ArgumentNullException.ThrowIfNull(chunk);
@@ -1054,6 +1061,7 @@ internal static class SearchFileParallelCoordinator
                     throw;
                 }
 
+                Published += count;
                 item.Notify();
                 offset = checked(offset + count);
             }
