@@ -118,6 +118,13 @@ internal static class DiagnosticPlan
             && request.RequestedComputedProjections.Count == 0;
         return result with
         {
+            // The recursive lookup always orders by these two integer fields. A malformed
+            // capture may contain ties, so do not claim a unique path key.
+            GuaranteedOrder = relation.Name == "retentionPath" &&
+                (columns.Count == 0 || new[] { "RuntimeId", "Depth" }.All(key =>
+                    columns.Any(column => Simple(column.Name).Equals(key, StringComparison.OrdinalIgnoreCase))))
+                ? [new(new("RuntimeId"), OrderDirection.Ascending), new(new("Depth"), OrderDirection.Ascending)]
+                : [],
             AcceptedColumns = columns,
             AcceptedOrderBy = order,
             AcceptedSkip = slice ? request.Skip : null,

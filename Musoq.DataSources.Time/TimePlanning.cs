@@ -21,6 +21,8 @@ internal static class TimeSourcePlanner
 
         return new SourcePlanResult
         {
+            GuaranteedOrder = [new(new(nameof(TimeEntity.DateTime)), OrderDirection.Ascending)],
+            GuaranteedOrderIsUnique = true,
             ExecutionPlan = new SourceExecutionPlan
             {
                 Identity = request.Identity,

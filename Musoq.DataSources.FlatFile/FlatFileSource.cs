@@ -56,7 +56,7 @@ internal class FlatFileSource(string filePath, SourceExecutionContext executionC
                 var entity = new FlatFileEntity
                 {
                     Line = line,
-                    LineNumber = ++rowNum
+                    LineNumber = checked(++rowNum)
                 };
                 progress.RowRead();
 

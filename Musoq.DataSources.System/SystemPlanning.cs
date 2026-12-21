@@ -19,6 +19,8 @@ internal static class SystemSourcePlanner
 
         return new SourcePlanResult
         {
+            GuaranteedOrder = [new(new(nameof(RangeItemEntity.Value)), OrderDirection.Ascending)],
+            GuaranteedOrderIsUnique = true,
             ExecutionPlan = new SourceExecutionPlan
             {
                 Identity = request.Identity,

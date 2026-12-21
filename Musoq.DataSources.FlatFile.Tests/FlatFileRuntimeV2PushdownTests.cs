@@ -24,6 +24,9 @@ public class FlatFileRuntimeV2PushdownTests
 
         var result = new FlatFileSchema().TryPlanSource("file", request, "./TestMultilineFile.txt");
 
+        Assert.IsTrue(result.GuaranteedOrderIsUnique);
+        Assert.AreEqual("LineNumber", result.GuaranteedOrder.Single().Column.Name);
+        Assert.AreEqual(OrderDirection.Ascending, result.GuaranteedOrder.Single().Direction);
         Assert.IsNotNull(result.AcceptedPredicate);
         Assert.IsNull(result.ResidualPredicate);
         Assert.AreEqual(1, result.AcceptedOrderBy.Count);

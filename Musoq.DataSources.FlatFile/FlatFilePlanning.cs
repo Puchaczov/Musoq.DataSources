@@ -19,6 +19,8 @@ internal static class FlatFileSourcePlanner
 
         return new SourcePlanResult
         {
+            GuaranteedOrder = [new(new(nameof(FlatFileEntity.LineNumber)), OrderDirection.Ascending)],
+            GuaranteedOrderIsUnique = true,
             ExecutionPlan = new SourceExecutionPlan
             {
                 Identity = request.Identity,

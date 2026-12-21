@@ -31,6 +31,9 @@ public class SystemRuntimeV2PushdownTests
 
         var result = new SystemSchema().TryPlanSource("range", request, 0, 10);
 
+        Assert.IsTrue(result.GuaranteedOrderIsUnique);
+        Assert.AreEqual("Value", result.GuaranteedOrder.Single().Column.Name);
+        Assert.AreEqual(OrderDirection.Ascending, result.GuaranteedOrder.Single().Direction);
         Assert.IsNotNull(result.AcceptedPredicate);
         Assert.IsNull(result.ResidualPredicate);
         Assert.AreEqual(1, result.AcceptedOrderBy.Count);

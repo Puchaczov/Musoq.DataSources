@@ -31,6 +31,24 @@ public sealed class PlanEquivalenceTests
         }
     }
 
+    [TestMethod]
+    public void NaturalOrder_StreamsTheWindowAcrossChunks()
+    {
+        const string sql = "select Sum(s.Value) over (order by s.Value rows between 1 preceding and current row) as Total from system.range(8200l) s";
+        var plan = InstanceCreatorHelpers.InspectPhysicalPlan(sql, new SystemSchemaProvider());
+        StringAssert.Contains(plan, "PhysicalStreamingWindow");
+        Assert.IsFalse(InstanceCreatorHelpers.InspectPhysicalPlan(sql, new Provider(false)).Contains("PhysicalStreamingWindow"));
+        using var query = InstanceCreatorHelpers.CompileForExecution(sql, Guid.NewGuid().ToString(),
+            new SystemSchemaProvider(), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
+        var i = 0L;
+        foreach (var row in query.Run())
+        {
+            Assert.AreEqual(i == 0 ? 0L : 2 * i - 1, (long)row.ReadValue(0));
+            ++i;
+        }
+        Assert.AreEqual(8200L, i);
+    }
+
     private sealed class Provider(bool optimize) : ISchemaProvider
     {
         public ISchema GetSchema(string schema) => optimize ? new SystemSchema() : new ResidualSchema();

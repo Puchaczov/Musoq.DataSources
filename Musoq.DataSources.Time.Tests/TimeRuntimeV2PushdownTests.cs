@@ -42,6 +42,9 @@ public class TimeRuntimeV2PushdownTests
 
         var result = new TimeSchema().TryPlanSource("interval", request, start, start.AddMinutes(5), "minutes");
 
+        Assert.IsTrue(result.GuaranteedOrderIsUnique);
+        Assert.AreEqual("DateTime", result.GuaranteedOrder.Single().Column.Name);
+        Assert.AreEqual(OrderDirection.Ascending, result.GuaranteedOrder.Single().Direction);
         Assert.IsNotNull(result.AcceptedPredicate);
         Assert.IsNull(result.ResidualPredicate);
         Assert.AreEqual(1, result.AcceptedOrderBy.Count);
