@@ -87,8 +87,10 @@ public sealed partial class ConcreteDatasourceConformanceTests
             ("roslyn", _) => ("N | N | C project | N | N | N | N | ? | N", "Patterns"),
             ("os", "file" or "files" or "directories" or "dlls") => ("N | N | C names | N | N | N | N | ? | N", "Patterns"),
             ("os", _) => ("N | N | C text | N | N | N | N | ? | N", "Patterns"),
-            ("git", "repository" or "blame" or "filehistory") => ("C fields | N | C text | ? | ? | ? | N | ? | N", "Patterns"),
-            ("git", _) => ("C fields | N | C fields | ? | ? | ? | N | ? | N", "Patterns"),
+            ("git", "repository" or "blame") => ("C fields | N | C text | N | N | N | N | ? | N", "Patterns"),
+            ("git", "filehistory") => ("C fields | N | C text | N | N | C clean | N | ? | N", "Patterns"),
+            ("git", "branches" or "status" or "remotes") => ("C fields | N | C fields | N | N | N | N | ? | N", "Patterns"),
+            ("git", _) => ("C fields | N | C fields | N | N | C clean | N | ? | N", "Patterns"),
             ("docker", _) => ("N | N | C fields | N | N | ? | N | ? | N", "Remote"),
             ("github", "issues" or "pullrequests" or "commits" or "repositories") or ("jira", "issues") =>
                 ("N | N | C fields | N | N | ? | N | ? | N", "Remote"),

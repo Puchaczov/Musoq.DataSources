@@ -49,20 +49,20 @@ See [Provider contracts](ProviderContracts.md) for conditions, evidence and rege
 | dotnet | `dotnet.threadSamples(String)` | C fields | N | C fields | N | N | C clean | N | ? | N | C stock | Index |
 | dotnet | `dotnet.gcCollections(String)` | C fields | N | C fields | N | N | C clean | N | ? | N | C stock | Index |
 | flatfile | `flatfile.file(String)` | N | N | C line | S LineNumber ↑ | S | C clean | N | ? | N | C stock | Flat |
-| git | `git.repository(String)` | C fields | N | C text | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.worktrees(String)` | C fields | N | C fields | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.tags(String)` | C fields | N | C fields | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.stashes(String)` | C fields | N | C fields | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.remotetags(String, String)` | C fields | N | C fields | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.commits(String)` | C fields | N | C fields | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.branches(String)` | C fields | N | C fields | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.filehistory(String, String)` | C fields | N | C text | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.filehistory(String, String, Int32)` | C fields | N | C text | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.filehistory(String, String, Int32, Int32)` | C fields | N | C text | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.status(String)` | C fields | N | C fields | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.remotes(String)` | C fields | N | C fields | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.blame(String, String)` | C fields | N | C text | ? | ? | ? | N | ? | N | ? | Patterns |
-| git | `git.blame(String, String, String)` | C fields | N | C text | ? | ? | ? | N | ? | N | ? | Patterns |
+| git | `git.repository(String)` | C fields | N | C text | N | N | N | N | ? | N | ? | Patterns |
+| git | `git.worktrees(String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Patterns |
+| git | `git.tags(String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Patterns |
+| git | `git.stashes(String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Patterns |
+| git | `git.remotetags(String, String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Patterns |
+| git | `git.commits(String)` | C fields | N | C fields | N | N | C clean | N | ? | N | ? | Patterns |
+| git | `git.branches(String)` | C fields | N | C fields | N | N | N | N | ? | N | ? | Patterns |
+| git | `git.filehistory(String, String)` | C fields | N | C text | N | N | C clean | N | ? | N | ? | Patterns |
+| git | `git.filehistory(String, String, Int32)` | C fields | N | C text | N | N | C clean | N | ? | N | ? | Patterns |
+| git | `git.filehistory(String, String, Int32, Int32)` | C fields | N | C text | N | N | C clean | N | ? | N | ? | Patterns |
+| git | `git.status(String)` | C fields | N | C fields | N | N | N | N | ? | N | ? | Patterns |
+| git | `git.remotes(String)` | C fields | N | C fields | N | N | N | N | ? | N | ? | Patterns |
+| git | `git.blame(String, String)` | C fields | N | C text | N | N | N | N | ? | N | ? | Patterns |
+| git | `git.blame(String, String, String)` | C fields | N | C text | N | N | N | N | ? | N | ? | Patterns |
 | github | `github.repositories()` | N | N | C fields | N | N | ? | N | ? | N | ? | Remote |
 | github | `github.repositories(String)` | N | N | C fields | N | N | ? | N | ? | N | ? | Remote |
 | github | `github.issues(String, String)` | N | N | C fields | N | N | ? | N | ? | N | ? | Remote |

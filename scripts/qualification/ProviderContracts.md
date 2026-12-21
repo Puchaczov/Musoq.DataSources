@@ -44,6 +44,25 @@ Clean paging requires a valid nonnegative window and no outstanding filter
 or order. Fixed sharing excludes accepted predicates and slices. Check
 `CompilationIdentityTests` before relying on a stock provider identity.
 
+## Check ordering and uniqueness
+
+Run `OrderMeasurements` and `OrderBoundaryTests`. Inspect the requested
+order separately from the guaranteed key. A range or interval advances
+one key at a time in a single sequence. FlatFile numbers lines across the
+whole stream with checked increments. For retentionPath, dropping the
+suffix invalidates the pair and equal depths can occur in one runtime.
+An integral ORDER BY on other diagnostics is request-specific.
+
+Git tags accept ascending CanonicalName on request. The provider does
+not promise a default key across ref backends. Git accepts clean windows
+for tags, remotetags, stashes, worktrees, commits and filehistory. Commit
+timestamps can tie. Do not infer global order from traversal in archives,
+OS, Roslyn, CAN frames or Search workers. Remote page boundaries and
+service-defined sorting can change. JSON and separated values can preserve
+record positions while carrying duplicate, null or overlapping data keys.
+Keep the engine sort for those keys. A streaming ordered window also needs
+the complete unique key and an eligible frame.
+
 ## Maintain the matrix
 
 Register new packages in the release catalog and the conformance schema map.
