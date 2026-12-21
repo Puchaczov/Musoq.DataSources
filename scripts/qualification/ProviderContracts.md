@@ -44,6 +44,24 @@ Clean paging requires a valid nonnegative window and no outstanding filter
 or order. Fixed sharing excludes accepted predicates and slices. Check
 `CompilationIdentityTests` before relying on a stock provider identity.
 
+## Check enumeration reuse
+
+`ReuseMeasurements` compares the same compilation with and without the
+reuse key. Alpha.2 can summarize fixed integral inputs to eligible quantified
+comparisons. A fixed interval can have permission while its string arguments
+still prevent selection. Correlated scalar lookup requires the argument-free
+form tested in `EnumerationReuseTests`. Outer-dependent bounds, accepted
+filters and slices must remain independent. Check the planning result and
+execution plan for matching replayability.
+
+`ReuseLifetimeTests` checks first demand, cancellation, disposal, nested and
+concurrent executions. `CapabilityPlans_KeepLiveOrUnpinnedSourcesIndependent`
+checks refusals. File paths in CSV, JSON, archives, FlatFile, diagnostics and
+CAN do not pin the contents. Search and OS can observe changing directory
+entries. Roslyn and Git can load new workspace or ref state. Docker, GitHub
+and Jira can report distinct remote results and errors. Invoking a model can
+have an external effect. Never use a credential or a path as a reuse key.
+
 ## Check discovery counts
 
 `DiscoveryCountTests` and `DiscoveryMeasurements` check JSON and separated
@@ -167,6 +185,6 @@ repeated execution when investigating this cost.
 Use the full signed-range seek tests to detect scanning regressions and the
 window test to verify streaming across chunk boundaries. Enumeration reuse
 is demonstrated with an argument-free adapter (one open versus eight).
-Core alpha 1 limits this optimization to eligible parameterless scans.
+Check integral quantified inputs separately with `ReuseMeasurements`.
 Use mock request counts and cancellation tests for remote providers. These
 measurements support claims about the range queries only.

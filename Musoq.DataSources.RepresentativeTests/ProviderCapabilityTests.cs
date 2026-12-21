@@ -100,6 +100,34 @@ public sealed partial class ConcreteDatasourceConformanceTests
         };
 
     [TestMethod]
+    public void CapabilityPlans_KeepLiveOrUnpinnedSourcesIndependent()
+    {
+        var schemas = CreateSchemas();
+        foreach (var item in ConcreteCases.Where(item => item.SchemaName is not ("system" or "time")))
+            Check(item.SchemaName, item.MethodName, item.Arguments.ToArray());
+        Check("time", "interval", ["08:00", "09:00", "seconds"]);
+        Check("openai", "gpt", []);
+        Check("ollama", "llm", ["model"]);
+        var file = Path.GetTempFileName();
+        try
+        {
+            DiscoveryMeasurements.WriteRows(file, false, 1);
+            Check("json", "file", [file]);
+            DiscoveryMeasurements.WriteRows(file, true, 1);
+            Check("separatedvalues", "comma", [file, true, 0]);
+        }
+        finally { File.Delete(file); }
+
+        void Check(string schema, string method, object?[] args)
+        {
+            var identity = new SourceIdentity(schema, method, "a", "a");
+            var result = schemas[schema].TryPlanSource(method, SourcePlanRequest.Empty(identity), args);
+            Assert.IsNull(result.EnumerationReuseKey, $"{schema}.{method}");
+            Assert.AreEqual(result.Replayability, result.ExecutionPlan.Replayability, $"{schema}.{method}");
+        }
+    }
+
+    [TestMethod]
     public void CapabilityPlans_RespectKeysAndResidualWork()
     {
         var schemas = CreateSchemas();

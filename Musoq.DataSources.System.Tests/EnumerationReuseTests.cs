@@ -50,8 +50,8 @@ public sealed class EnumerationReuseTests
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
     }
 
-    // Core 18 alpha 1 limits subquery reuse to argument-free scans. Bind a fixed
-    // range to the test schema's zero-argument method to exercise the permission.
+    // Bind a fixed lookup to an argument-free scan to check the correlated scalar path.
+    // ReuseMeasurements separately exercises the public integral range overload.
     private sealed class FixedLookup(bool permit) : SystemSchema, ISchemaProvider
     {
         public int Opens;
