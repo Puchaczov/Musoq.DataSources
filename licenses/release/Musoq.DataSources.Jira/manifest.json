@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.Jira",
   "slug": "jira",
-  "version": "2.0.17",
+  "version": "3.0.0-alpha.1",
   "projectPath": "Musoq.DataSources.Jira/Musoq.DataSources.Jira.csproj",
   "entryProject": "Musoq.DataSources.Jira/Musoq.DataSources.Jira.csproj",
   "ownPackageId": "Musoq.DataSources.Jira",
@@ -25,7 +25,7 @@
     },
     {
       "path": "Directory.Build.props",
-      "sha256": "406bad78317171c7098ac4f17c5cad0be31402d23a202e2a878f71f978b42169"
+      "sha256": "67498b5282ebc5eb43717d18d3c1e8336634422ed00a0836266e737188c32958"
     },
     {
       "path": "Directory.Build.targets",
@@ -61,15 +61,15 @@
     },
     {
       "path": "Musoq.DataSources.AsyncRowsSource/Musoq.DataSources.AsyncRowsSource.csproj",
-      "sha256": "af82529b8729a660a1d4d46b08ba6090d8d01f554a48cf7ac9f73815aa9275c4"
+      "sha256": "27c33a9d3510372163cd0f717238c5dcd10069991c0e1f9d329e7e1ccc196d0c"
     },
     {
       "path": "Musoq.DataSources.Jira/Musoq.DataSources.Jira.csproj",
-      "sha256": "0ed84d58be501c89cfddec6da2d50eb755668ef1f07bd5d67ebbdfeb53ac3f46"
+      "sha256": "6e8a4395519bc3c7b4a0760b732d1d465a3f2564439ee0f3e568f5601db78ced"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
+      "sha256": "b392ad5d3f6383b26bdeedfa2d55b1e57f0c6730022d55990863aba037691de3"
     }
   ],
   "packageGraph": [
@@ -114,18 +114,18 @@
       "direct": true
     },
     {
-      "id": "Musoq.Parser",
-      "version": "17.2.0",
+      "id": "Musoq.Abstractions",
+      "version": "18.0.0-alpha.1",
       "direct": false
     },
     {
       "id": "Musoq.Plugins",
-      "version": "17.2.0",
+      "version": "18.0.0-alpha.1",
       "direct": true
     },
     {
       "id": "Musoq.Schema",
-      "version": "17.2.0",
+      "version": "18.0.0-alpha.1",
       "direct": true
     },
     {
@@ -191,9 +191,9 @@
       "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310"
     },
     {
-      "path": "third-party-notices/Musoq.Parser/license.txt",
+      "path": "third-party-notices/Musoq.Abstractions/license.txt",
       "size": 1071,
-      "sha256": "d51d4a617c5ba2207998dd6a09da4d9aee70a393682c7964ea3366fd11c776f1"
+      "sha256": "6995f85a922aafb273b1522f2410d2693735fbd291f6551fc2f586a4fa117438"
     },
     {
       "path": "third-party-notices/Musoq.Plugins/license.txt",
@@ -212,8 +212,8 @@
     },
     {
       "path": "third-party-notices/report.json",
-      "size": 1585,
-      "sha256": "a4b8987e51ee1af3fbb96c61ca13f54e56f144e58bb0f5311cd096f6c29c002d"
+      "size": 1622,
+      "sha256": "194da3961b6080f9062457274164ce19955c99c9f7eee1cf4961a49c6d873231"
     },
     {
       "path": "third-party-notices/RestSharp/license.txt",

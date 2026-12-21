@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Reflection;
 using System.Reflection.Metadata;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using Musoq.Schema;
 using System.Reflection.PortableExecutable;
@@ -158,7 +159,17 @@ public class PluginPackageSmokeTests
                 ValidateRoslynCommandLineModule(outerDirectory, packagePath);
 
             ValidateCompatibilityManifest(pluginDirectory, packagePath);
-            VerifySchemaDiscovery(entryPointPath);
+            // RID-specific assemblies can only be loaded by their target runtime.
+            var platform = RuntimeInformation.RuntimeIdentifier switch
+            {
+                "win-x64" => "windows-x64",
+                "linux-x64" => "linux-x64",
+                "linux-musl-x64" => "alpine-x64",
+                "osx-arm64" => "macos-arm64",
+                _ => null
+            };
+            if (platform != null && packagePath.EndsWith($"-{platform}.zip", StringComparison.Ordinal))
+                VerifySchemaDiscovery(entryPointPath);
         }
         finally
         {
