@@ -5,7 +5,7 @@ function Expect-Blocked($Check, $Pattern) {
     try { & $Check } catch { if ($_ -match $Pattern) { return }; throw }
     throw "Expected rejection for $Pattern."
 }
-$fixture=@{downloads=0;sha=Get-CandidateSha; branch='release/17.2.1'; tips=0; sent=0; moved=$false}
+$fixture=@{downloads=0;sha=Get-CandidateSha; branch='release/18.0.0-alpha.1'; tips=0; sent=0; moved=$false}
 $fixture.run=@{head_repository=@{full_name='example/repo'};repository=@{full_name='example/repo'}
     id=19;path='.github/workflows/release-datasources-batch.yml';head_branch=$fixture.branch
     event='workflow_dispatch';head_sha=$fixture.sha;status='completed';conclusion='success';run_attempt=1}
@@ -19,6 +19,8 @@ function gh {
             return $fixture.sha
         }
         'api */dotnetcore.yml/runs?*' {
+            if ($command -notmatch [regex]::Escape([Uri]::EscapeDataString($fixture.branch)) -and
+                $command -notmatch [regex]::Escape($fixture.branch)) { throw "No build fixture for $command" }
             $build = @{id=10;run_attempt=1;head_branch=$fixture.branch;event='push';head_sha=$fixture.sha
                 path='.github/workflows/dotnetcore.yml';status='completed';conclusion='success'}
             return ConvertTo-Json -InputObject @(@{workflow_runs=@($build)}) -Depth 6
@@ -48,7 +50,7 @@ Expect-Blocked { Assert-DispatchIdentity $fixture.sha '' $fixture.branch branch 
 Expect-Blocked { Assert-DispatchIdentity $fixture.sha $fixture.sha $fixture.branch tag $fixture.sha $false } 'expected_sha'
 Expect-Blocked { Assert-BatchRun $fixture.run 'example/repo' ('b'*40) $fixture.branch } 'does not match'
 Expect-Blocked { & $helper @parameters -ExpectedSha ('b'*40) -Publish } 'expected_sha'
-Expect-Blocked { & $helper -Repository example/repo -Branch main -Selection json -Publish } 'ineligible'
+Expect-Blocked { & $helper -Repository example/repo -Branch feature/test -Selection json -Publish } 'ineligible'
 $fixture.tips=0
 $fixture.moved=$true
 Expect-Blocked { & $helper @parameters -Publish } 'no longer points'

@@ -537,6 +537,11 @@ function Test-Registry12RuntimeMetadataContract {
 }
 
 function Test-RuntimeV2ReleaseTrain {
+    Set-StrictMode -Version Latest
+    $single = @('11.0.0-alpha.1')
+    Assert-Equal '11.0.0-alpha.1' (Get-MusoqLatestVersion $single -Channel alpha) 'Single-version channels should resolve.'
+    Assert-True ($null -eq (Get-MusoqLatestVersion $single -StableOnly)) 'An alpha-only history has no stable package.'
+    Set-StrictMode -Off
     $registryPath = Join-Path $PSScriptRoot "release/packages.json"
     $registry = Get-Content -LiteralPath $registryPath -Raw | ConvertFrom-Json
     $packages = @($registry.packages)

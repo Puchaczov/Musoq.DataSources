@@ -6,7 +6,7 @@ $root = Join-Path ([IO.Path]::GetTempPath()) "release-integration-$([guid]::NewG
 $catalog = @(Get-ReleasePackages | Where-Object Slug -eq $Selection)
 if ($catalog.Count -ne 1) { throw 'Select exactly one package slug.' }
 $fixture = @{
-    folder=$root; sha=Get-CandidateSha; branch='release/17.2.1'; version=$catalog[0].Version
+    folder=$root; sha=Get-CandidateSha; branch='release/18.0.0-alpha.1'; version=$catalog[0].Version
     tag="$($catalog[0].Version)-$($catalog[0].PackageId)"; published=$false; pushes=0; updates=0
     dotnet=(Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
 }

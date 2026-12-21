@@ -1,4 +1,6 @@
+using System.Reflection;
 using System.Text.Json;
+using System.Xml.Linq;
 using Musoq.CommandLine;
 using Musoq.DataSources.DotNetDiagnostics.Reader;
 
@@ -13,6 +15,21 @@ public sealed class ModuleTests
 
     [TestCleanup]
     public void Cleanup() => folder.Delete(true);
+
+    [TestMethod]
+    public void CommandModuleMatchesDatasourceVersion()
+    {
+        var expected = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Datasource.xml"))
+            .Descendants("Version").Single().Value;
+        using var manifest = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "CommandLineModule.package.json"))
+        );
+        var assembly = typeof(DiagnosticsModule).Assembly;
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        Assert.AreEqual(expected, version.Split('+')[0]);
+        Assert.AreEqual(expected, manifest.RootElement.GetProperty("moduleVersion").GetString());
+        Assert.AreEqual(expected, new DiagnosticsModule().Descriptor.Version.ToString());
+    }
 
     private static async Task<(int Exit, string Output, string Error)> Run(params string[] args)
     {

@@ -21,6 +21,8 @@
     </ItemGroup>
 
     <ItemGroup>
+        <None Include="../Musoq.DataSources.DotNetDiagnostics.CommandLineArguments/CommandLineModule.package.json" Link="CommandLineModule.package.json" CopyToOutputDirectory="PreserveNewest"/>
+        <None Include="../Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj" Link="Datasource.xml" CopyToOutputDirectory="PreserveNewest"/>
         <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting"/>
     </ItemGroup>
 

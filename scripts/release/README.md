@@ -258,3 +258,23 @@ Reports under .artifacts/path-privacy/reports/<sha256>.json identify affected en
 without printing physical build paths. Rebuild the owning project or replace a
 precompiled dependency with a clean version, then repack and recheck the archive.
 Upstream debug paths are informational. Preserve the original signed binaries.
+
+## Qualify the Core 18 alpha batch locally
+
+Use a clean checkout of the candidate commit with the .NET 10 SDK and PowerShell 7.2
+or later on Windows. Save a copy of the current registry outside the checkout
+or in the ignored artifacts directory. Use a new directory for each run.
+
+```powershell
+New-Item -ItemType Directory -Force .artifacts/alpha
+gh release download plugin-registry --pattern plugin-registry.json --output .artifacts/alpha/before.json --repo Puchaczov/Musoq.DataSources
+./scripts/qualification/Test-LocalAlphaBatch.ps1 -RegistrySnapshot .artifacts/alpha/before.json -EvidenceDirectory .artifacts/alpha/run-1
+```
+
+The check compares each package to its latest stable major, builds the solution,
+packs all release assets and verifies the bundle digest. It projects the new alpha
+channels in memory, checks the platform archives and runs a separate NuGet
+consumer with a fresh package cache. Review `qualification.json`,
+`projections.json`, `nuget/qualification.json` and the per-provider logs.
+Keep this evidence local. A later publication requires branch qualification
+and fresh remote checks for the same commit.

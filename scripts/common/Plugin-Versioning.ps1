@@ -202,7 +202,7 @@ function Get-MusoqLatestVersion {
         [string]$Channel
     )
 
-    $candidates = @($Versions) | Where-Object {
+    $candidates = @($Versions | Where-Object {
         $include = Test-MusoqSemVer -Version $_
         if ($include) {
             $parsed = ConvertTo-MusoqSemVer -Version $_
@@ -211,7 +211,7 @@ function Get-MusoqLatestVersion {
             if ($Channel -and $parsed.Channel -ne $Channel) { $include = $false }
         }
         $include
-    }
+    })
 
     if ($candidates.Count -eq 0) {
         return $null

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../Musoq.DataSources.DotNetDiagnostics/Diagnostics.props"/>
   <PropertyGroup>
-    <Version>0.1.1</Version>
+    <Version>1.0.0-alpha.1</Version>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
