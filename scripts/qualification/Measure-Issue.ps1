@@ -20,7 +20,7 @@ function Add-Project([string]$name) {
     }
 }
 Add-Project $Project
-$paths = @('Directory.Build.props','Directory.Build.targets','global.json','LICENSE','Shared','examples/native-plugin') + @($folders)
+$paths = @('Directory.Build.props','Directory.Build.targets','global.json','LICENSE','Shared','examples/native-plugin','MusoqPluginsDevelopment.md','MusoqAutonomousPluginDevelopment.md') + @($folders)
 git -C $root archive --format=tar "--output=$out/source.tar" $tree -- @paths
 if ($LASTEXITCODE) {throw 'Archive failed'}
 tar -xf "$out/source.tar" -C $out

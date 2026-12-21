@@ -76,14 +76,24 @@ public sealed partial class ConcreteDatasourceConformanceTests
             ("can", "separatedvalues") => ("C dynamic | N | C frame | N | N | N | N | ? | N", "CAN"),
             ("can", _) => ("N | N | C metadata | N | N | N | N | ? | N", "CAN"),
             ("time", _) => ("N | N | C instant | S DateTime ↑ | S | C clean | C fixed | C fixed | C fixed", "Time"),
-            ("flatfile", _) => ("N | N | C integral | S LineNumber ↑ | S | C clean | N | ? | N", "Flat"),
+            ("flatfile", _) => ("N | N | C line | S LineNumber ↑ | S | C clean | N | ? | N", "Flat"),
             ("dotnet", "retentionPath") => ("C fields | N | C fields | C RuntimeId, Depth ↑ | N | N | N | ? | N", "Path"),
             ("dotnet", _) => ("C fields | N | C fields | N | N | C clean | N | ? | N", "Index"),
-            ("search", "audit") => ("C fields | N | N | N | N | C clean | N | ? | N", "Search"),
+            ("search", "audit") => ("C fields | N | C text | N | N | C clean | N | ? | N", "Search"),
             ("search", _) => ("C fields | N | C fields | N | N | C clean | N | ? | N", "Search"),
             ("separatedvalues", _) => ("C layout | C layout | C typed + int probe | N | N | C clean | C complete | ? | N", "CSV"),
             ("json", _) => ("C layout | C layout | C typed | N | N | C clean | C discovery | ? | N", "JSON"),
-            ("openai" or "ollama", _) => ("? | ? | ? | N | N | ? | ? | ? | N", "Volatile"),
+            ("archives", _) => ("N | N | C entry | N | N | N | N | ? | N", "Patterns"),
+            ("roslyn", _) => ("N | N | C project | N | N | N | N | ? | N", "Patterns"),
+            ("os", "file" or "files" or "directories" or "dlls") => ("N | N | C names | N | N | N | N | ? | N", "Patterns"),
+            ("os", _) => ("N | N | C text | N | N | N | N | ? | N", "Patterns"),
+            ("git", "repository" or "blame" or "filehistory") => ("C fields | N | C text | ? | ? | ? | N | ? | N", "Patterns"),
+            ("git", _) => ("C fields | N | C fields | ? | ? | ? | N | ? | N", "Patterns"),
+            ("docker", _) => ("N | N | C fields | N | N | ? | N | ? | N", "Remote"),
+            ("github", "issues" or "pullrequests" or "commits" or "repositories") or ("jira", "issues") =>
+                ("N | N | C fields | N | N | ? | N | ? | N", "Remote"),
+            ("github" or "jira", _) => ("N | N | C text | N | N | ? | N | ? | N", "Remote"),
+            ("openai" or "ollama", _) => ("N | N | N | N | N | N | N | ? | N", "Volatile"),
             _ => ("? | ? | ? | ? | ? | ? | N | ? | N", "Inventory")
         };
 

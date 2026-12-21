@@ -21,12 +21,24 @@ provider instances. Check the actual execution plan for selection.
 | Flat | `FlatFileRuntimeV2PushdownTests` covers LineNumber comparisons and natural ascending order. |
 | Path | `CapabilityPlans_RespectKeysAndResidualWork` and `GraphTests` cover retentionPath. Both order keys must survive projection. Ties are allowed. |
 | Index | `PlanningTests` and `SqlTests` check relation-specific fields, compatible scalar types and integral ordering. |
-| Search | `SearchOrderingAndSlicingTests` covers per-method field selection, residual order and filtering. The audit method accepts no predicate fields. `SearchOrderingAndSlicingTests` checks both order policies, in-flight reads and global demand. A short accepted window bounds published prefixes after filtering. Exhaustion and cancellation have distinct outcomes. |
+| Search | `SearchOrderingAndSlicingTests` covers per-method field selection, residual order and filtering. The audit method filters completed results by text pattern and always completes its count scan. `SearchOrderingAndSlicingTests` checks both order policies, in-flight reads and global demand. A short accepted window bounds published prefixes after filtering. Exhaustion and cancellation have distinct outcomes. |
 | CSV | `SeparatedValuesRuntimeV2ProjectionTests` and `ComputedProjectionIntegrationTests` require compatible typed slots. Only complete discovery can establish a total. `CsvProbeTests` checks optional hash membership for unsliced declared scans with one nullable Int32 and string outputs. Keep numeric validation even on rejected rows. |
 | JSON | `JsonRuntimeV2ProjectionTests` and `ComputedProjectionIntegrationTests` require a compatible layout. A filter can reduce the discovery count to zero. `JsonTraversalMeasurements` checks last-value replacement during filtering and projection. Verify selective and dense inputs independently. |
 | Git payload | `GitPayloadMeasurements` separates raw paths, counts, patch text and blob reads for both backends. `DetachedReadTests` checks query cancellation after outer disposal. Text-first native reads share up to 64 KiB with byte access per blob. |
 | OS payload | `OsPayloadMeasurements` compares Name and Length with explicit image metadata. Metadata getters can run before a bounded sort. Repeated reads on one file entity share successful metadata. |
+| Patterns | Run the package's `NativePatternTests` for bound string columns, including negation and regex. Entry adds Key and IsDirectory equality and Size comparisons. Line adds integral LineNumber. Names adds selected file and directory equality. Project equality requires an unambiguous project field. Git accepts only the fields in its table-specific filter map, with additional string pattern bindings except on worktrees. |
+| Remote | Run `NativePatternTests` with strict mock APIs. Text means a pattern evaluated on returned data. Fields adds method-specific comparisons. Check issue state, commit author and repository visibility on the GitHub request. Check Jira issues separately from comments and projects. Docker filters selected daemon attributes. Provider acceptance alone does not establish a smaller network response. |
 | Volatile | Check the dynamic constructor exclusions. Model calls can observe external state and must retain their invocation count. |
+
+Use `PredicateMeasurements` with full profiling to distinguish a missing offer
+from a declined term. Inspect the alias and required columns at planning, then
+the accepted expression at the actual read. Compare the input to
+`ChunkedForEach` with the rows appended after any `PhysicalFilter`.
+For a nullable BETWEEN, a single accepted lower bound leaves the upper
+comparison in Core. A type mismatch must stay residual. A callable branch
+of an OR can prevent the entire offer. Keep the callable's input available
+in derived tables and named CTEs. A right-only LEFT JOIN guard belongs in
+ON, even if the source can use the same test to reduce its rows.
 
 Clean paging requires a valid nonnegative window and no outstanding filter
 or order. Fixed sharing excludes accepted predicates and slices. Check
