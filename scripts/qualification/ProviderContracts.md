@@ -44,6 +44,24 @@ Clean paging requires a valid nonnegative window and no outstanding filter
 or order. Fixed sharing excludes accepted predicates and slices. Check
 `CompilationIdentityTests` before relying on a stock provider identity.
 
+## Check discovery counts
+
+`DiscoveryCountTests` and `DiscoveryMeasurements` check JSON and separated
+values. The estimate describes successful scan output. Subtract accepted
+SKIP from the complete count with a floor of zero, then cap it at accepted
+TAKE. An accepted filter makes this a maximum with a lower bound of zero.
+Exclude residual filters, ordering and pagination from the calculation.
+Sampled inference or a stale CSV descriptor can still use an accepted TAKE
+as an upper limit. Check the existing snapshot identity again on a new
+plan. Changing a file during execution remains subject to layout validation.
+
+Other than the fixed generators, keep unknown totals for live files and
+directories, workspaces, refs, frame streams, archives, searched content,
+index relations and API results. A partition length, file size, collection
+materialized during execution or single response page cannot establish a
+planning-time total for all inputs. Run `RemoteCardinalityRemainsUnknownWithoutACountRequest`
+to check that GitHub planning performs no remote count.
+
 ## Check ordering and uniqueness
 
 Run `OrderMeasurements` and `OrderBoundaryTests`. Inspect the requested

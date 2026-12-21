@@ -8,6 +8,17 @@ namespace Musoq.DataSources.GitHub.Tests;
 public class GitHubRuntimeV2PlanningTests
 {
     [TestMethod]
+    public void RemoteCardinalityRemainsUnknownWithoutACountRequest()
+    {
+        var api = new Moq.Mock<IGitHubApi>(Moq.MockBehavior.Strict);
+        var schema = new GitHubSchema(api.Object);
+        var request = SourcePlanRequest.Empty(new SourceIdentity("github", "issues", "i", "i"));
+        var result = schema.TryPlanSource("issues", request, "owner", "repo");
+        Assert.IsNull(result.Cardinality.UpperBound);
+        Assert.AreEqual(0, api.Invocations.Count);
+    }
+
+    [TestMethod]
     public void TryPlanSource_WhenIssueStatePredicateIsUsed_AcceptsPredicate()
     {
         var schema = new GitHubSchema();

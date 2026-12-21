@@ -60,13 +60,8 @@ internal static class JsonSourcePlanner
             ResidualSkip = acceptsSlice ? null : request.Skip,
             AcceptedTake = acceptsSlice ? request.Take : null,
             ResidualTake = acceptsSlice ? null : request.Take,
-            Cardinality = acceptedPredicate is null
-                ? CardinalityEstimate.Exact(snapshot.RowCount, "Exact JSON discovery row count.")
-                : CardinalityEstimate.Bounded(
-                    0,
-                    snapshot.RowCount,
-                    1.0,
-                    "JSON predicate pushdown bounds the discovered rows."),
+            Cardinality = StructuredCardinality.Estimate(snapshot.RowCount, acceptedPredicate != null,
+                acceptsSlice ? request.Skip : null, acceptsSlice ? request.Take : null),
             Diagnostics = [],
             ContractDiagnostics = []
         };

@@ -14,7 +14,8 @@ internal static class SeparatedValuesSourcePlanner
 {
     public static SourcePlanResult Plan(
         SeparatedValuesSourceContract contract,
-        SourcePlanRequest request)
+        SourcePlanRequest request,
+        bool currentSnapshot = true)
     {
         ArgumentNullException.ThrowIfNull(contract);
         var snapshot = contract.Snapshot;
@@ -72,7 +73,9 @@ internal static class SeparatedValuesSourcePlanner
             ResidualSkip = acceptsSlice ? null : request.Skip,
             AcceptedTake = acceptsSlice ? request.Take : null,
             ResidualTake = acceptsSlice ? null : request.Take,
-            Cardinality = CreateCardinality(contract, acceptedPredicate),
+            Cardinality = StructuredCardinality.Estimate(
+                currentSnapshot && contract.HasExactCardinality ? snapshot.RowCount : null,
+                acceptedPredicate != null, acceptsSlice ? request.Skip : null, acceptsSlice ? request.Take : null),
             Diagnostics = contract.Diagnostics,
             ContractDiagnostics = []
         };
@@ -93,22 +96,6 @@ internal static class SeparatedValuesSourcePlanner
         }
 
         return key;
-    }
-
-    private static CardinalityEstimate CreateCardinality(
-        SeparatedValuesSourceContract contract,
-        SourcePredicateExpression? acceptedPredicate)
-    {
-        if (!contract.HasExactCardinality)
-            return CardinalityEstimate.Unknown("Separated-values cardinality is unknown after bounded schema resolution.");
-
-        return acceptedPredicate is null
-            ? CardinalityEstimate.Exact(contract.Snapshot.RowCount, "Exact separated-values completed-scan row count.")
-            : CardinalityEstimate.Bounded(
-                0,
-                contract.Snapshot.RowCount,
-                1.0,
-                "Separated-values predicate pushdown bounds the completed-scan rows.");
     }
 
     internal static bool TryGetComparisonParts(

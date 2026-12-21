@@ -425,14 +425,16 @@ public class SeparatedValuesSchema : SchemaBase, IQueryScopedRowSourceSchema
     {
         var sourceParameters = ParseParameters(name, parameters);
         var dialect = _modules.DialectResolver.Resolve(sourceParameters.Separator, request.SourceRuntimeSettings);
-        var contract = ConsumePendingContract(sourceParameters, dialect) ??
-                       Resolve(sourceParameters, dialect, [], request.SourceRuntimeSettings, default);
+        var pending = ConsumePendingContract(sourceParameters, dialect);
+        var contract = pending ?? Resolve(sourceParameters, dialect, [], request.SourceRuntimeSettings, default);
 
         return name.ToLowerInvariant() switch
         {
             CommaTable or TabTable or SemicolonTable or DelimitedTable => SeparatedValuesSourcePlanner.Plan(
                 contract,
-                request),
+                request,
+                currentSnapshot: pending is null || !contract.HasExactCardinality ||
+                    contract.Snapshot.Identity.MatchesCurrentMetadata(sourceParameters.Path, request.CancellationToken)),
             _ => SourcePlanResult.RejectAll(request)
         };
     }
