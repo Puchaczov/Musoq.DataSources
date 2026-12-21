@@ -40,12 +40,12 @@ internal abstract class MessageFrameSourceBase(SourceExecutionContext executionC
             if (chunk.Count < RowChunking.DefaultChunkSize)
                 continue;
 
-            writer.Write(chunk);
+            await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
             chunk = [];
         }
 
         if (chunk.Count > 0)
-            writer.Write(chunk);
+            await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
     }
 
 }

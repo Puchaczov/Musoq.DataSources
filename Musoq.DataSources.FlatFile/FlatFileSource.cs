@@ -46,13 +46,16 @@ internal class FlatFileSource(string filePath, SourceExecutionContext executionC
             using var file = File.OpenRead(filePath);
             using var reader = new StreamReader(file);
 
-            while (!reader.EndOfStream)
+            while (!plan.AcceptedTake.HasValue || emitted < plan.AcceptedTake.Value)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
+                executionContext.EndWorkToken.ThrowIfCancellationRequested();
+                var line = reader.ReadLine();
+                if (line is null) break;
 
                 var entity = new FlatFileEntity
                 {
-                    Line = reader.ReadLine(),
+                    Line = line,
                     LineNumber = ++rowNum
                 };
                 progress.RowRead();
@@ -65,9 +68,6 @@ internal class FlatFileSource(string filePath, SourceExecutionContext executionC
                     skipped++;
                     continue;
                 }
-
-                if (plan.AcceptedTake.HasValue && emitted >= plan.AcceptedTake.Value)
-                    break;
 
                 chunk.Add(entity);
                 emitted++;

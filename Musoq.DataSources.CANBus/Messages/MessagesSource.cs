@@ -1,4 +1,4 @@
-using System.Linq;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Musoq.DataSources.AsyncRowsSource;
@@ -18,9 +18,18 @@ internal class MessagesSource(ICANBusApi canBusApi, SourceExecutionContext execu
         var messages = await canBusApi.GetMessagesAsync(cancellationToken);
         var acceptedPredicate = executionContext.Plan.AcceptedPredicate;
 
-        writer.Write(messages
-            .Select(f => new MessageEntity(f))
-            .Where(entity => CANBusSourcePlanner.MatchesMessage(acceptedPredicate, entity))
-            .ToList());
+        var chunk = new List<MessageEntity>();
+        foreach (var item in messages)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var entity = new MessageEntity(item);
+            if (!CANBusSourcePlanner.MatchesMessage(acceptedPredicate, entity)) continue;
+            chunk.Add(entity);
+            if (chunk.Count < RowChunking.DefaultChunkSize) continue;
+            await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
+            chunk = [];
+        }
+
+        if (chunk.Count > 0) await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
     }
 }

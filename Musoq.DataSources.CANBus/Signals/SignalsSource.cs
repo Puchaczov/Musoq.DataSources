@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Musoq.DataSources.AsyncRowsSource;
@@ -20,15 +19,20 @@ internal class SignalsSource(ICANBusApi canBusApi, SourceExecutionContext execut
         var orderMap = new Dictionary<string, int>();
         var acceptedPredicate = executionContext.Plan.AcceptedPredicate;
 
-        writer.Write(signals
-            .Select((f, _) =>
-            {
-                if (!orderMap.TryAdd(f.Message.Name, 0))
-                    orderMap[f.Message.Name]++;
+        var chunk = new List<SignalEntity>();
+        foreach (var item in signals)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var order = orderMap.GetValueOrDefault(item.Message.Name);
+            orderMap[item.Message.Name] = order + 1;
+            var entity = new SignalEntity(item.Signal, item.Message, order);
+            if (!CANBusSourcePlanner.MatchesSignal(acceptedPredicate, entity)) continue;
+            chunk.Add(entity);
+            if (chunk.Count < RowChunking.DefaultChunkSize) continue;
+            await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
+            chunk = [];
+        }
 
-                return new SignalEntity(f.Signal, f.Message, orderMap[f.Message.Name]);
-            })
-            .Where(entity => CANBusSourcePlanner.MatchesSignal(acceptedPredicate, entity))
-            .ToList());
+        if (chunk.Count > 0) await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
     }
 }

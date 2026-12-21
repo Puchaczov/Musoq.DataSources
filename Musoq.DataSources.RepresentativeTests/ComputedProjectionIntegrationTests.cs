@@ -105,6 +105,25 @@ public class ComputedProjectionIntegrationTests
         });
     }
 
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PartialComputedRead_ReleasesFileAndRestartsAtFirstRow(bool csv)
+    {
+        WithFile(csv, (path, source) =>
+        {
+            using var query = InstanceCreatorHelpers.CompileForExecution(
+                $"select Id + 0 as Value from {source} s", Guid.NewGuid().ToString("N"),
+                new Provider(csv, new Probe()), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
+            long ReadId(IReadOnlyRow row) => csv ? row.GetValue<long?>(0)!.Value : row.GetValue<long>(0);
+            Assert.AreEqual(1L, ReadId(query.Run().First()));
+            using (var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.IsTrue(file.Length > 0);
+            CollectionAssert.AreEqual(new long[] { 1, 2, 3 },
+                query.Run().Select(ReadId).ToArray());
+        });
+    }
+
     private static object?[][] Run(string sql, bool csv, Probe probe, int parallelism = 1)
     {
         using var compiled = InstanceCreatorHelpers.CompileForExecution(sql, "Computed_" + Guid.NewGuid().ToString("N"),

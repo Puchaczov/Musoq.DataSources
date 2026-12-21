@@ -20,6 +20,8 @@ internal class ArchivesRowSource(string path, SourceExecutionContext executionCo
 
         try
         {
+            writer.CancellationToken.ThrowIfCancellationRequested();
+            executionContext.EndWorkToken.ThrowIfCancellationRequested();
             NativePatternExecution.Get(executionContext)?.ContentOpened();
             using var stream = File.OpenRead(path);
             using var reader = ReaderFactory.OpenReader(stream, new ReaderOptions
@@ -31,10 +33,11 @@ internal class ArchivesRowSource(string path, SourceExecutionContext executionCo
             var chunk = new List<EntryWrapper>();
             var acceptedPredicate = executionContext.Plan.AcceptedPredicate;
 
-            while (reader.MoveToNextEntry())
+            while (true)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
                 executionContext.EndWorkToken.ThrowIfCancellationRequested();
+                if (!reader.MoveToNextEntry()) break;
                 progress.RowRead();
                 var entryIndex = index++;
                 var native = NativePatternExecution.Get(executionContext);

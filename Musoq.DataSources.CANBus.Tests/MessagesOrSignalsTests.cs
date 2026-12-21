@@ -39,6 +39,24 @@ public class MessagesOrSignalsTests
     }
 
     [TestMethod]
+    public async global::System.Threading.Tasks.Task SignalOrderSurvivesEarlyAsyncDisposalAndReplay()
+    {
+        using var query = CreateAndRunVirtualMachine("select MessageOrder from can.signals('./Data/1/1.dbc')");
+        var expected = query.Run().Select(row => row.GetValue<int>(0)).ToArray();
+        Assert.AreEqual(3, expected.Length);
+        await foreach (var row in query.RunAsync())
+        {
+            Assert.AreEqual(expected[0], row.GetValue<int>(0));
+            break;
+        }
+
+        var seen = 0;
+        await foreach (var row in query.RunAsync())
+            Assert.AreEqual(expected[seen++], row.GetValue<int>(0));
+        Assert.AreEqual(expected.Length, seen);
+    }
+
+    [TestMethod]
     public void WhenSignalOrderRetrieved_ShouldSuccess()
     {
         const string query = "select MessageOrder, Name from can.signals('./Data/1/1.dbc') s";
