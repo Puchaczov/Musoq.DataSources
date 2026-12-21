@@ -61,3 +61,18 @@ Use the CSV cases for [#69](https://github.com/Puchaczov/Musoq.DataSources/issue
 JSON for [#68](https://github.com/Puchaczov/Musoq.DataSources/issues/68),
 Search for [#67](https://github.com/Puchaczov/Musoq.DataSources/issues/67)
 and Git for [#76](https://github.com/Puchaczov/Musoq.DataSources/issues/76).
+
+## Measure one change
+
+Use the same fixture overlay on both Git trees. Pass the parent commit
+first and a staged tree from `git write-tree` for the candidate. Give
+each run an unused output directory.
+
+```powershell
+./scripts/qualification/Measure-Issue.ps1 -Revision HEAD -Project Musoq.DataSources.System.Tests -Filter 'FullyQualifiedName~RangePlanningMeasurements' -Fixture Musoq.DataSources.System.Tests/RangePlanningMeasurements.cs -OutputDirectory .artifacts/range-plan
+```
+
+Compare the overlay hashes and expected checksums before interpreting
+`samples.csv`. Each probe discards three warmups and keeps ten measurements.
+Ticks and process-wide allocated bytes are per operation. Inspect
+`test.log` for physical plans and separately profiled executions.

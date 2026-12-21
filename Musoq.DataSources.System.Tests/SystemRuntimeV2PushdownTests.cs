@@ -11,6 +11,48 @@ namespace Musoq.DataSources.System.Tests;
 [TestClass]
 public class SystemRuntimeV2PushdownTests
 {
+    [TestMethod]
+    public void CountsDescribeSourceOutputBeforeResiduals()
+    {
+        var schema = new SystemSchema();
+        var exclusion = Compare(SourcePredicateComparisonOperator.NotEqual, "Value", 550L);
+        var predicate = And(And(GreaterOrEqual("Value", 500L), LessThan("Value", 600L)), And(exclusion, exclusion));
+        var request = CreateRequest("range", predicate, [], null, null);
+        Assert.AreEqual(99L, schema.TryPlanSource("range", request, 1000000L).Cardinality.ExactRows);
+        var page = schema.TryPlanSource("range", request with { Skip = 10, Take = 20 }, 1000000L);
+        Assert.AreEqual(20L, page.Cardinality.ExactRows);
+        var source = new RangeSource(0, 1000000, RuntimeV2TestContexts.CreateExecutionContext(executionPlan: page.ExecutionPlan));
+        CollectionAssert.AreEqual(Enumerable.Range(510, 20).Select(i => (long)i).ToArray(),
+            source.Chunks.SelectMany(chunk => chunk).Select(r => r.Value).ToArray());
+        var partial = request with { Predicate = And(GreaterOrEqual("Value", 7L), LessThan("Value", 8.5)), Take = 1 };
+        Assert.AreEqual(3L, schema.TryPlanSource("range", partial, 10).Cardinality.ExactRows);
+        Assert.IsNull(schema.TryPlanSource("range", request, "dynamic").Cardinality.ExactRows);
+        var unfiltered = request with { Predicate = null };
+        Assert.IsNull(schema.TryPlanSource("range", unfiltered, long.MinValue, long.MaxValue).Cardinality.ExactRows);
+        Assert.AreEqual(7L, schema.TryPlanSource("range", unfiltered with { Take = 7 },
+            long.MinValue, long.MaxValue).Cardinality.ExactRows);
+        Assert.AreEqual(7L, schema.TryPlanSource("range", unfiltered with { Take = 7 }).Cardinality.UpperBound);
+    }
+
+    [TestMethod]
+    public void FixedCountsMatchIndependentPages()
+    {
+        var schema = new SystemSchema();
+        for (var start = -4; start < 5; start++)
+        for (var end = -4; end < 5; end++)
+        for (var skip = 0; skip <= 9; skip += 3)
+        for (var take = 0; take <= 6; take += 2)
+        {
+            var predicate = Compare(SourcePredicateComparisonOperator.NotEqual, "Value", 1L);
+            var plan = schema.TryPlanSource("range", CreateRequest("range", predicate, [], skip, take), start, end);
+            var expected = Enumerable.Range(start, global::System.Math.Max(0, end - start))
+                .Where(i => i != 1).Skip(skip).Take(take).LongCount();
+            Assert.AreEqual(expected, plan.Cardinality.ExactRows);
+            var source = new RangeSource(start, end, RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan.ExecutionPlan));
+            Assert.AreEqual(expected, source.Chunks.SelectMany(chunk => chunk).LongCount());
+        }
+    }
+
     [TestMethod, Timeout(5000)]
     public void SkipAcrossInt64Boundary_SeeksWithoutOverflowOrScanning()
     {

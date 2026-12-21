@@ -12,7 +12,7 @@ public class SystemSchemaProvider : ICompilationDependencyProvider
         GetType() == typeof(SystemSchemaProvider) ? Contract : null;
 
     private static readonly CompilationDependencyIdentity Contract =
-        new(typeof(SystemSchemaProvider).Module.ModuleVersionId.ToString("N"), 1);
+        new(typeof(SystemSchemaProvider).Module.ModuleVersionId.ToString("N"), 2);
 
     /// <summary>
     ///     Get schema based on provided name

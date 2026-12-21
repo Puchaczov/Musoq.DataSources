@@ -20,8 +20,7 @@ internal class RangeSource(long min, long max, SourceExecutionContext executionC
         var skip = plan.AcceptedSkip.GetValueOrDefault();
         var first = min;
         var end = max;
-        HashSet<long> excluded = null;
-        SystemSourcePlanner.Restrict(plan.AcceptedPredicate, ref first, ref end, ref excluded);
+        var excluded = SystemSourcePlanner.Restrict(plan.AcceptedPredicate, ref first, ref end);
         if (excluded is null && skip > 0)
         {
             first = (long)Int128.Min(end, (Int128)first + skip);

@@ -15,7 +15,7 @@ provider instances. Check the actual execution plan for selection.
 | Evidence | Condition and executable checks |
 | --- | --- |
 | Inventory | `RegisteredConstructors_HaveExactly112ConcreteAnd15DynamicCases` verifies signatures. Leave untested cells unverified. Live inputs cannot be shared. |
-| Range | `SystemRuntimeV2PushdownTests` and `EnumerationReuseTests` cover comparisons on Value, fixed integral bounds and the separate dual path. |
+| Range | `SystemRuntimeV2PushdownTests` and `EnumerationReuseTests` cover Value comparisons and the separate dual path. Fixed bounds give the emitted count after accepted filters and paging when representable. An accepted TAKE bounds unresolved input. |
 | Time | `TimeRuntimeV2PushdownTests` covers DateTime comparisons. Sharing requires complete round-trip instants and a known resolution. |
 | Flat | `FlatFileRuntimeV2PushdownTests` covers LineNumber comparisons and natural ascending order. |
 | Path | `CapabilityPlans_RespectKeysAndResidualWork` and `GraphTests` cover retentionPath. Both order keys must survive projection. Ties are allowed. |

@@ -71,7 +71,7 @@ public sealed partial class ConcreteDatasourceConformanceTests
     private static (string Operations, string Evidence) Capabilities(string schema, string method) =>
         (schema, method) switch
         {
-            ("system", "range") => ("N | N | C integral | S Value ↑ | S | C clean | N | C fixed | C fixed", "Range"),
+            ("system", "range") => ("N | N | C integral | S Value ↑ | S | C clean | C bounds | C fixed | C fixed", "Range"),
             ("system", "dual") => ("N | N | N | N | N | N | N | S | S", "Range"),
             ("time", _) => ("N | N | C instant | S DateTime ↑ | S | C clean | N | C fixed | C fixed", "Time"),
             ("flatfile", _) => ("N | N | C integral | S LineNumber ↑ | S | C clean | N | ? | N", "Flat"),
