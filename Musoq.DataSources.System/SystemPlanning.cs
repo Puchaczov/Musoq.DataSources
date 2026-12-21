@@ -44,16 +44,40 @@ internal static class SystemSourcePlanner
         };
     }
 
-    public static bool Matches(SourcePredicateExpression? predicate, RangeItemEntity entity)
+    // Convert accepted bounds to the same half-open interval used by range().
+    // An exclusive upper bound of long.MaxValue never includes that value.
+    internal static void Restrict(SourcePredicateExpression? predicate, ref long first, ref long end,
+        ref HashSet<long>? excluded)
     {
-        return predicate switch
+        if (predicate is null) return;
+        if (predicate is SourcePredicateLogical { Operator: SourcePredicateLogicalOperator.And } and)
         {
-            null => true,
-            SourcePredicateLogical { Operator: SourcePredicateLogicalOperator.And } logical =>
-                Matches(logical.Left, entity) && Matches(logical.Right, entity),
-            SourcePredicateComparison comparison => EvaluateComparison(comparison, entity.Value),
-            _ => true
-        };
+            Restrict(and.Left, ref first, ref end, ref excluded);
+            Restrict(and.Right, ref first, ref end, ref excluded);
+            return;
+        }
+
+        if (predicate is not SourcePredicateComparison comparison ||
+            !TryGetComparisonParts(comparison, out _, out var literal, out var op) ||
+            !TryGetInt64(literal.Value, out var value))
+            throw new InvalidOperationException("Unexpected accepted range predicate.");
+
+        var next = value == long.MaxValue ? value : value + 1;
+        switch (op)
+        {
+            case SourcePredicateComparisonOperator.Equal:
+                first = Math.Max(first, value);
+                end = Math.Min(end, next);
+                break;
+            case SourcePredicateComparisonOperator.NotEqual:
+                (excluded ??= []).Add(value);
+                break;
+            case SourcePredicateComparisonOperator.GreaterThan: first = Math.Max(first, next); break;
+            case SourcePredicateComparisonOperator.GreaterOrEqual: first = Math.Max(first, value); break;
+            case SourcePredicateComparisonOperator.LessThan: end = Math.Min(end, value); break;
+            case SourcePredicateComparisonOperator.LessOrEqual: end = Math.Min(end, next); break;
+            default: throw new InvalidOperationException("Unsupported range comparison.");
+        }
     }
 
     private static bool IsSupportedPredicate(SourcePredicateExpression expression)
@@ -62,26 +86,6 @@ internal static class SystemSourcePlanner
                TryGetComparisonParts(comparison, out var columnName, out var literal, out _) &&
                columnName.Equals(nameof(RangeItemEntity.Value), StringComparison.OrdinalIgnoreCase) &&
                TryGetInt64(literal.Value, out _);
-    }
-
-    private static bool EvaluateComparison(SourcePredicateComparison comparison, long value)
-    {
-        if (!TryGetComparisonParts(comparison, out _, out var literal, out var op) ||
-            !TryGetInt64(literal.Value, out var expected))
-            return true;
-
-        var compare = value.CompareTo(expected);
-
-        return op switch
-        {
-            SourcePredicateComparisonOperator.Equal => compare == 0,
-            SourcePredicateComparisonOperator.NotEqual => compare != 0,
-            SourcePredicateComparisonOperator.GreaterThan => compare > 0,
-            SourcePredicateComparisonOperator.GreaterOrEqual => compare >= 0,
-            SourcePredicateComparisonOperator.LessThan => compare < 0,
-            SourcePredicateComparisonOperator.LessOrEqual => compare <= 0,
-            _ => false
-        };
     }
 
     private static (IReadOnlyList<OrderByExpression> Accepted, IReadOnlyList<OrderByExpression> Residual)
@@ -183,7 +187,8 @@ internal static class SystemSourcePlanner
                 number = Convert.ToInt64(value);
                 return true;
             default:
-                return long.TryParse(value?.ToString(), out number);
+                number = default;
+                return false;
         }
     }
 }

@@ -19,22 +19,23 @@ internal class RangeSource(long min, long max, SourceExecutionContext executionC
         var chunk = new List<RangeItemEntity>();
         var skip = plan.AcceptedSkip.GetValueOrDefault();
         var first = min;
-        if (plan.AcceptedPredicate is null && skip > 0)
+        var end = max;
+        HashSet<long> excluded = null;
+        SystemSourcePlanner.Restrict(plan.AcceptedPredicate, ref first, ref end, ref excluded);
+        if (excluded is null && skip > 0)
         {
-            first = (long)Int128.Min(max, (Int128)min + skip);
+            first = (long)Int128.Min(end, (Int128)first + skip);
             skip = 0;
         }
         long emitted = 0;
 
         try
         {
-            for (var i = first; i < max && (!plan.AcceptedTake.HasValue || emitted < plan.AcceptedTake.Value); ++i)
+            for (var i = first; i < end && (!plan.AcceptedTake.HasValue || emitted < plan.AcceptedTake.Value); ++i)
             {
                 writer.CancellationToken.ThrowIfCancellationRequested();
                 executionContext.EndWorkToken.ThrowIfCancellationRequested();
-                var entity = new RangeItemEntity { Value = i };
-
-                if (!SystemSourcePlanner.Matches(plan.AcceptedPredicate, entity))
+                if (excluded?.Contains(i) == true)
                     continue;
 
                 if (skip > 0)
@@ -43,7 +44,7 @@ internal class RangeSource(long min, long max, SourceExecutionContext executionC
                     continue;
                 }
 
-                chunk.Add(entity);
+                chunk.Add(new RangeItemEntity { Value = i });
                 emitted++;
 
                 if (chunk.Count < RowChunking.DefaultChunkSize)

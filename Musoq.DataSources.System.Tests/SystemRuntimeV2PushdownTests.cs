@@ -71,6 +71,28 @@ public class SystemRuntimeV2PushdownTests
         CollectionAssert.AreEqual(new[] { 4L, 5L }, values);
     }
 
+    [TestMethod, Timeout(5000)]
+    public void AcceptedBounds_SeekToLastRows_AndExcludeBeforePaging()
+    {
+        var predicate = And(GreaterOrEqual("Value", long.MaxValue - 5),
+            And(LessOrEqual("Value", long.MaxValue), Compare(SourcePredicateComparisonOperator.NotEqual, "Value", long.MaxValue - 4)));
+        var plan = new SystemSchema().TryPlanSource("range", CreateRequest("range", predicate, [], 1, 2)).ExecutionPlan;
+        var source = new RangeSource(long.MinValue, long.MaxValue, RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan));
+        CollectionAssert.AreEqual(new[] { long.MaxValue - 3, long.MaxValue - 2 }, source.Chunks.Single().Select(row => row.Value).ToArray());
+    }
+
+    [TestMethod]
+    public void PartialBounds_LeaveNonIntegralComparisonAndSliceForCore()
+    {
+        var lower = GreaterOrEqual("Value", 4L);
+        var upper = LessOrEqual("Value", 5.25);
+        var result = new SystemSchema().TryPlanSource("range", CreateRequest("range", And(lower, upper), [], 1, 2));
+        Assert.AreSame(lower, result.AcceptedPredicate);
+        Assert.AreSame(upper, result.ResidualPredicate);
+        Assert.IsNull(result.ExecutionPlan.AcceptedSkip);
+        Assert.IsNull(result.ExecutionPlan.AcceptedTake);
+    }
+
     private static SourcePlanRequest CreateRequest(
         string sourceName,
         SourcePredicateExpression? predicate,

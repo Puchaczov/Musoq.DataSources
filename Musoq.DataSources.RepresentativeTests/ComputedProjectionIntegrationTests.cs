@@ -124,6 +124,20 @@ public class ComputedProjectionIntegrationTests
         });
     }
 
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void RightSideBetween_PreservesUnmatchedAndNullLeftKeys(bool csv)
+    {
+        WithFile(csv, (_, source) =>
+        {
+            var sql = $"select l.Id, r.Id from {source} l left outer join {source} r " +
+                      "on l.Optional = r.Optional and r.Id between 1l and 2l order by l.Id";
+            var rows = Run(sql, csv, new Probe());
+            AssertSame([[1L, 1L], [2L, null], [3L, null]], rows);
+        });
+    }
+
     private static object?[][] Run(string sql, bool csv, Probe probe, int parallelism = 1)
     {
         using var compiled = InstanceCreatorHelpers.CompileForExecution(sql, "Computed_" + Guid.NewGuid().ToString("N"),
