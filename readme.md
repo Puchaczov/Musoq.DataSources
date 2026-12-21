@@ -2,6 +2,9 @@
 
 This project contains data sources for Musoq engine. Musoq data sources are plugins that allows musoq engine to treat external data sources as tables.
 
+See [datasource versions](RELEASE_NOTES.md) for the stable and alpha package sets.
+Follow the [Core 18 migration guide](MIGRATION.md) before upgrading a host or plugin.
+
 ## 🚀 Create Your Own Plugin
 
 Want to create a custom plugin for Musoq? We've got you covered! Check out our comprehensive plugin development resources:

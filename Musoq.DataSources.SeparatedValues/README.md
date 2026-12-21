@@ -1,9 +1,9 @@
 # Musoq.DataSources.SeparatedValues
 
 The SeparatedValues plugin streams UTF-8 delimited files through a bounded,
-byte-native pipeline. This version requires the compatible Musoq 17.2.0
-runtime-v2 package set: `Converter`, `Evaluator`, `Parser`, `Plugins`, and
-`Schema` at `17.2.0`.
+byte-native pipeline. Use SeparatedValues 12.0.0-alpha.1 with Core 18.0.0-alpha.1.
+For Core 17.2.0 keep SeparatedValues 11.0.14. Follow the
+[host migration guide](../MIGRATION.md) when changing major versions.
 
 Use the strict convenience sources for existing CSV/TSV files:
 

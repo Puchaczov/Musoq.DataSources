@@ -1,6 +1,6 @@
 # Investigate .NET performance with Musoq
 
-Install the DotNetDiagnostics datasource package in a Musoq host using Core 17.2.0.
+Use DotNetDiagnostics 1.0.0-alpha.1 with Core 18.0.0-alpha.1 or 0.1.1 with Core 17.2.0. See the [host migration guide](../../MIGRATION.md).
 Use the packaged CLI module for local inspection and indexing. SQL reads paths on
 the server, so give the server access to the files or use a local server.
 

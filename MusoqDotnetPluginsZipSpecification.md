@@ -35,8 +35,8 @@ GitHub release tags must be path-safe and must include both the exact version an
 
 Examples:
 
-- `8.4.8-Musoq.DataSources.Json`
-- `8.4.9-alpha.1-Musoq.DataSources.Json`
+- `10.0.17-Musoq.DataSources.Json`
+- `11.0.0-alpha.1-Musoq.DataSources.Json`
 - `8.4.9-beta.1-Musoq.DataSources.Json`
 - `8.4.9-rc.1-Musoq.DataSources.Json`
 
@@ -49,7 +49,7 @@ The plugin registry is backwards-compatible. Schema `1.2` keeps every schema `1.
 - New releases with a valid `plugin-release-metadata.json` add `runtimeCompatibility` and four per-platform artifact records to their exact version-history entry.
 - Releases without immutable release metadata remain visible as legacy history, but are not runtime-v2 candidates.
 
-Example registry entry:
+The following example uses illustrative timestamps and artifact values.
 
 ```json
 {
@@ -62,20 +62,20 @@ Example registry entry:
       "shortName": "json",
       "description": "JSON datasource for Musoq.",
       "tags": ["json", "files", "datasource"],
-      "latestVersion": "8.4.8",
-      "releaseTag": "8.4.8-Musoq.DataSources.Json",
+      "latestVersion": "10.0.17",
+      "releaseTag": "10.0.17-Musoq.DataSources.Json",
       "releaseDate": "2026-06-20T10:15:00Z",
-      "latestStableVersion": "8.4.8",
-      "latestPrereleaseVersion": "8.4.9-alpha.1",
+      "latestStableVersion": "10.0.17",
+      "latestPrereleaseVersion": "11.0.0-alpha.1",
       "channels": {
         "stable": {
-          "version": "8.4.8",
-          "releaseTag": "8.4.8-Musoq.DataSources.Json",
+          "version": "10.0.17",
+          "releaseTag": "10.0.17-Musoq.DataSources.Json",
           "releaseDate": "2026-06-20T10:15:00Z"
         },
         "alpha": {
-          "version": "8.4.9-alpha.1",
-          "releaseTag": "8.4.9-alpha.1-Musoq.DataSources.Json",
+          "version": "11.0.0-alpha.1",
+          "releaseTag": "11.0.0-alpha.1-Musoq.DataSources.Json",
           "releaseDate": "2026-06-28T12:00:00Z"
         }
       },
@@ -89,14 +89,14 @@ Example registry entry:
   ],
   "versionHistory": {
     "Musoq.DataSources.Json": {
-      "8.4.8": {
-        "releaseTag": "8.4.8-Musoq.DataSources.Json",
+      "10.0.17": {
+        "releaseTag": "10.0.17-Musoq.DataSources.Json",
         "releaseDate": "2026-06-20T10:15:00Z",
         "channel": "stable",
         "isPrerelease": false
       },
-      "8.4.9-alpha.1": {
-        "releaseTag": "8.4.9-alpha.1-Musoq.DataSources.Json",
+      "11.0.0-alpha.1": {
+        "releaseTag": "11.0.0-alpha.1-Musoq.DataSources.Json",
         "releaseDate": "2026-06-28T12:00:00Z",
         "channel": "alpha",
         "isPrerelease": true,
@@ -106,12 +106,12 @@ Example registry entry:
           "targetFramework": "net10.0",
           "hostPackages": {
             "Musoq.Schema": {
-              "minimumVersionInclusive": "17.0.11-alpha.2",
-              "maximumVersionExclusive": "18.0.0"
+              "minimumVersionInclusive": "18.0.0-alpha.1",
+              "maximumVersionExclusive": "19.0.0"
             },
             "Musoq.Plugins": {
-              "minimumVersionInclusive": "17.0.11-alpha.2",
-              "maximumVersionExclusive": "18.0.0"
+              "minimumVersionInclusive": "18.0.0-alpha.1",
+              "maximumVersionExclusive": "19.0.0"
             }
           }
         },
@@ -211,6 +211,9 @@ contract after extracting `Plugin.zip`.
 The following core Musoq assemblies **MUST NOT** be included in the `Plugin.zip` as they are provided by the host environment:
 - `Musoq.Schema.dll`
 - `Musoq.Plugins.dll`
+- `Musoq.Abstractions.dll`
+- `Musoq.Runtime.dll`
+- `Musoq.CommandLine.dll`
 - `Musoq.Parser.dll`
 - `Musoq.Converter.dll`
 - `Musoq.Evaluator.dll`
@@ -218,7 +221,7 @@ The following core Musoq assemblies **MUST NOT** be included in the `Plugin.zip`
 
 The entry-point assembly's PE AssemblyReference table is also part of this
 boundary. Packaging and release smoke validation **MUST** reject direct
-references to `Musoq.Parser`, `Musoq.Converter`, `Musoq.Evaluator`,
+references to `Musoq.Abstractions`, `Musoq.Runtime`, `Musoq.Parser`, `Musoq.Converter`, `Musoq.Evaluator`,
 `Musoq.CommandLine`, or `Musoq.Targets.*`, even when those DLLs are absent from
 the archive. The only supported direct host ABI references are `Musoq.Schema`
 and `Musoq.Plugins`; removing host DLLs from the publish directory does not
@@ -235,12 +238,12 @@ remove or satisfy an invalid assembly reference.
   "targetFramework": "net10.0",
   "hostPackages": {
     "Musoq.Schema": {
-      "minimumVersionInclusive": "17.0.11-alpha.2",
-      "maximumVersionExclusive": "18.0.0"
+      "minimumVersionInclusive": "18.0.0-alpha.1",
+      "maximumVersionExclusive": "19.0.0"
     },
     "Musoq.Plugins": {
-      "minimumVersionInclusive": "17.0.11-alpha.2",
-      "maximumVersionExclusive": "18.0.0"
+      "minimumVersionInclusive": "18.0.0-alpha.1",
+      "maximumVersionExclusive": "19.0.0"
     }
   }
 }
@@ -285,7 +288,7 @@ Musoq.DataSources.MyPlugin-windows-x64.zip
    ```
 
 2. **Prepare the Inner Zip:**
-   - Remove host-owned assemblies (`Musoq.Schema.dll`, `Musoq.Plugins.dll`, `Musoq.Parser.dll`, `Musoq.Converter.dll`, `Musoq.Evaluator.dll`, and `Musoq.Targets.*.dll`) recursively from `./publish`, then fail if any remain before compression.
+   - Remove all host-owned assemblies listed above from every subdirectory of `./publish`. Fail packaging if any remain.
    - Inspect the entry-point PE assembly references and fail on direct references to Parser, Converter, Evaluator, CommandLine, or Targets host assemblies, regardless of whether those files are present.
    - Generate `MusoqPluginCompatibility.json` from evaluated MSBuild data.
    - Verify the main plugin XML documentation file exists in `./publish`.

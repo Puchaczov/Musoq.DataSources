@@ -252,6 +252,33 @@ Preserve injected-source identity and explicit outer-join/APPLY presence. Null e
 
 Provider resource ownership remains with the provider: release streams, responses, readers and other resources acquired by the producer with `using` or `finally`, on success, failure and cancellation. Do not dispose a shared client owned by the host or caller. Enumerator disposal requests cooperative producer shutdown and waits for a bounded interval; it does not guarantee that uncooperative I/O has stopped or cleanup has finished before disposal returns. Keep I/O cancellable and release resources in the producer scope.
 
+### Core 18 execution and planning
+
+For host upgrades and saved queries, follow the [Core 18 migration guide](MIGRATION.md).
+
+* Implement `IAsyncRowSource<T>` for asynchronous producers. Give each reader
+  its own session. Link reader and query cancellation, await bounded writes,
+  and release resources even when enumeration stops after the first chunk.
+* Advertise `GuaranteedOrder` only for keys in the delivered stream. Set
+  `GuaranteedOrderIsUnique` only if ties are impossible. Range values,
+  interval timestamps and flat-file line numbers are ascending and unique.
+  The diagnostic retention path orders by runtime and depth and permits ties.
+  Keep an explicit SQL `order by` whenever callers depend on output order.
+* Match `Replayability` on the source plan and execution plan. Supply an
+  `EnumerationReuseKey` only when equivalent reads produce the same rows
+  without additional effects. Include every input affecting the stream.
+  Fixed ranges and fully specified round-trip time intervals can qualify.
+  Mutable files, live services and model requests require independent reads.
+  Core 18 alpha 1 restricts some subquery reductions to argument-free scans.
+* Use `ICompilationDependencyProvider` only when the identity covers all
+  binding and planning inputs. Change its revision when the contract changes.
+  Return no identity for unknown or dynamic shapes. A cached plan must bind
+  the current provider and open fresh execution resources.
+* Compare optimized SQL with engine-side evaluation. Check duplicates, null
+  extension, unsupported expressions, empty results, partial reads and
+  cancellation. Apply skip and take only after all required filters and order
+  constraints have been satisfied.
+
 ## Discovery, XML metadata and registration
 
 The entrypoint assembly declares `[assembly: PluginSchemas("invoice")]`. Keep the PluginSchemas registration lowercase and identical to the schema name passed to SchemaBase. The host discovers schemas through that registration. Do not assume an arbitrary schema-provider factory name is a universal loader contract. The executable provider below is used by production compilation tests.
@@ -266,7 +293,13 @@ Declare settings through `DescribeSourceRuntimeSettings` returning `SourceRuntim
 
 Execute representative SQL and check column names, types, nullability, row count, and values. Compare unordered results as multisets.
 
-Dispose compiled queries, result tables and source enumerators. Use exact `row.GetValue<T>(columnIndex)`, including nullable types. Native rows also implement `Count` and `VisitColumns<TVisitor>(ref visitor)` where the visitor implements `IColumnValueVisitor`; serializers visit concrete values. No object cell indexer exists. Known DTO/tuple output uses `CompileForTypedExecution<TOutput>`; runtime-shaped output uses column visitation. Test-only heterogeneous assertion visitors are not production adapters.
+Keep the compiled query alive while reading. Consume each result stream once.
+Read `Columns` from the stream and access exact values with `row.GetValue<T>(columnIndex)`,
+including nullable types. For a runtime-shaped projection use
+`VisitColumns<TVisitor>(ref visitor)` with `IColumnValueVisitor`. For a known
+DTO or tuple use `CompileForTypedExecution<TOutput>`. Dispose the enumerator
+when stopping early. Test failures that occur during enumeration as well as
+failures raised when opening the query.
 
 Negative cases submit actual SQL through `CompileWithDiagnostics` and assert the responsible diagnostic/reason. MQ3071 covers invalid source contracts; MQ3088 covers unsupported generated generic constraints. Exercise null/empty inputs, custom kernels, inheritance/discovery, structured shapes, overflow, frame resets and permission intersections. Use deterministic synchronization for concurrent cases and independent expected values. Snapshots/IL/allocation checks supplement executed SQL.
 
@@ -274,7 +307,11 @@ Test production SQL `desc invoice`, `desc invoice.rows` and `desc invoice.rows('
 
 ## Packaging and compatibility
 
-Use matching host ABI package references to Musoq.Schema and Musoq.Plugins only in the entrypoint project. Exclude their runtime assets; do not bundle host-owned Parser/Converter/Evaluator/Targets assemblies or reference them directly. Test projects may reference Converter/Evaluator. Follow the .NET ZIP specification for outer metadata, inner Plugin.zip, licenses, RID artifacts and generated compatibility manifests.
+Reference only `Musoq.Schema` and `Musoq.Plugins` from the entry point and exclude
+their runtime assets. Keep host-owned assemblies out of the plugin. Test projects
+can reference Converter, Evaluator and Abstractions. Follow the
+[.NET ZIP specification](MusoqDotnetPluginsZipSpecification.md) for metadata,
+licenses, platform archives and compatibility manifests.
 
 Install the package in an isolated instance of the intended host and verify a representative query. Use the declared compatibility range when selecting the host.
 
