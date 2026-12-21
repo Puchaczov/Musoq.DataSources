@@ -232,6 +232,8 @@ public sealed class SeparatedValuesQueryRowSemanticTests
                 new CsvSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
             var exception = Assert.Throws<QueryExecutionException>(() => compiled.Run().First());
+            Assert.AreEqual(DiagnosticCode.MQ7014_MalformedRuntimeInput, exception.Envelope!.Code);
+            Assert.AreEqual(DiagnosticSourceKind.DataSource, exception.Envelope.SourceKind);
             StringAssert.Contains(exception.ToString(), "row 1");
             StringAssert.Contains(exception.ToString(), "<malformed UTF-8 field>");
         }

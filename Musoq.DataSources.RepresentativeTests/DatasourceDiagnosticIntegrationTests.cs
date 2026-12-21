@@ -31,6 +31,8 @@ public sealed class DatasourceDiagnosticIntegrationTests
         var path = MissingPath();
         var envelope = Failure(string.Format(global::System.Globalization.CultureInfo.InvariantCulture, source, Escape(path)));
         Assert.AreEqual(DiagnosticCode.MQ7020_ReportedDataSourceFailure, envelope.Code);
+        Assert.AreEqual(DiagnosticPhase.DataSource, envelope.Phase);
+        Assert.AreEqual(DiagnosticSourceKind.DataSource, envelope.SourceKind);
         Assert.AreEqual(providerCode, envelope.Arguments["providerCode"]);
         Assert.AreEqual("ResourceNotFound", envelope.Arguments["failureKind"]);
         Assert.IsTrue(envelope.Arguments.ContainsKey("sourceContextId"));
@@ -61,13 +63,17 @@ public sealed class DatasourceDiagnosticIntegrationTests
     {
         var warnings = new DataSourceWarningCollector();
         using var compiled = Compile($"select * from flat.file('{Escape(MissingPath())}') f" + (usePattern ? " where f.Line rlike '^text'" : ""));
-        var result = compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings }).ToList();
-        Assert.AreEqual(0, result.Count);
+        var result = compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = warnings });
+        Assert.AreEqual(0, warnings.Snapshot().Count);
+        Assert.AreEqual(0, result.Count());
         var warning = warnings.Snapshot().Single();
         Assert.AreEqual(DiagnosticCode.MQ5027_ReportedDataSourceWarning, warning.Code);
         Assert.AreEqual("FLATFILE.Unavailable.Fallback", warning.Arguments["providerCode"]);
         StringAssert.Contains(warning.Message, "empty-result fallback");
-        Assert.AreEqual(0, new DataSourceWarningCollector().Snapshot().Count);
+        var second = new DataSourceWarningCollector();
+        Assert.AreEqual(0, compiled.Run(new TypedQueryRunOptions { DataSourceWarnings = second }).Count());
+        Assert.AreEqual(warning.Code, second.Snapshot().Single().Code);
+        Assert.AreEqual(1, warnings.Snapshot().Count, "Re-execution must not append to the first collector.");
     }
 
     [TestMethod]
