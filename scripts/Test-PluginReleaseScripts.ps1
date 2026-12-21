@@ -259,7 +259,7 @@ function Test-LocalDatasourcePublisherContract {
     Assert-True ($selectedIds -contains "Musoq.DataSources.Git") "Multiple selections should resolve the Git datasource."
     Assert-True ($selectedIds -contains "Musoq.DataSources.Json") "Multiple selections should resolve the JSON datasource."
 
-    $tagSelection = & (Join-Path $PSScriptRoot "release/Resolve-BatchRelease.ps1") -Selection "10.0.16-Musoq.DataSources.Json" -Json | ConvertFrom-Json
+    $tagSelection = & (Join-Path $PSScriptRoot "release/Resolve-BatchRelease.ps1") -Selection "10.0.17-Musoq.DataSources.Json" -Json | ConvertFrom-Json
     Assert-Equal "Musoq.DataSources.Json" $tagSelection[0].packageId "Exact current release tags should resolve to the datasource package."
 }
 
@@ -539,23 +539,23 @@ function Test-RuntimeV2ReleaseTrain {
     Assert-Equal 17 $packages.Count "Runtime-v2 release train should contain all 17 datasource packages."
 
     $expectedVersions = @{
-        'Musoq.DataSources.Archives' = '6.0.17'
-        'Musoq.DataSources.CANBus' = '4.0.16'
-        'Musoq.DataSources.Docker' = '5.0.16'
-        'Musoq.DataSources.DotNetDiagnostics' = '0.1.0'
-        'Musoq.DataSources.FlatFile' = '8.0.16'
-        'Musoq.DataSources.Git' = '4.0.9'
-        'Musoq.DataSources.GitHub' = '2.0.16'
-        'Musoq.DataSources.Jira' = '2.0.16'
-        'Musoq.DataSources.Json' = '10.0.16'
-        'Musoq.DataSources.Ollama' = '5.0.16'
-        'Musoq.DataSources.OpenAI' = '6.0.16'
-        'Musoq.DataSources.Os' = '9.0.16'
-        'Musoq.DataSources.Roslyn' = '3.0.17'
-        'Musoq.DataSources.Search' = '2.0.1'
-        'Musoq.DataSources.SeparatedValues' = '11.0.13'
-        'Musoq.DataSources.System' = '8.0.16'
-        'Musoq.DataSources.Time' = '8.0.16'
+        'Musoq.DataSources.Archives' = '6.0.18'
+        'Musoq.DataSources.CANBus' = '4.0.17'
+        'Musoq.DataSources.Docker' = '5.0.17'
+        'Musoq.DataSources.DotNetDiagnostics' = '0.1.1'
+        'Musoq.DataSources.FlatFile' = '8.0.17'
+        'Musoq.DataSources.Git' = '4.0.10'
+        'Musoq.DataSources.GitHub' = '2.0.17'
+        'Musoq.DataSources.Jira' = '2.0.17'
+        'Musoq.DataSources.Json' = '10.0.17'
+        'Musoq.DataSources.Ollama' = '5.0.17'
+        'Musoq.DataSources.OpenAI' = '6.0.17'
+        'Musoq.DataSources.Os' = '9.0.17'
+        'Musoq.DataSources.Roslyn' = '3.0.18'
+        'Musoq.DataSources.Search' = '2.0.2'
+        'Musoq.DataSources.SeparatedValues' = '11.0.14'
+        'Musoq.DataSources.System' = '8.0.17'
+        'Musoq.DataSources.Time' = '8.0.17'
     }
 
     foreach ($package in $packages) {
@@ -569,12 +569,12 @@ function Test-RuntimeV2ReleaseTrain {
 
     $roslyn = @($packages | Where-Object { $_.packageId -eq 'Musoq.DataSources.Roslyn' })
     Assert-Equal 1 $roslyn.Count "Runtime-v2 release train should contain exactly one Roslyn package."
-    Assert-Equal "3.0.17" ([string]$roslyn[0].version) "Roslyn should use its stable release version."
+    Assert-Equal "3.0.18" ([string]$roslyn[0].version) "Roslyn should use its stable release version."
 
     $search = @($packages | Where-Object { $_.packageId -eq 'Musoq.DataSources.Search' })
     Assert-Equal 1 $search.Count "Runtime-v2 release train should contain exactly one Search package."
     Assert-Equal "search" ([string]$search[0].slug) "Search should use the canonical release slug."
-    Assert-Equal "2.0.1" ([string]$search[0].version) "Search should use its stable release version."
+    Assert-Equal "2.0.2" ([string]$search[0].version) "Search should use its stable release version."
     Assert-Equal "Musoq.DataSources.Search/Musoq.DataSources.Search.csproj" ([string]$search[0].projectPath) "Search should point at the production project."
 
     $excludedProjects = @($packages | Where-Object {

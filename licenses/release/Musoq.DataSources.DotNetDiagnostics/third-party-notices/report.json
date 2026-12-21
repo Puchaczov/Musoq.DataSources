@@ -166,7 +166,7 @@
   },
   {
     "PackageId": "Musoq.DataSources.DotNetDiagnostics",
-    "PackageVersion": "0.1.0",
+    "PackageVersion": "0.1.1",
     "License": "MIT"
   }
 ]

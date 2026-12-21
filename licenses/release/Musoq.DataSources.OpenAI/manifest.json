@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.OpenAI",
   "slug": "openai",
-  "version": "6.0.16",
+  "version": "6.0.17",
   "projectPath": "Musoq.DataSources.OpenAI/Musoq.DataSources.OpenAI.csproj",
   "entryProject": "Musoq.DataSources.OpenAI/Musoq.DataSources.OpenAI.csproj",
   "ownPackageId": "Musoq.DataSources.OpenAI",
@@ -65,11 +65,11 @@
     },
     {
       "path": "Musoq.DataSources.OpenAI/Musoq.DataSources.OpenAI.csproj",
-      "sha256": "84faf93060db9f765005fc4611a4734c41205c522260d0e50e234aa6292b3b5a"
+      "sha256": "f1ad8f9a691ce5c41572d905232b2bb0fb45bbc651027bb3e75199efb1d75796"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "1e187b165163051f48777cca27e417f84be809072c24d2832fa1d60440af316e"
+      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
     }
   ],
   "packageGraph": [
@@ -213,7 +213,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 1663,
-      "sha256": "112275db61bb91096e3460de85f88da1483a6836a3aefa2d2342c83c212e3ac4"
+      "sha256": "fad230552c98b2e13ae413b2563c952b920e1534a7be9b1b127c034725d985f1"
     },
     {
       "path": "third-party-notices/SharpToken/license.txt",

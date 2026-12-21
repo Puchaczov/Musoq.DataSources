@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.FlatFile",
   "slug": "flatfile",
-  "version": "8.0.16",
+  "version": "8.0.17",
   "projectPath": "Musoq.DataSources.FlatFile/Musoq.DataSources.FlatFile.csproj",
   "entryProject": "Musoq.DataSources.FlatFile/Musoq.DataSources.FlatFile.csproj",
   "ownPackageId": "Musoq.DataSources.FlatFile",
@@ -61,11 +61,11 @@
     },
     {
       "path": "Musoq.DataSources.FlatFile/Musoq.DataSources.FlatFile.csproj",
-      "sha256": "b50de757e73c4d6086430fc0b94ee70af434a1b042919a7befc12db88643fb5f"
+      "sha256": "517fba06daeabee66cf25ef640a531eebc288c7699028211f9536cd4242ab93e"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "1e187b165163051f48777cca27e417f84be809072c24d2832fa1d60440af316e"
+      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
     }
   ],
   "packageGraph": [
@@ -184,7 +184,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 1285,
-      "sha256": "5713fe800bdaa0d6cded1da096d183cdbab9901a768c4d96cfc4a540b5bf8108"
+      "sha256": "df3be54ce4497a3a079b668c3fb0fa64b150b666db3b82a421ea7da9985724c0"
     },
     {
       "path": "third-party-notices/System.IO.Hashing/license.txt",

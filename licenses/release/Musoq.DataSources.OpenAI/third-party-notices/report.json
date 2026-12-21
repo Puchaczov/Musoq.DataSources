@@ -76,7 +76,7 @@
   },
   {
     "PackageId": "Musoq.DataSources.OpenAI",
-    "PackageVersion": "6.0.16",
+    "PackageVersion": "6.0.17",
     "License": "MIT"
   }
 ]

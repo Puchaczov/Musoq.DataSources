@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.CANBus",
   "slug": "canbus",
-  "version": "4.0.16",
+  "version": "4.0.17",
   "projectPath": "Musoq.DataSources.CANBus/Musoq.DataSources.CANBus.csproj",
   "entryProject": "Musoq.DataSources.CANBus/Musoq.DataSources.CANBus.csproj",
   "ownPackageId": "Musoq.DataSources.CANBus",
@@ -65,11 +65,11 @@
     },
     {
       "path": "Musoq.DataSources.CANBus/Musoq.DataSources.CANBus.csproj",
-      "sha256": "7238a5246364ddfafa51aecb28e0a7542d223d22d57a7f2f397ae04899817389"
+      "sha256": "899402253de00d6faf1373599b7d502e4915aef2b2bafc3040cf6d274cf92435"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "1e187b165163051f48777cca27e417f84be809072c24d2832fa1d60440af316e"
+      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
     }
   ],
   "packageGraph": [
@@ -278,7 +278,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 2489,
-      "sha256": "22ce55bad20e82d8882d1f220f25a15965349f209d5d8d4554daed361ca24fe2"
+      "sha256": "4009ea42acce22489dc908261f34c1a6c390e5c97bcd5d39d898f81517cca838"
     },
     {
       "path": "third-party-notices/System.CodeDom/license.txt",

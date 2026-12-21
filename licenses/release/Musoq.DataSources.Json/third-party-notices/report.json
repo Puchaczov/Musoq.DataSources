@@ -56,7 +56,7 @@
   },
   {
     "PackageId": "Musoq.DataSources.Json",
-    "PackageVersion": "10.0.16",
+    "PackageVersion": "10.0.17",
     "License": "MIT"
   }
 ]

@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.SeparatedValues",
   "slug": "separatedvalues",
-  "version": "11.0.13",
+  "version": "11.0.14",
   "projectPath": "Musoq.DataSources.SeparatedValues/Musoq.DataSources.SeparatedValues.csproj",
   "entryProject": "Musoq.DataSources.SeparatedValues/Musoq.DataSources.SeparatedValues.csproj",
   "ownPackageId": "Musoq.DataSources.SeparatedValues",
@@ -61,11 +61,11 @@
     },
     {
       "path": "Musoq.DataSources.SeparatedValues/Musoq.DataSources.SeparatedValues.csproj",
-      "sha256": "71f6c8c2e18c8bec6e68769a0742fd64a39a3984c3b9f85f431d489845746b8d"
+      "sha256": "9d3e4ebfebed6275e4a22a7600bb090c2742b3936ce2c9a45bae4b432fd560cb"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "1e187b165163051f48777cca27e417f84be809072c24d2832fa1d60440af316e"
+      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
     }
   ],
   "packageGraph": [
@@ -184,7 +184,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 1293,
-      "sha256": "6624a086af5c5f2ea27334dc1216940a58d134e8b847d16d8fb46434d61a8c0f"
+      "sha256": "7ba5e2c78e24ee74dbc57d209cfbc939f8276848b047feba5026bb67e77cffd9"
     },
     {
       "path": "third-party-notices/System.IO.Hashing/license.txt",

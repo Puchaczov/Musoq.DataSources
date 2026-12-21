@@ -6,7 +6,7 @@ namespace Musoq.DataSources.DotNetDiagnostics.CommandLineArguments;
 
 public sealed class DiagnosticsModule : ICommandModule
 {
-    public CommandModuleDescriptor Descriptor { get; } = new("musoq.datasource.dotnet", "0.1.0");
+    public CommandModuleDescriptor Descriptor { get; } = new("musoq.datasource.dotnet", "0.1.1");
 
     private static async ValueTask<int> Handle(TextWriter error, Func<Task<int>> action)
     {

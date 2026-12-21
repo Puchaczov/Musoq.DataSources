@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.Json",
   "slug": "json",
-  "version": "10.0.16",
+  "version": "10.0.17",
   "projectPath": "Musoq.DataSources.Json/Musoq.DataSources.Json.csproj",
   "entryProject": "Musoq.DataSources.Json/Musoq.DataSources.Json.csproj",
   "ownPackageId": "Musoq.DataSources.Json",
@@ -61,11 +61,11 @@
     },
     {
       "path": "Musoq.DataSources.Json/Musoq.DataSources.Json.csproj",
-      "sha256": "cee614d21917e8d77c762434e4451f9f609e86a512aafc26f8ca117346943b02"
+      "sha256": "43cd0b7e47434fd19c88aa51a64fa46c97a6cbd98f29f32a2f5ed3f0f7b5ddd0"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "1e187b165163051f48777cca27e417f84be809072c24d2832fa1d60440af316e"
+      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
     }
   ],
   "packageGraph": [
@@ -184,7 +184,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 1282,
-      "sha256": "8fbae749175fef49d4e7a341de52d40f24d668a88c64e83bfea0cf9efd690730"
+      "sha256": "515c631451c18644d655eda03a19c653438c962262691916f899dc5793e05f62"
     },
     {
       "path": "third-party-notices/System.IO.Hashing/license.txt",

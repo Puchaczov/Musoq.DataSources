@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.Time",
   "slug": "time",
-  "version": "8.0.16",
+  "version": "8.0.17",
   "projectPath": "Musoq.DataSources.Time/Musoq.DataSources.Time.csproj",
   "entryProject": "Musoq.DataSources.Time/Musoq.DataSources.Time.csproj",
   "ownPackageId": "Musoq.DataSources.Time",
@@ -61,11 +61,11 @@
     },
     {
       "path": "Musoq.DataSources.Time/Musoq.DataSources.Time.csproj",
-      "sha256": "6bbbcc45f6bfa3845ac2332a1915606272d9d0ae1a5cbd9cc3f79e698b0b598d"
+      "sha256": "e7770f3e9cc871671094fd66e6cbd22d2edc6c7613b7f3ff2b73cfee9b0b1b4b"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "1e187b165163051f48777cca27e417f84be809072c24d2832fa1d60440af316e"
+      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
     }
   ],
   "packageGraph": [
@@ -184,7 +184,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 1281,
-      "sha256": "c8d335858099198b881dc66c6fdde1353b562cda95377960fdfdeeaac50197a2"
+      "sha256": "dcf758660ec292397a52b40f9e192fcee7e10122759393fc9fbffec83a42b938"
     },
     {
       "path": "third-party-notices/System.IO.Hashing/license.txt",

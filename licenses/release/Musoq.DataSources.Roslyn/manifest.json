@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.Roslyn",
   "slug": "roslyn",
-  "version": "3.0.17",
+  "version": "3.0.18",
   "projectPath": "Musoq.DataSources.Roslyn/Musoq.DataSources.Roslyn.csproj",
   "entryProject": "Musoq.DataSources.Roslyn/Musoq.DataSources.Roslyn.csproj",
   "ownPackageId": "Musoq.DataSources.Roslyn",
@@ -65,11 +65,11 @@
     },
     {
       "path": "Musoq.DataSources.Roslyn/Musoq.DataSources.Roslyn.csproj",
-      "sha256": "eed39f11a9db54e8c3f76024d56b22d259ae75c18b85df5db1d2039b3a16e9ea"
+      "sha256": "1d199e92d280a19677d1394a2de2dac53c04c4f5ef7fc4ee73844db2beaa3829"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "1e187b165163051f48777cca27e417f84be809072c24d2832fa1d60440af316e"
+      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
     }
   ],
   "packageGraph": [
@@ -438,7 +438,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 4521,
-      "sha256": "7fc70e07b34da63486eebdf86c62539aaf5b525c83aacb2e7ad3083227230ff0"
+      "sha256": "ee3c7e7c9c3bcca8ded57733a2125b1fdf53272c4b802b79aad7be4766e44322"
     },
     {
       "path": "third-party-notices/System.Composition.AttributedModel/license.txt",

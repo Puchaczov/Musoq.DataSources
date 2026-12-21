@@ -71,7 +71,7 @@
   },
   {
     "PackageId": "Musoq.DataSources.Jira",
-    "PackageVersion": "2.0.16",
+    "PackageVersion": "2.0.17",
     "License": "MIT"
   }
 ]

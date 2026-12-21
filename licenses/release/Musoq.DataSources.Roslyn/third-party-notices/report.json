@@ -196,7 +196,7 @@
   },
   {
     "PackageId": "Musoq.DataSources.Roslyn",
-    "PackageVersion": "3.0.17",
+    "PackageVersion": "3.0.18",
     "License": "MIT"
   }
 ]

@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.Docker",
   "slug": "docker",
-  "version": "5.0.16",
+  "version": "5.0.17",
   "projectPath": "Musoq.DataSources.Docker/Musoq.DataSources.Docker.csproj",
   "entryProject": "Musoq.DataSources.Docker/Musoq.DataSources.Docker.csproj",
   "ownPackageId": "Musoq.DataSources.Docker",
@@ -61,11 +61,11 @@
     },
     {
       "path": "Musoq.DataSources.Docker/Musoq.DataSources.Docker.csproj",
-      "sha256": "de3576297a54620d80238fa6424755b4d86a8292090722e5dd62165f8d7e0b71"
+      "sha256": "405ef2357a2a15d93cf8cffcfdce7225edda00d236bc9796120c36282c576f49"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "1e187b165163051f48777cca27e417f84be809072c24d2832fa1d60440af316e"
+      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
     }
   ],
   "packageGraph": [
@@ -204,7 +204,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 1479,
-      "sha256": "d552294854b27ac67089ded77c519a447dfcccfe800f2738ca53022efebb983c"
+      "sha256": "85a5bd417ec1e3779ea21b3713e9afef6c24ee2f56368badf1157552099090f2"
     },
     {
       "path": "third-party-notices/System.IO.Hashing/license.txt",

@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.Jira",
   "slug": "jira",
-  "version": "2.0.16",
+  "version": "2.0.17",
   "projectPath": "Musoq.DataSources.Jira/Musoq.DataSources.Jira.csproj",
   "entryProject": "Musoq.DataSources.Jira/Musoq.DataSources.Jira.csproj",
   "ownPackageId": "Musoq.DataSources.Jira",
@@ -65,11 +65,11 @@
     },
     {
       "path": "Musoq.DataSources.Jira/Musoq.DataSources.Jira.csproj",
-      "sha256": "968d09fd056fc6a997311e8c2fa3648adf50447575cdeaf45b9800255dce3744"
+      "sha256": "0ed84d58be501c89cfddec6da2d50eb755668ef1f07bd5d67ebbdfeb53ac3f46"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "1e187b165163051f48777cca27e417f84be809072c24d2832fa1d60440af316e"
+      "sha256": "79fb28d742d06fb12637cf7ec8b269a2a9ba9103b93cb03cf22ef90f01c8b5ce"
     }
   ],
   "packageGraph": [
@@ -213,7 +213,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 1585,
-      "sha256": "3d43ae1290656dba5157526e4cc3d9ba6b002898d8b68b6f2a36c327dc238159"
+      "sha256": "a4b8987e51ee1af3fbb96c61ca13f54e56f144e58bb0f5311cd096f6c29c002d"
     },
     {
       "path": "third-party-notices/RestSharp/license.txt",
