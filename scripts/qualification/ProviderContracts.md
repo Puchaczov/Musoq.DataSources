@@ -22,6 +22,52 @@ Use these checks alongside schema discovery, parameter binding, empty input, mul
 | system | dual, range | Unique ascending range, deterministic replay and plan reuse |
 | time | interval | Unique ascending interval, overflow and plan reuse |
 
-For a repeatable range sample, set `MUSOQ_MEASURE_RANGE=1` and run
-`dotnet test Musoq.DataSources.System.Tests -c Release --filter FullyQualifiedName~RangeCharacterization --logger "console;verbosity=detailed"`.
-The output records row count, pass, first-row and elapsed time in 100 ns ticks, and total process allocations in bytes. Zero first-row time indicates an empty result. Exclude warmup passes and compare isolated runs on the same machine.
+## Reproduce the range comparison
+
+Run from the checkout using PowerShell and unused output directories.
+
+```powershell
+$revisions = '25741af8','8f40e563','ed9b98c9'
+./scripts/qualification/Measure-Range.ps1 -Revision $revisions -OutputDirectory .artifacts/range-default
+./scripts/qualification/Measure-Range.ps1 -Revision $revisions -OutputDirectory .artifacts/range-settings -WithSettings
+```
+
+The script overlays the same test on each source archive, builds Release and rotates
+the execution order over three rounds. Each test verifies every value and count.
+Discard five warmups per round and take the median of 30 retained passes per case.
+`samples.csv` records time to first row, complete enumeration and a separate
+recompile in 100 ns ticks. First-row time is undefined for empty results.
+Allocation covers the whole process during enumeration. Peak working set is
+cumulative for the test process and cannot be attributed to an individual query.
+Keep the machine idle during collection. Recompile timings include creating a new
+provider and assembly name. The custom settings resolver makes the default
+compilation reuse path ineligible.
+
+## Local comparison
+
+Windows x64, .NET SDK 10.0.405, input of 100,000 integers. Times are microseconds,
+allocations are bytes. Columns compare Core 17, the Core 18 port before the planner
+changes and the optimized Core 18 providers, in that order.
+
+| Settings | Result | First row | Total | Allocated | Recompile |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Default | Upper half | 3264 / 2913 / 285 | 3520 / 4424 / 926 | 5471016 / 4421688 / 3220712 | 1280 / 1248 / 122 |
+| Default | Ordered take 16 | 230 / 210 / 234 | 232 / 213 / 236 | 13200 / 12008 / 12008 | 1074 / 877 / 92 |
+| Default | Empty | — | 1700 / 2191 / 258 | 2412752 / 2411880 / 11880 | 15874 / 15758 / 90 |
+| Resolver | Upper half | 2762 / 1414 / 468 | 3046 / 2586 / 1422 | 5471088 / 4421992 / 3221096 | 43883 / 49709 / 52083 |
+| Resolver | Ordered take 16 | 347 / 309 / 318 | 349 / 314 / 326 | 13504 / 12312 / 12312 | 40793 / 48506 / 46626 |
+| Resolver | Empty | — | 1215 / 1385 / 386 | 2413056 / 2412184 / 12184 | 45045 / 56344 / 54211 |
+
+Default median process peaks for the last case were 240, 202 and 192 MiB.
+The ordered 16-row slice has no clear time improvement. Its per-round medians
+overlap and it allocates the same amount as the initial port. Recompilation
+with a custom resolver costs more on both Core 18 builds than on Core 17.
+Do not bypass settings to obtain a cache hit. Separate first compilation from
+repeated execution when investigating this cost.
+
+Use the full signed-range seek tests to detect scanning regressions and the
+window test to verify streaming across chunk boundaries. Enumeration reuse
+is demonstrated with an argument-free adapter (one open versus eight).
+Core alpha 1 limits this optimization to eligible parameterless scans.
+Use mock request counts and cancellation tests for remote providers. These
+measurements support claims about the range queries only.
