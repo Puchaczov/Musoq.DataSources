@@ -25,6 +25,7 @@ internal class ContainersSource(IDockerApi api, SourceExecutionContext execution
 
         executionContext.ReportDataSourceBegin(ContainersSourceName);
 
+        long emitted = 0;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -34,19 +35,18 @@ internal class ContainersSource(IDockerApi api, SourceExecutionContext execution
             var rows = containers
                 .Where(value => { cancellationToken.ThrowIfCancellationRequested(); return native?.Matches(value, DockerNativePatterns.Container) != false; })
                 .Select(value => { var row = new ContainerEntity(value); native?.Constructed(); return row; })
-                .Where(entity => DockerSourcePlanner.Matches(executionContext.Plan.AcceptedPredicate, entity))
-                .ToList();
+                .Where(entity => DockerSourcePlanner.Matches(executionContext.Plan.AcceptedPredicate, entity));
 
-            executionContext.ReportDataSourceRowsKnown(ContainersSourceName, rows.Count);
             foreach (var chunk in rows.Chunk(RowChunking.DefaultChunkSize))
+            {
                 await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
-
-            executionContext.ReportDataSourceEnd(ContainersSourceName, rows.Count);
+                emitted += chunk.Length;
+            }
+            executionContext.ReportDataSourceRowsKnown(ContainersSourceName, emitted);
         }
-        catch
+        finally
         {
-            executionContext.ReportDataSourceEnd(ContainersSourceName, 0);
-            throw;
+            executionContext.ReportDataSourceEnd(ContainersSourceName, emitted);
         }
     }
 }

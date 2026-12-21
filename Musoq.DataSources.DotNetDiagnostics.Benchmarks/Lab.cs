@@ -289,14 +289,12 @@ internal static class Lab
                 usePrimitiveTypeValidation: true
             )
         );
-        var rows = query.Run().ToList();
         // Lab recipes return one numeric observation per row. Keep multiplicity
         // and compare the entire sorted result before aggregating regression scores.
-        return Enumerable
-            .Range(0, rows.Count)
-            .Select(i =>
+        return query.Run()
+            .Select(row =>
                 Convert.ToDouble(
-                    rows[i].ReadValue(0) ?? throw new InvalidDataException("Missing observation")
+                    row.ReadValue(0) ?? throw new InvalidDataException("Missing observation")
                 )
             )
             .Order()

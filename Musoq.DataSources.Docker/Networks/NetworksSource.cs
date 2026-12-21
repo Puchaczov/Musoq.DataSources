@@ -25,6 +25,7 @@ internal class NetworksSource(IDockerApi api, SourceExecutionContext executionCo
 
         executionContext.ReportDataSourceBegin(NetworksSourceName);
 
+        long emitted = 0;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -34,19 +35,18 @@ internal class NetworksSource(IDockerApi api, SourceExecutionContext executionCo
             var rows = networks
                 .Where(value => { cancellationToken.ThrowIfCancellationRequested(); return native?.Matches(value, DockerNativePatterns.Network) != false; })
                 .Select(value => { var row = new NetworkEntity(value); native?.Constructed(); return row; })
-                .Where(entity => DockerSourcePlanner.Matches(executionContext.Plan.AcceptedPredicate, entity))
-                .ToList();
+                .Where(entity => DockerSourcePlanner.Matches(executionContext.Plan.AcceptedPredicate, entity));
 
-            executionContext.ReportDataSourceRowsKnown(NetworksSourceName, rows.Count);
             foreach (var chunk in rows.Chunk(RowChunking.DefaultChunkSize))
+            {
                 await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
-
-            executionContext.ReportDataSourceEnd(NetworksSourceName, rows.Count);
+                emitted += chunk.Length;
+            }
+            executionContext.ReportDataSourceRowsKnown(NetworksSourceName, emitted);
         }
-        catch
+        finally
         {
-            executionContext.ReportDataSourceEnd(NetworksSourceName, 0);
-            throw;
+            executionContext.ReportDataSourceEnd(NetworksSourceName, emitted);
         }
     }
 }

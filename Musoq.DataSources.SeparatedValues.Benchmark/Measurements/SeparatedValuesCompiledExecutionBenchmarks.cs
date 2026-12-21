@@ -63,22 +63,16 @@ public class SeparatedValuesCompiledExecutionBenchmarks
             queryText,
             $"SeparatedValuesBenchmark_{QueryShape}_{Guid.NewGuid():N}",
             new SeparatedValuesBenchmarkSchemaProvider(),
-            EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
+            EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables(), directConsumption: true);
 
         _ = RunCompiledQuery();
     }
 
     [Benchmark]
-    public long RunCompiledQuery()
-    {
-        var table = _query.Run().ToList();
-        long checksum = table.Count;
+    public long RunCompiledQuery() => ShapeChecksum.Consume(_query);
 
-        foreach (var row in table)
-            checksum = unchecked(checksum * 31 + row.Count);
-
-        return checksum;
-    }
+    [GlobalCleanup]
+    public void Cleanup() => _query.Dispose();
 
     private static string QueryPath(string path)
     {

@@ -28,7 +28,8 @@ public static class InstanceCreatorHelpers
         string assemblyName,
         ISchemaProvider schemaProvider,
         IReadOnlyDictionary<uint, IReadOnlyDictionary<string, string>> environmentVariables,
-        ILoggerResolver loggerResolver = null)
+        ILoggerResolver loggerResolver = null,
+        bool directConsumption = false)
     {
         loggerResolver ??= DefaultLoggerResolver;
 
@@ -42,7 +43,7 @@ public static class InstanceCreatorHelpers
             assemblyName,
             schemaProvider,
             loggerResolver,
-            compilationOptions);
+            directConsumption ? compilationOptions.WithDirectConsumption() : compilationOptions);
     }
 
     private sealed class EnvironmentVariablesRuntimeSettingsResolver(

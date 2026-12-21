@@ -25,6 +25,7 @@ internal class ImagesSource(IDockerApi api, SourceExecutionContext executionCont
 
         executionContext.ReportDataSourceBegin(ImagesSourceName);
 
+        long emitted = 0;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -34,19 +35,18 @@ internal class ImagesSource(IDockerApi api, SourceExecutionContext executionCont
             var rows = images
                 .Where(value => { cancellationToken.ThrowIfCancellationRequested(); return native?.Matches(value, DockerNativePatterns.Image) != false; })
                 .Select(value => { var row = new ImageEntity(value); native?.Constructed(); return row; })
-                .Where(entity => DockerSourcePlanner.Matches(executionContext.Plan.AcceptedPredicate, entity))
-                .ToList();
+                .Where(entity => DockerSourcePlanner.Matches(executionContext.Plan.AcceptedPredicate, entity));
 
-            executionContext.ReportDataSourceRowsKnown(ImagesSourceName, rows.Count);
             foreach (var chunk in rows.Chunk(RowChunking.DefaultChunkSize))
+            {
                 await WriteChunkAsync(writer, chunk).ConfigureAwait(false);
-
-            executionContext.ReportDataSourceEnd(ImagesSourceName, rows.Count);
+                emitted += chunk.Length;
+            }
+            executionContext.ReportDataSourceRowsKnown(ImagesSourceName, emitted);
         }
-        catch
+        finally
         {
-            executionContext.ReportDataSourceEnd(ImagesSourceName, 0);
-            throw;
+            executionContext.ReportDataSourceEnd(ImagesSourceName, emitted);
         }
     }
 }

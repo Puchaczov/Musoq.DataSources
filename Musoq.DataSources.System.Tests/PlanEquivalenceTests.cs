@@ -49,6 +49,20 @@ public sealed class PlanEquivalenceTests
         Assert.AreEqual(8200L, i);
     }
 
+    [DataTestMethod]
+    [DataRow(0)]
+    [DataRow(10000)]
+    public void DirectConsumption_PreservesTheSeededShapeChecksum(int count)
+    {
+        using var compiled = InstanceCreatorHelpers.CompileForExecution(
+            $"select Value, Value + 1 as NextValue from system.range({count}l)", Guid.NewGuid().ToString(),
+            new SystemSchemaProvider(), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables(),
+            directConsumption: true);
+        long expected = count;
+        foreach (var row in compiled.Run()) expected = unchecked(expected * 31 + row.Count);
+        Assert.AreEqual(expected, ShapeChecksum.Consume(compiled));
+    }
+
     private sealed class Provider(bool optimize) : ISchemaProvider
     {
         public ISchema GetSchema(string schema) => optimize ? new SystemSchema() : new ResidualSchema();

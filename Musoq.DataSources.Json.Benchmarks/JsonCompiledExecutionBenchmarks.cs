@@ -88,7 +88,7 @@ public class JsonCompiledExecutionBenchmarks
             queryText,
             $"JsonBenchmark_{QueryShape}_{Guid.NewGuid():N}",
             new JsonBenchmarkSchemaProvider(TypedSource),
-            EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
+            EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables(), directConsumption: true);
 
         CompilationMilliseconds = compilationTimer.Elapsed.TotalMilliseconds;
         CompilationAllocatedBytes = GC.GetTotalAllocatedBytes(true) - beforeCompilation;
@@ -96,20 +96,10 @@ public class JsonCompiledExecutionBenchmarks
     }
 
     [Benchmark]
-    public long RunCompiledQuery()
-    {
-        var table = _query.Run().ToList();
-        long checksum = table.Count;
+    public long RunCompiledQuery() => ShapeChecksum.Consume(_query);
 
-        foreach (var row in table)
-        {
-            var visitor = new ConsumptionVisitor();
-            row.VisitColumns(ref visitor);
-            checksum = unchecked(checksum * 31 + visitor.Count);
-        }
-
-        return checksum;
-    }
+    [GlobalCleanup]
+    public void Cleanup() => _query.Dispose();
 
     private static string QueryPath(string path)
     {
@@ -130,13 +120,6 @@ public class JsonCompiledExecutionBenchmarks
     {
         public ILogger ResolveLogger() => NullLogger.Instance;
         public ILogger<T> ResolveLogger<T>() => NullLogger<T>.Instance;
-    }
-
-    private struct ConsumptionVisitor : IColumnValueVisitor
-    {
-        public int Count;
-
-        public void Visit<T>(int columnIndex, in T value) => Count++;
     }
 
     private sealed class JsonBenchmarkSchemaProvider(bool typedSource) : ISchemaProvider
