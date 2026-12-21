@@ -26,7 +26,9 @@ internal sealed class ProviderDiagnostics(
     }
 
     internal RowSource<T> Wrap<T>(RowSource<T> source, CancellationToken cancellationToken)
-        => new ProviderRowSource<T>(source, this, cancellationToken);
+        => source is IAsyncRowSource<T> asyncSource
+            ? new AsyncProviderRowSource<T>(source, asyncSource, this, cancellationToken)
+            : new ProviderRowSource<T>(source, this, cancellationToken);
 
     internal bool TryMap(Exception error, CancellationToken cancellationToken, out DataSourceException failure)
     {

@@ -8,7 +8,7 @@ using Musoq.Schema.DataSources;
 
 namespace Musoq.DataSources.Common;
 
-internal sealed class ProviderRowSource<T>(RowSource<T> source, ProviderDiagnostics diagnostics,
+internal class ProviderRowSource<T>(RowSource<T> source, ProviderDiagnostics diagnostics,
     CancellationToken cancellationToken) : RowSource<T>
 {
     public override IEnumerable<IReadOnlyList<T>> Chunks
@@ -58,6 +58,49 @@ internal sealed class ProviderRowSource<T>(RowSource<T> source, ProviderDiagnost
         {
             try { chunks.Dispose(); }
             catch (Exception error) when (diagnostics.TryMap(error, cancellationToken, out var failure)) { throw failure; }
+        }
+    }
+}
+
+internal sealed class AsyncProviderRowSource<T>(RowSource<T> source, IAsyncRowSource<T> asyncSource,
+    ProviderDiagnostics diagnostics, CancellationToken queryToken)
+    : ProviderRowSource<T>(source, diagnostics, queryToken), IAsyncRowSource<T>
+{
+    public IAsyncEnumerable<IReadOnlyList<T>> ChunksAsync => ReadAsync();
+
+    private async IAsyncEnumerable<IReadOnlyList<T>> ReadAsync(
+        [global::System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken readerToken = default)
+    {
+        using var session = CancellationTokenSource.CreateLinkedTokenSource(queryToken, readerToken);
+        var token = session.Token;
+        token.ThrowIfCancellationRequested();
+        var reader = diagnostics.Run(() => asyncSource.ChunksAsync.GetAsyncEnumerator(token), token);
+        var failed = false;
+        try
+        {
+            while (true)
+            {
+                IReadOnlyList<T> chunk;
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!await reader.MoveNextAsync().ConfigureAwait(false)) break;
+                    chunk = reader.Current;
+                }
+                catch (Exception error)
+                {
+                    failed = true;
+                    if (diagnostics.TryMap(error, token, out var failure)) throw failure;
+                    throw;
+                }
+                yield return chunk;
+            }
+        }
+        finally
+        {
+            try { await reader.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception) when (failed) { /* Preserve the original read error. */ }
+            catch (Exception error) when (diagnostics.TryMap(error, token, out var failure)) { throw failure; }
         }
     }
 }

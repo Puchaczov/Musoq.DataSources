@@ -114,6 +114,40 @@ public sealed class ProviderDiagnosticsTests
         Assert.AreEqual("TEST.WARNING", warnings.Snapshot().Single().Arguments["providerCode"]);
     }
 
+    [TestMethod]
+    public async Task AsyncGuard_PreservesCapabilitiesAndMapsDeferredReadErrors()
+    {
+        var reports = new ProviderDiagnostics("TEST", fileSystem: true);
+        Assert.IsFalse(reports.Wrap(new TestSource([]), default) is IAsyncRowSource<int>);
+        var source = new AsyncTestSource();
+        var guarded = (IAsyncRowSource<int>)reports.Wrap(source, default);
+        await using var reader = guarded.ChunksAsync.GetAsyncEnumerator();
+        Assert.IsTrue(await reader.MoveNextAsync());
+        Assert.AreSame(source.Chunk, reader.Current);
+        var failure = await Assert.ThrowsExceptionAsync<DataSourceException>(() => reader.MoveNextAsync().AsTask());
+        Assert.AreEqual(DataSourceFailureKind.ResourceNotFound, failure.Report.FailureKind);
+        Assert.IsTrue(source.Closed);
+    }
+
+    private sealed class AsyncTestSource : RowSource<int>, IAsyncRowSource<int>
+    {
+        public readonly int[] Chunk = [42];
+        public bool Closed { get; private set; }
+        public override IEnumerable<IReadOnlyList<int>> Chunks => throw new AssertFailedException();
+        public IAsyncEnumerable<IReadOnlyList<int>> ChunksAsync => Read();
+
+        private async IAsyncEnumerable<IReadOnlyList<int>> Read()
+        {
+            try
+            {
+                yield return Chunk;
+                await Task.Yield();
+                throw new FileNotFoundException();
+            }
+            finally { Closed = true; }
+        }
+    }
+
     public enum FailureStage { GetEnumerator, MoveNext, Current, Dispose }
 
     private sealed class TestSource(IEnumerable<IReadOnlyList<int>> chunks) : RowSource<int>
