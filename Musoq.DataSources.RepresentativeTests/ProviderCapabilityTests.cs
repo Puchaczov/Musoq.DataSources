@@ -79,7 +79,7 @@ public sealed partial class ConcreteDatasourceConformanceTests
             ("dotnet", _) => ("C fields | N | C fields | N | N | C clean | N | ? | N", "Index"),
             ("search", "audit") => ("C fields | N | N | N | N | C clean | N | ? | N", "Search"),
             ("search", _) => ("C fields | N | C fields | N | N | C clean | N | ? | N", "Search"),
-            ("separatedvalues", _) => ("C layout | C layout | C typed | N | N | C clean | C complete | ? | N", "CSV"),
+            ("separatedvalues", _) => ("C layout | C layout | C typed + int probe | N | N | C clean | C complete | ? | N", "CSV"),
             ("json", _) => ("C layout | C layout | C typed | N | N | C clean | C discovery | ? | N", "JSON"),
             ("openai" or "ollama", _) => ("? | ? | ? | N | N | ? | ? | ? | N", "Volatile"),
             _ => ("? | ? | ? | ? | ? | ? | N | ? | N", "Inventory")

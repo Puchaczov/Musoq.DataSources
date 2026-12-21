@@ -40,8 +40,13 @@ internal static class SeparatedValuesSourcePlanner
         properties[SeparatedValuesPlanning.LayoutPropertyName] = layout;
         properties[SeparatedValuesSourceContract.PropertyName] = contract;
 
+        var probeColumn = request.Predicate is null && request.Skip is null && request.Take is null &&
+                          request.RequestedComputedProjections is not { Count: > 0 }
+            ? ProbeColumn(contract, requiredColumns)
+            : null;
         return new SourcePlanResult
         {
+            Int32ProbeFilterColumn = probeColumn,
             ExecutionPlan = new SourceExecutionPlan
             {
                 Identity = request.Identity,
@@ -71,6 +76,23 @@ internal static class SeparatedValuesSourcePlanner
             Diagnostics = contract.Diagnostics,
             ContractDiagnostics = []
         };
+    }
+
+    // Only the key can fail conversion. Skipping another declared conversion could hide an input error.
+    internal static string ProbeColumn(SeparatedValuesSourceContract contract, IReadOnlyList<SourceColumnRef> columns)
+    {
+        if (contract.Mode != SeparatedValuesSchemaResolutionMode.Declared || columns.Count < 2) return null;
+        string key = null;
+        foreach (var reference in columns)
+        {
+            if (!contract.Snapshot.TryGetColumn(reference.Name, out var column) || column.EnumType != null)
+                return null;
+            if (column.ClrType == typeof(string)) continue;
+            if (key != null || column.ClrType != typeof(int?)) return null;
+            key = column.Name;
+        }
+
+        return key;
     }
 
     private static CardinalityEstimate CreateCardinality(

@@ -117,10 +117,10 @@ See [Provider contracts](ProviderContracts.md) for conditions, evidence and rege
 | system | `system.range(Int64, Int64)` | N | N | C integral | S Value ↑ | S | C clean | C bounds | C fixed | C fixed | C stock | Range |
 | time | `time.interval(String, String, String)` | N | N | C instant | S DateTime ↑ | S | C clean | C fixed | C fixed | C fixed | ? | Time |
 | json | `json.file(String)` | C layout | C layout | C typed | N | N | C clean | C discovery | ? | N | ? | JSON |
-| separatedvalues | `separatedvalues.comma(String, Boolean, Int32)` | C layout | C layout | C typed | N | N | C clean | C complete | ? | N | ? | CSV |
-| separatedvalues | `separatedvalues.tab(String, Boolean, Int32)` | C layout | C layout | C typed | N | N | C clean | C complete | ? | N | ? | CSV |
-| separatedvalues | `separatedvalues.semicolon(String, Boolean, Int32)` | C layout | C layout | C typed | N | N | C clean | C complete | ? | N | ? | CSV |
-| separatedvalues | `separatedvalues.delimited(String, String, Boolean, Int32)` | C layout | C layout | C typed | N | N | C clean | C complete | ? | N | ? | CSV |
+| separatedvalues | `separatedvalues.comma(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C complete | ? | N | ? | CSV |
+| separatedvalues | `separatedvalues.tab(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C complete | ? | N | ? | CSV |
+| separatedvalues | `separatedvalues.semicolon(String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C complete | ? | N | ? | CSV |
+| separatedvalues | `separatedvalues.delimited(String, String, Boolean, Int32)` | C layout | C layout | C typed + int probe | N | N | C clean | C complete | ? | N | ? | CSV |
 | canbus | `can.separatedvalues(String, String)` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
 | canbus | `can.separatedvalues(String, String, String)` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |
 | canbus | `can.separatedvalues(String, String, String, String)` | ? | ? | ? | ? | ? | ? | N | ? | N | ? | Inventory |

@@ -65,7 +65,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         where TMaterializer : struct, IQueryRowMaterializer<TRow>
     {
         var materialization = new QueryParallelMaterialization<TRow, TMaterializer>(
-            SeparatedValuesRecordProgram.CompileQuery(contract, request.ExecutionContext, mapping),
+            SeparatedValuesRecordProgram.CompileQuery(contract, request.ExecutionContext, mapping, request.Probe),
             SeparatedValuesQueryOutputMemoryEstimator.Create<TRow>(shape));
         try
         {

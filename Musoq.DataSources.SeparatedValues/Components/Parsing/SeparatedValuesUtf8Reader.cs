@@ -956,6 +956,15 @@ internal ref struct SeparatedValuesUtf8FieldEnumerator
         var end = trimmedStart;
         while (end < _record.Length && _record[end] != _separator)
         {
+            if (end - trimmedStart == 16)
+            {
+                var boundary = _record[end..].IndexOfAny(_separator, (byte)'\r', (byte)'\n');
+                var limit = boundary < 0 ? _record.Length : end + boundary;
+                if (_dialect.Quote is byte quote && _record[end..limit].Contains(quote))
+                    throw new InvalidDataException("A quote may only appear at the beginning of a field.");
+                end = limit;
+                if (end == _record.Length || _record[end] == _separator) break;
+            }
             if (_dialect.Quote.HasValue && _record[end] == _dialect.Quote.Value)
                 throw new InvalidDataException("A quote may only appear at the beginning of a field.");
             if (_record[end] is (byte)'\r' or (byte)'\n')
@@ -1062,29 +1071,37 @@ internal readonly ref struct SeparatedValuesUtf8Field
 
     public string Decode()
     {
-        if (!NeedsUnescaping)
+        if (!NeedsUnescaping || EscapeMode == SeparatedValuesEscapeMode.None)
             return Encoding.UTF8.GetString(EncodedValue);
 
-        var destination = GC.AllocateUninitializedArray<byte>(EncodedValue.Length);
-        var written = 0;
-
-        for (var offset = 0; offset < EncodedValue.Length; offset++)
+        byte[]? rented = null;
+        Span<byte> destination = EncodedValue.Length <= 512
+            ? stackalloc byte[EncodedValue.Length]
+            : (rented = ArrayPool<byte>.Shared.Rent(EncodedValue.Length));
+        try
         {
-            var value = EncodedValue[offset];
-            if (EscapeMode == SeparatedValuesEscapeMode.Double &&
-                Quote.HasValue &&
-                value == Quote.Value &&
-                offset + 1 < EncodedValue.Length &&
-                EncodedValue[offset + 1] == Quote.Value)
-                offset++;
-            else if (EscapeMode == SeparatedValuesEscapeMode.Backslash &&
-                     value == (byte)'\\' &&
-                     offset + 1 < EncodedValue.Length)
-                value = EncodedValue[++offset];
-            destination[written++] = value;
-        }
+            var remaining = EncodedValue;
+            var written = 0;
+            var doubled = EscapeMode == SeparatedValuesEscapeMode.Double;
+            var escape = doubled ? Quote : (byte)'\\';
+            while (escape.HasValue)
+            {
+                var index = remaining.IndexOf(escape.Value);
+                if (index < 0 || index + 1 == remaining.Length) break;
+                remaining[..index].CopyTo(destination[written..]);
+                written += index;
+                if (!doubled || remaining[index + 1] == escape.Value) index++;
+                destination[written++] = remaining[index];
+                remaining = remaining[(index + 1)..];
+            }
 
-        return Encoding.UTF8.GetString(destination.AsSpan(0, written));
+            remaining.CopyTo(destination[written..]);
+            return Encoding.UTF8.GetString(destination[..(written + remaining.Length)]);
+        }
+        finally
+        {
+            if (rented is not null) ArrayPool<byte>.Shared.Return(rented, clearArray: true);
+        }
     }
 
     public bool ValueEquals(ReadOnlySpan<byte> expected)

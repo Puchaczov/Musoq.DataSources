@@ -189,10 +189,22 @@ public class SeparatedValuesSchema : SchemaBase, IQueryScopedRowSourceSchema
         where TArguments : struct, ISourceArguments
     {
         PathValidator.Validate(name, parameters);
-        return Reports.Run(() => Reports.Wrap(GetQueryScopedRowSourceCore<TRow, TMaterializer, TArguments>(name, request, parameters), request?.ExecutionContext?.EndWorkToken ?? default), request?.ExecutionContext?.EndWorkToken ?? default);
+        var token = request?.ExecutionContext?.EndWorkToken ?? default;
+        return Reports.Run(() =>
+        {
+            var rows = GetQueryScopedRowSourceCore<TRow, TMaterializer, TArguments>(name, request, parameters);
+            var plan = request.ExecutionContext.Plan;
+            if (plan.AcceptedPredicate is null && plan.AcceptedSkip is null && plan.AcceptedTake is null &&
+                plan.AcceptedComputedProjections is not { Count: > 0 } &&
+                plan.Properties?.TryGetValue(SeparatedValuesSourceContract.PropertyName, out var property) == true &&
+                property is SeparatedValuesSourceContract contract &&
+                SeparatedValuesSourcePlanner.ProbeColumn(contract, plan.AcceptedColumns) is { } key)
+                return new SeparatedValuesProbeSource<TRow, TMaterializer>(rows, key, token);
+            return Reports.Wrap(rows, token);
+        }, token);
     }
 
-    private RowSource<TRow> GetQueryScopedRowSourceCore<TRow, TMaterializer, TArguments>(
+    private SeparatedValuesQueryRowSource<TRow, TMaterializer> GetQueryScopedRowSourceCore<TRow, TMaterializer, TArguments>(
         string name,
         QueryScopedRowSourceRequest request,
         TArguments parameters)

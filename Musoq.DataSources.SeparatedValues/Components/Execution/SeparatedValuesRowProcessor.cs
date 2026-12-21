@@ -206,7 +206,8 @@ internal sealed class SeparatedValuesRecordProgram
     public static SeparatedValuesRecordProgram CompileQuery(
         SeparatedValuesSourceContract contract,
         SourceExecutionContext executionContext,
-        SeparatedValuesQueryShapeMapping mapping)
+        SeparatedValuesQueryShapeMapping mapping,
+        Int32ProbeFilter? probe = null)
     {
         ArgumentNullException.ThrowIfNull(contract);
         ArgumentNullException.ThrowIfNull(executionContext);
@@ -238,7 +239,8 @@ internal sealed class SeparatedValuesRecordProgram
                 validatesSampledType,
                 predicate.HasTermsAt(sourceOrdinal),
                 projection.HasProjectionAt(sourceOrdinal),
-                predicate.HasPatternAt(sourceOrdinal) && projection.HasStringProjectionAt(sourceOrdinal) ? reuseSlots++ : -1);
+                predicate.HasPatternAt(sourceOrdinal) && projection.HasStringProjectionAt(sourceOrdinal) ? reuseSlots++ : -1,
+                probe?.ColumnName == contract.ColumnContracts[sourceOrdinal].Name ? probe : null);
         }
 
         return new SeparatedValuesRecordProgram(
@@ -274,7 +276,8 @@ internal readonly record struct SeparatedValuesFieldAction(
     bool ValidatesSampledType,
     bool HasPredicate,
     bool HasProjection,
-    int ReuseSlot = -1)
+    int ReuseSlot = -1,
+    Int32ProbeFilter? Probe = null)
 {
     public bool NeedsValue => ParseConversion.HasValue || HasPredicate || HasProjection;
 }
@@ -471,6 +474,19 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
             ParsedFields++;
         }
 
+        if (action.Probe is { } probe)
+        {
+            // Invalid keys still reach the projector for its ordinary conversion diagnostic.
+            if (SeparatedValuesValueConverter.IsNull(field))
+                predicateMatched = probe.MayContain(null);
+            else if (SeparatedValuesParsedValue.TryParse(field, SeparatedValuesConversion.Int32,
+                         _fields.Culture, out parsed))
+            {
+                ParsedFields++;
+                predicateMatched = probe.MayContain(parsed.Int32);
+            }
+        }
+
         if (predicateMatched && action.HasPredicate)
         {
             predicateMatched = _predicate.EvaluateField(
@@ -483,7 +499,7 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
                 action.ReuseSlot);
         }
 
-        if ((predicateMatched || !_predicate.HasTerms) && action.HasProjection)
+        if (predicateMatched && action.HasProjection)
             _fields.CaptureField(fieldIndex, field, parsed, ref bindingIndex);
     }
 

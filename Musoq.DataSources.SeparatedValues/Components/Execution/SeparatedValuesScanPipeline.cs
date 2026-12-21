@@ -309,7 +309,7 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
         var recordProgram = SeparatedValuesRecordProgram.CompileQuery(
             contract,
             request.ExecutionContext,
-            mapping);
+            mapping, request.Probe);
         using var recordExecutor = recordProgram.CreateExecutor(request.ExecutionContext.Diagnostics);
         var rowNumberOffset = 0L;
         long? skipOverride = null;
