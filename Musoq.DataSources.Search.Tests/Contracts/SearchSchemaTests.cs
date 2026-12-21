@@ -448,12 +448,12 @@ public sealed class SearchSchemaTests
     [TestMethod]
     public void Captures_ShouldBeExpandableWithCrossApply()
     {
-        var resultStream = Compile(
+        using var resultStreamQuery = Compile(
                 $"select c.GroupName as GroupName, c.GroupIndex as GroupIndex, " +
                 "c.CaptureIndex as CaptureIndex, c.Success as Success, c.Text as Text " +
                 $"from search.matches('{EscapedFixtureRoot}', 'TODO') m " +
-                "cross apply m.Captures c")
-            .Run();
+                "cross apply m.Captures c");
+        var resultStream = resultStreamQuery.Run();
         var result = resultStream.ToList();
 
         CollectionAssert.AreEqual(
@@ -465,12 +465,12 @@ public sealed class SearchSchemaTests
     [TestMethod]
     public void Context_ShouldBeExpandableWithCrossApply()
     {
-        var resultStream = Compile(
+        using var resultStreamQuery = Compile(
                 $"select c.RelativeLine as RelativeLine, c.LineNumber as LineNumber, " +
                 "c.LineText as LineText " +
                 $"from search.matches('{EscapedFixtureRoot}', 'TODO') m " +
-                "cross apply m.Context c")
-            .Run();
+                "cross apply m.Context c");
+        var resultStream = resultStreamQuery.Run();
         var result = resultStream.ToList();
 
         CollectionAssert.AreEqual(
@@ -503,10 +503,10 @@ public sealed class SearchSchemaTests
     [TestMethod]
     public void CompiledPathsQuery_ShouldReturnEligiblePathsWithoutContentColumns()
     {
-        var resultStream = Compile(
+        using var resultStreamQuery = Compile(
                 $"select Path, Origin, EntryKind from search.paths('{EscapedFixtureRoot}') " +
-                "order by Path")
-            .Run();
+                "order by Path");
+        var resultStream = resultStreamQuery.Run();
         var result = resultStream.ToList();
 
         CollectionAssert.AreEqual(
@@ -677,7 +677,8 @@ public sealed class SearchSchemaTests
         var escapedRoot = missingRoot.Replace("\\", "\\\\", StringComparison.Ordinal);
         var exception = Assert.ThrowsException<QueryExecutionException>(() =>
         {
-            var result = Compile($"select * from search.matches('{escapedRoot}', 'TODO')").Run().ToList();
+            using var resultQuery = Compile($"select * from search.matches('{escapedRoot}', 'TODO')");
+            var result = resultQuery.Run().ToList();
             _ = result.Count;
         });
 
@@ -695,7 +696,8 @@ public sealed class SearchSchemaTests
     {
         var exception = Assert.ThrowsException<QueryExecutionException>(() =>
         {
-            var result = Compile("select * from search.matches(NULL, 'TODO')").Run().ToList();
+            using var resultQuery = Compile("select * from search.matches(NULL, 'TODO')");
+            var result = resultQuery.Run().ToList();
             _ = result.Count;
         });
 
@@ -761,7 +763,8 @@ public sealed class SearchSchemaTests
         var query =
             $"select Path, MatchIndex, LineNumber, Utf16Column, MatchText " +
             $"from search.matches('{EscapedFixtureRoot}', 'TODO') order by MatchIndex";
-        var resultStream = Compile(query).Run();
+        using var resultStreamQuery = Compile(query);
+        var resultStream = resultStreamQuery.Run();
         var result = resultStream.ToList();
 
         CollectionAssert.AreEqual(

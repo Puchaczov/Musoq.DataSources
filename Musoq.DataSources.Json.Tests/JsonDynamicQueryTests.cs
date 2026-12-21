@@ -26,7 +26,8 @@ public class JsonDynamicQueryTests
     {
         WithJson("{\"Name\":\"Ada\",\"Age\":36}", path =>
         {
-            var table = Compile($"select Name, Age from json.file('{QueryPath(path)}')").Run().ToList();
+            using var tableQuery = Compile($"select Name, Age from json.file('{QueryPath(path)}')");
+            var table = tableQuery.Run().ToList();
 
             Assert.AreEqual(1, table.Count);
             Assert.AreEqual("Ada", table[0].ReadValue(0));
@@ -39,7 +40,8 @@ public class JsonDynamicQueryTests
     {
         WithJson("[{\"Id\":1},{\"Id\":2,\"Late\":\"yes\"}]", path =>
         {
-            var tableStream = Compile($"select Id, Late from json.file('{QueryPath(path)}') order by Id").Run();
+            using var tableStreamQuery = Compile($"select Id, Late from json.file('{QueryPath(path)}') order by Id");
+            var tableStream = tableStreamQuery.Run();
             var table = tableStream.ToList();
 
             Assert.AreEqual(typeof(long), tableStream.Columns.ElementAt(0).ColumnType);
@@ -123,7 +125,8 @@ public class JsonDynamicQueryTests
     {
         WithJson("{\"Id\":1,\"Payload\":{\"Name\":\"Ada\",\"Values\":[1,2,3]}}", path =>
         {
-            var tableStream = Compile($"select JsonText(Payload) as Payload from json.file('{QueryPath(path)}')").Run();
+            using var tableStreamQuery = Compile($"select JsonText(Payload) as Payload from json.file('{QueryPath(path)}')");
+            var tableStream = tableStreamQuery.Run();
             var table = tableStream.ToList();
             Assert.AreEqual(1, table.Count);
             Assert.AreEqual("Payload", tableStream.Columns.Single().ColumnName);
@@ -141,7 +144,8 @@ public class JsonDynamicQueryTests
     {
         WithJson("[{\"Id\":1,\"Value\":1},{\"Id\":2,\"Value\":\"one\"},{\"Id\":3,\"Value\":true}]", path =>
         {
-            var tableStream = Compile($"select Id, JsonText(Value) as Value from json.file('{QueryPath(path)}') order by Id").Run();
+            using var tableStreamQuery = Compile($"select Id, JsonText(Value) as Value from json.file('{QueryPath(path)}') order by Id");
+            var tableStream = tableStreamQuery.Run();
             var table = tableStream.ToList();
             Assert.AreEqual(3, table.Count);
             CollectionAssert.AreEqual(new[] { "Id", "Value" }, tableStream.Columns.Select(static column => column.ColumnName).ToArray());

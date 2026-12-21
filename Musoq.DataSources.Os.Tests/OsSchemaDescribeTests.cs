@@ -25,7 +25,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -96,7 +96,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.files";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -118,7 +118,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.file";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -138,7 +138,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.directories";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -157,7 +157,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.zip";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -175,7 +175,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.processes";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -191,7 +191,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.dlls";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -209,7 +209,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.dirscompare";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -229,7 +229,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.metadata";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -265,7 +265,7 @@ public class OsSchemaDescribeTests
 
         try
         {
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
             var table = vm.Run();
             Assert.Fail("Should have thrown an exception for unknown method");
         }
@@ -287,7 +287,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         foreach (var column in table.Columns)
@@ -300,7 +300,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.files";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         foreach (var column in table.Columns)
@@ -313,7 +313,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.metadata";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         var allParams = table.SelectMany(row => new[] { row.ReadValue(1), row.ReadValue(2), row.ReadValue(3) })
@@ -330,7 +330,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.dirscompare";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         var row = table.First();
@@ -349,7 +349,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         var methodNames = table.Select(row => (string)row.ReadValue(0)).Distinct().ToList();
@@ -380,7 +380,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.files('./Files', false)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -419,9 +419,11 @@ public class OsSchemaDescribeTests
         var fileQuery = "desc os.file('./Files/File1.txt')";
         var filesQuery = "desc os.files('./Files', false)";
 
-        var fileTableStream = CreateAndRunVirtualMachine(fileQuery).Run();
+        using var fileTableStreamQuery = CreateAndRunVirtualMachine(fileQuery);
+        var fileTableStream = fileTableStreamQuery.Run();
         var fileTable = fileTableStream.ToList();
-        var filesTableStream = CreateAndRunVirtualMachine(filesQuery).Run();
+        using var filesTableStreamQuery = CreateAndRunVirtualMachine(filesQuery);
+        var filesTableStream = filesTableStreamQuery.Run();
         var filesTable = filesTableStream.ToList();
 
         Assert.AreEqual(filesTable.Count, fileTable.Count);
@@ -440,7 +442,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.directories('./Directories', false)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -476,7 +478,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.processes()";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -517,7 +519,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.dirscompare('./Directories', './Directories')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -546,7 +548,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.metadata('./Images')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -572,7 +574,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.zip('./TestZip.zip')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -601,7 +603,7 @@ public class OsSchemaDescribeTests
     {
         var query = "desc os.dlls('./TestDll.dll')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -625,11 +627,11 @@ public class OsSchemaDescribeTests
     public void DescFilesNoArgs_VsWithArgs_ShouldReturnDifferentResults()
     {
         var queryNoArgs = "desc os.files";
-        var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
+        using var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
         var tableNoArgs = vmNoArgs.Run().ToList();
 
         var queryWithArgs = "desc os.files('./Files', false)";
-        var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
+        using var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
         var tableWithArgs = vmWithArgs.Run().ToList();
 
         Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,

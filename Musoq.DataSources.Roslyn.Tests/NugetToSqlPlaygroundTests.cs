@@ -24,7 +24,7 @@ public class NugetToSqlPlaygroundTests
         var query =
             $"select p.Name, np.Id, np.Version, np.License, np.LicenseUrl, np.IsTransitive, np.TransitivityLevel from csharp.solution('{RoslynTestPaths.SampleSolution.Escape()}') sln cross apply sln.Projects p cross apply p.GetNugetPackages(true) np";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
         var table = vm.Run();
     }
 
@@ -35,7 +35,7 @@ public class NugetToSqlPlaygroundTests
         var query =
             $"select p.Name, np.Id, np.Version, np.License, np.LicenseUrl, np.IsTransitive, np.TransitivityLevel from csharp.solution('{RoslynTestPaths.SampleSolution.Escape()}') sln cross apply sln.Projects p cross apply p.GetNugetPackages(false) np";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
         var table = vm.Run();
     }
 

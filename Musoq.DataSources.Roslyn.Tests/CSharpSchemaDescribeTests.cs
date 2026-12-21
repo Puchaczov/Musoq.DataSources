@@ -31,7 +31,7 @@ public class CSharpSchemaDescribeTests
     {
         var query = "desc csharp";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -53,7 +53,7 @@ public class CSharpSchemaDescribeTests
     {
         var query = "desc csharp.solution";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -75,7 +75,7 @@ public class CSharpSchemaDescribeTests
 
         try
         {
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
             var table = vm.Run();
             Assert.Fail("Should have thrown an exception for unknown method");
         }
@@ -97,7 +97,7 @@ public class CSharpSchemaDescribeTests
     {
         var query = "desc csharp";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         foreach (var column in table.Columns)
@@ -109,7 +109,7 @@ public class CSharpSchemaDescribeTests
     public void DescSolutionNoArgs_VsWithArgs_ShouldReturnDifferentResults()
     {
         var queryNoArgs = "desc csharp.solution";
-        var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
+        using var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
         var tableNoArgs = vmNoArgs.Run().ToList();
 
         Assert.AreEqual(1, tableNoArgs.Count);

@@ -20,7 +20,7 @@ public class ArchivesTests
         const string script =
             "select Key, IsDirectory, (case when IsDirectory = false then GetTextContent() else '' end) from archives.file('./Files/Example1/archives.zip')";
 
-        var vm = CreateAndRunVirtualMachine(script);
+        using var vm = CreateAndRunVirtualMachine(script);
 
         var table = vm.Run().ToList();
 
@@ -57,7 +57,7 @@ public class ArchivesTests
         var script =
             "select Key, IsDirectory, (case when IsDirectory = false then GetTextContent() else '' end) from archives.file('./Files/Example1/archives.tar')";
 
-        var vm = CreateAndRunVirtualMachine(script);
+        using var vm = CreateAndRunVirtualMachine(script);
 
         var table = vm.Run().ToList();
 

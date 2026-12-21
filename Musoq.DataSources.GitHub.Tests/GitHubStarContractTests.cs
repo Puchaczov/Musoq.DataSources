@@ -154,7 +154,8 @@ public sealed class GitHubStarContractTests
             var table = schema.GetTableByName(contract.MethodName, context, contract.Arguments.ToArray());
             StarContractAssertions.AssertExcludedColumnsRemainInSchema(table, contract);
 
-            var result = Compile(contract.Query, api.Object).Run();
+            using var resultQuery = Compile(contract.Query, api.Object);
+            var result = resultQuery.Run();
             StarContractAssertions.AssertResult(result, contract);
         }
     }
@@ -172,7 +173,8 @@ public sealed class GitHubStarContractTests
 
         foreach (var pair in queries)
         {
-            var result = Compile(pair.Value.Query, api.Object).Run().ToList();
+            using var resultQuery = Compile(pair.Value.Query, api.Object);
+            var result = resultQuery.Run().ToList();
             Assert.AreEqual(1, result.Count, $"GitHub apply '{pair.Key}' returned an unexpected row count.");
             Assert.AreEqual(pair.Value.ExpectedValue, result[0].ReadValue(0));
         }

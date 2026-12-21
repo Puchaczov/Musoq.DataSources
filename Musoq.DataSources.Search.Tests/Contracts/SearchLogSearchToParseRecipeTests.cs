@@ -66,11 +66,11 @@ public sealed class SearchLogSearchToParseRecipeTests
         try
         {
             WriteFixture(root, "evt-2 2026-09-07 ERROR: café 🚀 ERROR\n");
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.Path, m.MatchIndex, m.LineNumber, m.Utf16Column, " +
                     $"m.Utf16Length, m.MatchText from search.matches('{EscapeSql(root)}', 'ERROR') m " +
-                    "order by m.MatchIndex")
-                .Run().ToList();
+                    "order by m.MatchIndex");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             Assert.AreEqual(1L, result[0].ReadValue(2));
@@ -111,7 +111,8 @@ public sealed class SearchLogSearchToParseRecipeTests
             outer apply TryParse<LogRecord>(candidates.LineText) log
             order by candidates.LineNumber";
 
-        var result = Compile(query).Run();
+        using var resultQuery = Compile(query);
+        var result = resultQuery.Run();
         return result
             .Select(row => new ParsedLogRow(
                 (string)row.ReadValue(0),

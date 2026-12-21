@@ -73,14 +73,14 @@ public sealed class SearchManyTableInputTests
         try
         {
             var escapedRoot = EscapeSql(root);
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"with patterns as (" +
                     $"select 'todo' as Id, 'TODO' as Pattern, 'literal' as Mode " +
                     $"from search.paths('{escapedRoot}') p take 1) " +
                     $"select m.Path, m.PatternId, m.MatchIndex " +
                     $"from search.many('{escapedRoot}', patterns) m " +
-                    "order by m.Path, m.MatchIndex")
-                .Run().ToList();
+                    "order by m.Path, m.MatchIndex");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -108,7 +108,7 @@ public sealed class SearchManyTableInputTests
         try
         {
             var escapedRoot = EscapeSql(root);
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"with patterns as (" +
                     $"select 'todo' as Id, 'TODO' as Pattern, 'literal' as Mode " +
                     $"from search.paths('{escapedRoot}') p take 1), " +
@@ -120,8 +120,8 @@ public sealed class SearchManyTableInputTests
                     "select i.InputPath, m.Path, m.PatternId, m.MatchIndex " +
                     "from inputs i cross apply search.many(i.Root, patterns) m " +
                     "where m.Path = i.InputPath " +
-                    "order by i.InputPath, m.MatchIndex")
-                .Run();
+                    "order by i.InputPath, m.MatchIndex");
+            var result = resultQuery.Run();
 
             CollectionAssert.AreEqual(
                 new[]
@@ -150,12 +150,12 @@ public sealed class SearchManyTableInputTests
         try
         {
             var escapedRoot = EscapeSql(root);
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"with patterns as (" +
                     $"select 'todo' as Id, 'TODO' as Pattern, 'literal' as Mode " +
                     $"from search.paths('{escapedRoot}') p take 1) " +
-                    $"select m.Path, m.PatternId from search.many('{escapedRoot}', patterns) m")
-                .Run().ToList();
+                    $"select m.Path, m.PatternId from search.many('{escapedRoot}', patterns) m");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("alpha.txt", result[0].ReadValue(0));

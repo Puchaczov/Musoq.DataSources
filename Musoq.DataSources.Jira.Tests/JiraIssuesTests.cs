@@ -31,7 +31,7 @@ public class JiraIssuesTests
 
         var query = "select Key, Summary, Status from jira.issues('TEST')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -54,7 +54,7 @@ public class JiraIssuesTests
 
         var query = "select Key, Summary, Status from jira.issues('TEST') where Status = 'Open'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -76,7 +76,7 @@ public class JiraIssuesTests
 
         var query = "select Key, Assignee from jira.issues('TEST') where Assignee = 'john.doe'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -97,7 +97,7 @@ public class JiraIssuesTests
 
         var query = "select Key, Type from jira.issues('TEST') where Type = 'Bug'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -119,7 +119,7 @@ public class JiraIssuesTests
 
         var query = "select Key from jira.issues('TEST') where Status = 'Open' and Priority = 'High'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -181,7 +181,7 @@ public class JiraIssuesTests
                 Components
             from jira.issues('TEST')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -210,7 +210,7 @@ public class JiraIssuesTests
 
         var query = "select Key, Summary from jira.issues('EMPTY')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(0, table.Count);

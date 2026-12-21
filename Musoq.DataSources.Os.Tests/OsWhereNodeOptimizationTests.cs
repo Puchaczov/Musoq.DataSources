@@ -27,7 +27,7 @@ public class OsWhereNodeOptimizationTests
     {
         var query = "select f.Name, f.Extension from os.files('./Files', false) f where f.Extension = '.txt'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count,
@@ -42,7 +42,7 @@ public class OsWhereNodeOptimizationTests
     {
         var query = "select f.Name, f.Extension from os.files('./Files', false) f where f.Name = 'File1.txt'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Exactly one file named 'File1.txt' should be returned");
@@ -55,7 +55,7 @@ public class OsWhereNodeOptimizationTests
     {
         var query = "select f.Name from os.files('./Files', false) f where f.Name = 'NonExistent.txt'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "No files should match a non-existent name");
@@ -66,7 +66,7 @@ public class OsWhereNodeOptimizationTests
     {
         var query = "select d.Name from os.directories('./Directories', false) d where d.Name = 'Directory1'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Exactly one directory named 'Directory1' should be returned");
@@ -78,7 +78,7 @@ public class OsWhereNodeOptimizationTests
     {
         var query = "select d.Name from os.directories('./Directories', false) d where d.Name = 'NonExistent'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "No directories should match a non-existent name");

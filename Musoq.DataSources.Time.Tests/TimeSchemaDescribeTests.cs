@@ -34,7 +34,7 @@ public class TimeSchemaDescribeTests
     {
         var query = "desc time";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -58,7 +58,7 @@ public class TimeSchemaDescribeTests
     {
         var query = "desc time.interval";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -84,7 +84,7 @@ public class TimeSchemaDescribeTests
 
         try
         {
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
             var table = vm.Run();
             Assert.Fail("Should have thrown an exception for unknown method");
         }
@@ -106,7 +106,7 @@ public class TimeSchemaDescribeTests
     {
         var query = "desc time";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         foreach (var column in table.Columns)
@@ -118,11 +118,11 @@ public class TimeSchemaDescribeTests
     public void DescIntervalNoArgs_VsWithArgs_ShouldReturnDifferentResults()
     {
         var queryNoArgs = "desc time.interval";
-        var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
+        using var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
         var tableNoArgs = vmNoArgs.Run().ToList();
 
         var queryWithArgs = "desc time.interval('2024-01-01', '2024-01-02', 'hours')";
-        var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
+        using var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
         var tableWithArgs = vmWithArgs.Run().ToList();
 
         Assert.AreEqual(1, tableNoArgs.Count);

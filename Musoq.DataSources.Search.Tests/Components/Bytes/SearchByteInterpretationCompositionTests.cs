@@ -29,7 +29,7 @@ public sealed class SearchByteInterpretationCompositionTests
             WriteFixture(root, "02-false-magic.bin", [0xCA, 0x00, 0x02, 0xA1, 0xB2, 0x7F]);
             WriteFixture(root, "03-invalid-length.bin", [0xCA, 0xFE, 0x09, 0xA1, 0xB2, 0x7F]);
 
-            var result = Compile($@"
+            using var resultQuery = Compile($@"
                 binary BoundedRecord {{
                     Magic: byte[2] magic [0xCA, 0xFE],
                     Length: byte check Length >= 1 and Length <= 4,
@@ -46,7 +46,8 @@ public sealed class SearchByteInterpretationCompositionTests
                     record.Trailer
                 from search.bytes('{Escape(root)}', '{SignatureHex}', (Window: (BeforeBytes: 0, AfterBytes: 4))) candidate
                 outer apply TryInterpret<BoundedRecord>(candidate.WindowBytes) record
-                order by candidate.Path").Run().ToList();
+                order by candidate.Path");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -89,7 +90,7 @@ public sealed class SearchByteInterpretationCompositionTests
         {
             WriteFixture(root, "record.bin", [0xCA, 0xFE, 0x02, 0xA1, 0xB2, 0x7F]);
 
-            var result = Compile($@"
+            using var resultQuery = Compile($@"
                 binary BoundedRecord {{
                     Magic: byte[2] magic [0xCA, 0xFE],
                     Length: byte check Length >= 1 and Length <= 4,
@@ -98,7 +99,8 @@ public sealed class SearchByteInterpretationCompositionTests
                 }};
                 select candidate.Path, candidate.ByteOffset, record.Length, record.Trailer
                 from search.bytes('{Escape(root)}', '{SignatureHex}', (Window: (BeforeBytes: 0, AfterBytes: 4))) candidate
-                cross apply Interpret<BoundedRecord>(candidate.WindowBytes) record").Run().ToList();
+                cross apply Interpret<BoundedRecord>(candidate.WindowBytes) record");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("record.bin", result[0].ReadValue(0));
@@ -122,7 +124,7 @@ public sealed class SearchByteInterpretationCompositionTests
             WriteFixture(root, "01-valid-nested.bin", [0xCA, 0xFE, 0x78, 0x56, 0x34, 0x12, 0x7F]);
             WriteFixture(root, "02-nested-overread.bin", [0xCA, 0xFE, 0x78, 0x56]);
 
-            var result = Compile($@"
+            using var resultQuery = Compile($@"
                 binary InnerRecord {{
                     Value: int le
                 }};
@@ -141,7 +143,8 @@ public sealed class SearchByteInterpretationCompositionTests
                     parsed.BytesConsumed
                 from search.bytes('{Escape(root)}', '{NestedSignatureHex}', (Window: (BeforeBytes: 0, AfterBytes: 5))) candidate
                 cross apply PartialInterpret<OuterRecord>(candidate.WindowBytes) parsed
-                order by candidate.Path").Run().ToList();
+                order by candidate.Path");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(2, result.Count);
 

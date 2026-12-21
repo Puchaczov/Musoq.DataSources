@@ -51,7 +51,7 @@ public class BlameTests
                 Summary
             from git.blame('{RepositoryPath}', 'test_file.txt')";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should return at least one hunk");
@@ -80,7 +80,7 @@ public class BlameTests
                 Author
             from git.blame('{RepositoryPath}', 'test_file.txt', 'HEAD')";
 
-        var vmHead =
+        using var vmHead =
             CreateAndRunVirtualMachine(queryHead.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var resultHead = vmHead.Run().ToList();
 
@@ -92,7 +92,7 @@ public class BlameTests
                 Author
             from git.blame('{RepositoryPath}', 'test_file.txt', 'v1.0')";
 
-        var vmTag = CreateAndRunVirtualMachine(queryTag.Replace("{RepositoryPath}",
+        using var vmTag = CreateAndRunVirtualMachine(queryTag.Replace("{RepositoryPath}",
             unpackedRepositoryPath.Path.Escape()));
         var resultTag = vmTag.Run().ToList();
 
@@ -110,7 +110,7 @@ public class BlameTests
                 CommitSha
             from git.blame('{RepositoryPath}', 'NonExistentFile.txt')";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
         var exception = Assert.ThrowsExactly<QueryExecutionException>(() =>
         {
@@ -132,7 +132,7 @@ public class BlameTests
                 CommitSha
             from git.blame('{RepositoryPath}', 'test_file.txt', 'invalid-sha-12345')";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
         var exception = Assert.ThrowsExactly<QueryExecutionException>(() =>
         {
@@ -156,7 +156,7 @@ public class BlameTests
                 CommitSha
             from git.blame('{RepositoryPath}', 'main.py')";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "Binary files (UTF-16) should return empty result");
@@ -176,7 +176,7 @@ public class BlameTests
             cross apply h.Lines l
             order by l.LineNumber";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should return line content");
@@ -200,7 +200,7 @@ public class BlameTests
                 LineCount
             from git.blame('{RepositoryPath}', 'test_file.txt')";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should return at least one hunk");
@@ -221,7 +221,7 @@ public class BlameTests
             cross apply h.Lines l
             order by l.LineNumber";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should return at least one line");
@@ -252,7 +252,7 @@ public class BlameTests
             from git.blame('{RepositoryPath}', 'test_file.txt')
             group by Author";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should have at least one author");

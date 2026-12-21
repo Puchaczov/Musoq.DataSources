@@ -39,11 +39,11 @@ public sealed class SearchRepresentativeRecipeTests
             Write(root, "src/diagnostics.cs", "public const string MQ1001 = \"MQ1001\";\nEmitDiagnostic(\"MQ1001\");\n");
             Write(root, "src/missing-emission.cs", "public const string MQ1001 = \"MQ1001\";\n");
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     "select m.Path, m.PatternId, m.MatchText " +
                     $"from search.many('{EscapeSql(root)}', {TraceabilityPatterns}) m " +
-                    "order by m.Path, m.PatternId, m.MatchIndex")
-                .Run().ToList();
+                    "order by m.Path, m.PatternId, m.MatchIndex");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -75,7 +75,7 @@ public sealed class SearchRepresentativeRecipeTests
             Write(root, "left-only.log", "LEFT\n");
             Write(root, "right-only.log", "RIGHT\n");
 
-            var result = Compile($@"
+            using var resultQuery = Compile($@"
                 with occurrences as (
                     select m.Path, m.PatternId, m.LineNumber, m.Utf16Column, m.Utf16Length
                     from search.many('{EscapeSql(root)}', {ProximityPatterns}) m
@@ -98,8 +98,8 @@ public sealed class SearchRepresentativeRecipeTests
                 )
                 select Path, LeftLine, RightLine, SameLineGap
                 from pairs
-                order by Path, LeftLine, RightLine")
-                .Run().ToList();
+                order by Path, LeftLine, RightLine");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -133,7 +133,7 @@ public sealed class SearchRepresentativeRecipeTests
             Write(root, "config/app.json", "{\"FeatureX\":true,\"FeatureX\":false}\n");
             Write(root, "config/legacy.json", "{\"Other\":true}\n");
 
-            var migration = Compile(
+            using var migrationQuery = Compile(
                     "with findings as (" +
                     $"select m.Path, m.PatternId, m.MatchText from search.many('{EscapeSql(root)}', {MigrationPatterns}) m" +
                     ") " +
@@ -143,25 +143,26 @@ public sealed class SearchRepresentativeRecipeTests
                     "on deprecated.Path = replacement.Path and replacement.PatternId = 'replacement' " +
                     "where deprecated.PatternId = 'deprecated' and replacement.Path is null " +
                     "group by deprecated.Path, deprecated.MatchText " +
-                    "order by deprecated.Path")
-                .Run().ToList();
+                    "order by deprecated.Path");
+            var migration = migrationQuery.Run().ToList();
 
             Assert.AreEqual(2, migration.Count);
             CollectionAssert.AreEqual(
                 new[] { "src/comments.cs|OldApi()", "src/legacy.cs|OldApi()" },
                 migration.Select(row => $"{NormalizePath((string)row.ReadValue(0))}|{row.ReadValue(1)}").ToArray());
 
-            var configuration = Compile(
+            using var configurationQuery = Compile(
                     "select m.Path, m.MatchIndex, m.MatchText " +
                     $"from search.many('{EscapeSql(root)}', {ConfigurationPatterns}) m " +
-                    "order by m.Path, m.MatchIndex")
-                .Run().ToList();
+                    "order by m.Path, m.MatchIndex");
+            var configuration = configurationQuery.Run().ToList();
 
             Assert.AreEqual(2, configuration.Count);
             Assert.IsTrue(configuration.All(row => NormalizePath((string)row.ReadValue(0)) == "config/app.json"));
             CollectionAssert.AreEqual(new[] { 0L, 1L }, configuration.Select(row => (long)row.ReadValue(1)).ToArray());
 
-            var paths = Compile($"select p.Path from search.paths('{EscapeSql(root)}') p order by p.Path").Run().ToList();
+            using var pathsQuery = Compile($"select p.Path from search.paths('{EscapeSql(root)}') p order by p.Path");
+            var paths = pathsQuery.Run().ToList();
             Assert.IsFalse(paths.Any(row => NormalizePath((string)row.ReadValue(0)) == "config/missing.json"));
             Assert.IsTrue(paths.Any(row => NormalizePath((string)row.ReadValue(0)) == "config/legacy.json"));
         }
@@ -184,7 +185,7 @@ public sealed class SearchRepresentativeRecipeTests
                 "evt-3 2026-09-07 ERROR missing-separator\n" +
                 "evt-4 2026-09-07 INFO: missing-error-token\n");
 
-            var result = Compile($@"
+            using var resultQuery = Compile($@"
                 text LogRecord {{
                     EventId: until ' ',
                     Timestamp: until ' ',
@@ -204,8 +205,8 @@ public sealed class SearchRepresentativeRecipeTests
                        log.Message
                 from candidates
                 outer apply TryParse<LogRecord>(candidates.LineText) log
-                order by candidates.LineNumber")
-                .Run().ToList();
+                order by candidates.LineNumber");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             Assert.AreEqual(5L, result.Sum(row => (long)row.ReadValue(2)));

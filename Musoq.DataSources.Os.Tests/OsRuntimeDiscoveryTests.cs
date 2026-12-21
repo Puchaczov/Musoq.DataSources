@@ -27,7 +27,8 @@ public class OsRuntimeDiscoveryTests
     [DataRow("environmentvariables")]
     public void DescNoParameterRuntimeDiscoverySource_ShouldReturnNoParameterSignature(string methodName)
     {
-        var tableStream = CreateAndRunVirtualMachine($"desc os.{methodName}").Run();
+        using var tableStreamQuery = CreateAndRunVirtualMachine($"desc os.{methodName}");
+        var tableStream = tableStreamQuery.Run();
         var table = tableStream.ToList();
 
         Assert.AreEqual(1, tableStream.Columns.Count());
@@ -38,7 +39,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void DescPathInfo_ShouldReturnPathParameterSignature()
     {
-        var tableStream = CreateAndRunVirtualMachine("desc os.pathinfo").Run();
+        using var tableStreamQuery = CreateAndRunVirtualMachine("desc os.pathinfo");
+        var tableStream = tableStreamQuery.Run();
         var table = tableStream.ToList();
 
         Assert.AreEqual(2, tableStream.Columns.Count());
@@ -50,7 +52,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void Cultures_ShouldExposeCurrentRuntimeCulturesAndFormattingColumns()
     {
-        var tableStream = CreateAndRunVirtualMachine("select Name, DecimalSeparator, ShortDatePattern from os.cultures()").Run();
+        using var tableStreamQuery = CreateAndRunVirtualMachine("select Name, DecimalSeparator, ShortDatePattern from os.cultures()");
+        var tableStream = tableStreamQuery.Run();
         var table = tableStream.ToList();
 
         Assert.IsTrue(table.Count > 0);
@@ -62,7 +65,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void CurrentCulture_ShouldReturnSingleRow()
     {
-        var table = CreateAndRunVirtualMachine("select CurrentCulture, CurrentUICulture, DecimalSeparator from os.currentculture()").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine("select CurrentCulture, CurrentUICulture, DecimalSeparator from os.currentculture()");
+        var table = tableQuery.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual(CultureInfo.CurrentCulture.Name, (string)table[0].ReadValue(0));
@@ -73,7 +77,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void Encodings_ShouldExposeUtf8AndCodePageEncodings()
     {
-        var table = CreateAndRunVirtualMachine("select WebName, CodePage from os.encodings()").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine("select WebName, CodePage from os.encodings()");
+        var table = tableQuery.Run().ToList();
 
         Assert.IsTrue(table.Any(row => string.Equals((string)row.ReadValue(0), "utf-8", StringComparison.OrdinalIgnoreCase)));
         Assert.IsTrue(table.Any(row => (int)row.ReadValue(1) == 1250), "Code page provider should expose windows-1250.");
@@ -82,7 +87,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void TimeZones_ShouldReturnSystemTimeZones()
     {
-        var tableStream = CreateAndRunVirtualMachine("select Id, BaseUtcOffset from os.timezones()").Run();
+        using var tableStreamQuery = CreateAndRunVirtualMachine("select Id, BaseUtcOffset from os.timezones()");
+        var tableStream = tableStreamQuery.Run();
         var table = tableStream.ToList();
 
         Assert.IsTrue(table.Count > 0);
@@ -93,7 +99,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void Runtime_ShouldReturnSingleSafeRowWithoutIdentityColumns()
     {
-        var tableStream = CreateAndRunVirtualMachine("select * from os.runtime()").Run();
+        using var tableStreamQuery = CreateAndRunVirtualMachine("select * from os.runtime()");
+        var tableStream = tableStreamQuery.Run();
         var table = tableStream.ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -106,7 +113,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void Drives_ShouldReturnAtLeastOneDriveWithoutAssumingDriveLetters()
     {
-        var tableStream = CreateAndRunVirtualMachine("select Name, IsReady from os.drives()").Run();
+        using var tableStreamQuery = CreateAndRunVirtualMachine("select Name, IsReady from os.drives()");
+        var tableStream = tableStreamQuery.Run();
         var table = tableStream.ToList();
 
         Assert.IsTrue(table.Count > 0);
@@ -117,7 +125,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void SpecialFolders_ShouldExposeKnownFolderNames()
     {
-        var table = CreateAndRunVirtualMachine("select s.Name, s.Path, s.Exists from os.specialfolders() s").Run();
+        using var tableQuery = CreateAndRunVirtualMachine("select s.Name, s.Path, s.Exists from os.specialfolders() s");
+        var table = tableQuery.Run();
 
         Assert.IsTrue(table.Any(row => (string)row.ReadValue(0) == nameof(Environment.SpecialFolder.Desktop)));
     }
@@ -125,7 +134,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void FileAttributes_ShouldExposeCommonFileAttributeValues()
     {
-        var table = CreateAndRunVirtualMachine("select Name, Value from os.fileattributes()").Run();
+        using var tableQuery = CreateAndRunVirtualMachine("select Name, Value from os.fileattributes()");
+        var table = tableQuery.Run();
         var names = table.Select(row => (string)row.ReadValue(0)).ToArray();
 
         CollectionAssert.Contains(names, "Directory");
@@ -136,7 +146,8 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void EnvironmentVariables_ShouldExposeNamesAndTargetsOnly()
     {
-        var table = CreateAndRunVirtualMachine("select * from os.environmentvariables()").Run();
+        using var tableQuery = CreateAndRunVirtualMachine("select * from os.environmentvariables()");
+        var table = tableQuery.Run();
 
         Assert.IsTrue(table.Columns.Any(column => column.ColumnName == "Name"));
         Assert.IsTrue(table.Columns.Any(column => column.ColumnName == "Target"));
@@ -146,8 +157,10 @@ public class OsRuntimeDiscoveryTests
     [TestMethod]
     public void PathInfo_ShouldReturnSingleRowForExistingAndMissingPaths()
     {
-        var existing = CreateAndRunVirtualMachine("select p.Exists, p.IsDirectory, p.FileName from os.pathinfo('./Files') p").Run().ToList();
-        var missing = CreateAndRunVirtualMachine("select p.Exists, p.IsFile, p.IsDirectory from os.pathinfo('./MissingPathForRuntimeDiscoveryTests') p").Run().ToList();
+        using var existingQuery = CreateAndRunVirtualMachine("select p.Exists, p.IsDirectory, p.FileName from os.pathinfo('./Files') p");
+        var existing = existingQuery.Run().ToList();
+        using var missingQuery = CreateAndRunVirtualMachine("select p.Exists, p.IsFile, p.IsDirectory from os.pathinfo('./MissingPathForRuntimeDiscoveryTests') p");
+        var missing = missingQuery.Run().ToList();
 
         Assert.AreEqual(1, existing.Count);
         Assert.AreEqual(true, existing[0].ReadValue(0));

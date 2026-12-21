@@ -131,11 +131,11 @@ public sealed class SearchDiagnosticTraceabilityRecipeTests
     private static TraceabilityFinding[] ReadCandidates(string root)
     {
         var escapedRoot = EscapeSql(root);
-        var result = Compile(
+        using var resultQuery = Compile(
                 $"select m.Path, m.PatternId, m.LineNumber, m.Utf16Column, m.MatchText " +
                 $"from search.many('{escapedRoot}', {TraceabilityPatterns}) m " +
-                "order by m.Path, m.PatternId, m.LineNumber, m.Utf16Column")
-            .Run();
+                "order by m.Path, m.PatternId, m.LineNumber, m.Utf16Column");
+        var result = resultQuery.Run();
 
         return result
             .Select(row =>

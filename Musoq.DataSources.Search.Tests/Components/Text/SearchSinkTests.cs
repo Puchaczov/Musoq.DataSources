@@ -86,12 +86,12 @@ public sealed class SearchSinkTests
             Write(root, "empty.txt", "no match\n");
             var escapedRoot = root.Replace("\\", "\\\\", StringComparison.Ordinal);
 
-            var matches = Compile($"select Path from search.matches('{escapedRoot}', 'TODO') order by MatchIndex")
-                .Run().ToList();
-            var lines = Compile($"select Path from search.lines('{escapedRoot}', 'TODO') order by LineNumber")
-                .Run().ToList();
-            var files = Compile($"select Path from search.files('{escapedRoot}', 'TODO') order by Path")
-                .Run().ToList();
+            using var matchesQuery = Compile($"select Path from search.matches('{escapedRoot}', 'TODO') order by MatchIndex");
+            var matches = matchesQuery.Run().ToList();
+            using var linesQuery = Compile($"select Path from search.lines('{escapedRoot}', 'TODO') order by LineNumber");
+            var lines = linesQuery.Run().ToList();
+            using var filesQuery = Compile($"select Path from search.files('{escapedRoot}', 'TODO') order by Path");
+            var files = filesQuery.Run().ToList();
 
             Assert.AreEqual(3, matches.Count);
             CollectionAssert.AreEqual(

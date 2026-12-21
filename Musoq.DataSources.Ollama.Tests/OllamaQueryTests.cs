@@ -23,7 +23,7 @@ public class OllamaQueryTests
     {
         const string script = "select IsContentAbout('abc', 'abc') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "yes");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "yes");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -35,7 +35,7 @@ public class OllamaQueryTests
     {
         const string script = "select IsContentAbout('abc', 'abc') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "no");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "no");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -47,7 +47,7 @@ public class OllamaQueryTests
     {
         const string script = "select Sentiment('abc') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "POSITIVE");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "POSITIVE");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -59,7 +59,7 @@ public class OllamaQueryTests
     {
         const string script = "select Sentiment('abc') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "NEGATIVE");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "NEGATIVE");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -71,7 +71,7 @@ public class OllamaQueryTests
     {
         const string script = "select Sentiment('abc') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "NEUTRAL");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "NEUTRAL");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -83,7 +83,7 @@ public class OllamaQueryTests
     {
         const string script = "select Sentiment('abc') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "UNKNOWN");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "UNKNOWN");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -95,7 +95,7 @@ public class OllamaQueryTests
     {
         const string script = "select SummarizeContent('abc') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "summarized");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "summarized");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -107,7 +107,7 @@ public class OllamaQueryTests
     {
         const string script = "select TranslateContent('abc', 'en', 'pl') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "translated");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "translated");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -119,7 +119,7 @@ public class OllamaQueryTests
     {
         const string script = "select e.Value from ollama.llm() source cross apply Entities('abc') e";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "{ entities: ['a', 'b', 'c'] }");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "{ entities: ['a', 'b', 'c'] }");
         var table = vm.Run();
 
         CollectionAssert.AreEquivalent(new[] { "a", "b", "c" }, table.Select(row => row.ReadValue(0)).ToArray());
@@ -131,7 +131,7 @@ public class OllamaQueryTests
         const string script =
             "select LlmPerform('extract email from text', 'example email is me@you.com and here is something else') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "me@you.com");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "me@you.com");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -143,7 +143,7 @@ public class OllamaQueryTests
     {
         const string script = "select DescribeImage('base64OfImage') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "image description");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "image description");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -156,7 +156,7 @@ public class OllamaQueryTests
         const string script =
             "select AskImage('what color is the water in the picture?', 'base64OfImage') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "dirty blue");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "dirty blue");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -169,7 +169,7 @@ public class OllamaQueryTests
         const string script =
             "select IsQuestionApplicableToImage('does it contain plane in the background?', 'base64OfImage') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, "{ result: true }");
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, "{ result: true }");
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -183,7 +183,7 @@ public class OllamaQueryTests
     {
         var script = $"select {function}('Hello world!') from ollama.llm()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(script, string.Empty);
+        using var vm = CreateAndRunVirtualMachineWithResponse(script, string.Empty);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);

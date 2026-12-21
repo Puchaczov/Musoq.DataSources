@@ -31,7 +31,7 @@ public class JiraProjectsTests
 
         var query = "select Key, Name from jira.projects()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -60,7 +60,7 @@ public class JiraProjectsTests
 
         var query = "select Id, Key, Name, Description, Lead, Category from jira.projects()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -88,7 +88,7 @@ public class JiraProjectsTests
 
         var query = "select Key, Name from jira.projects() where Key = 'PROJ1'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -105,7 +105,7 @@ public class JiraProjectsTests
 
         var query = "select Key, Name from jira.projects()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(0, table.Count);

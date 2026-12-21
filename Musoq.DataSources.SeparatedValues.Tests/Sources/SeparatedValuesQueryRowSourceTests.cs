@@ -338,7 +338,7 @@ public sealed class SeparatedValuesQueryRowSourceTests
         WithCsv("Name,Age\nAda,36\nGrace,41\n", path =>
         {
             var query = $"select Age, Name from separatedvalues.comma('{QueryPath(path)}', true, 0)";
-            var compiled = InstanceCreatorHelpers.CompileForExecution(
+            using var compiled = InstanceCreatorHelpers.CompileForExecution(
                 query,
                 $"SeparatedValuesQueryRows_{Guid.NewGuid():N}",
                 new CsvSchemaProvider(),

@@ -233,14 +233,14 @@ public sealed class SearchByteSourceTests
             Assert.AreEqual(2L, directSource.LastExecution!.Occurrences);
 
             var escapedRoot = root.Replace("\\", "\\\\", StringComparison.Ordinal);
-            var resultStream = InstanceCreatorHelpers.CompileForExecution(
+            using var resultStreamQuery = InstanceCreatorHelpers.CompileForExecution(
                     $"select Path, MatchIndex, ByteOffset, ByteLength " +
                     $"from search.bytes('{escapedRoot}', '{patternHex}') b " +
                     "order by ByteOffset",
                     Guid.NewGuid().ToString(),
                     new SearchSchemaProvider(),
-                    EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables())
-                .Run();
+                    EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
+            var resultStream = resultStreamQuery.Run();
             var result = resultStream.ToList();
 
             CollectionAssert.AreEqual(
@@ -294,15 +294,15 @@ public sealed class SearchByteSourceTests
                 directRows[1].WindowBytes);
 
             var escapedRoot = root.Replace("\\", "\\\\", StringComparison.Ordinal);
-            var resultStream = InstanceCreatorHelpers.CompileForExecution(
+            using var resultStreamQuery = InstanceCreatorHelpers.CompileForExecution(
                     $"select ByteOffset, WindowStartByteOffset, WindowByteLength, WindowComplete " +
                     $"from search.bytes('{escapedRoot}', '{patternHex}', " +
                     "(Window: (BeforeBytes: 1, AfterBytes: 2))) b " +
                     "order by ByteOffset",
                     Guid.NewGuid().ToString(),
                     new SearchSchemaProvider(),
-                    EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables())
-                .Run();
+                    EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
+            var resultStream = resultStreamQuery.Run();
             var result = resultStream.ToList();
 
             CollectionAssert.AreEqual(

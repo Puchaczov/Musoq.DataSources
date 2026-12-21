@@ -136,8 +136,9 @@ public sealed class FileSystemPathValidationTests
     {
         try
         {
-            var table = InstanceCreatorHelpers.CompileForExecution("select * from " + source + " s", Guid.NewGuid().ToString(),
-                new ValidationSchemaProvider(), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables()).Run().ToList();
+            using var tableQuery = InstanceCreatorHelpers.CompileForExecution("select * from " + source + " s", Guid.NewGuid().ToString(),
+                new ValidationSchemaProvider(), EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
+            var table = tableQuery.Run().ToList();
             _ = table.Count;
             Assert.Fail("The query should reject its path.");
         }
@@ -174,7 +175,8 @@ public sealed class FileSystemPathValidationTests
             foreach (var value in new[] { path, Path.GetRelativePath(Environment.CurrentDirectory, path) })
             {
                 var escaped = EscapeSql(value);
-                var result = Compile($"select p.InputPath from os.pathinfo('{escaped}') p").Run();
+                using var resultQuery = Compile($"select p.InputPath from os.pathinfo('{escaped}') p");
+                var result = resultQuery.Run();
                 Assert.AreEqual(value, result.Single().ReadValue(0));
                 Assert.AreEqual(1, Compile($"select * from flat.file('{escaped}') f").Run().Count());
                 Assert.AreEqual(1, Compile($"select * from search.matches('{escaped}', 'first\tsecond') m").Run().Count());

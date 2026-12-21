@@ -42,7 +42,7 @@ public class RoslynWhereNodeOptimizationTests
             cross apply s.Projects p
             where p.AssemblyName = 'Solution1.ClassLibrary1'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count,
@@ -60,7 +60,7 @@ public class RoslynWhereNodeOptimizationTests
             cross apply s.Projects p
             where p.Language = 'C#'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count, "Both projects in Solution1 are C# and should be returned");
@@ -80,7 +80,7 @@ public class RoslynWhereNodeOptimizationTests
             cross apply s.Projects p
             where p.AssemblyName = 'NonExistentProject'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "No projects should match a non-existent AssemblyName");
@@ -95,7 +95,7 @@ public class RoslynWhereNodeOptimizationTests
             cross apply s.Projects p
             where p.Name = 'Solution1.ClassLibrary1.Tests'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count,

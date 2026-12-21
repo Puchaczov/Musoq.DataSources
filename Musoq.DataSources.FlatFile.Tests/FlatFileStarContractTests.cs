@@ -41,7 +41,8 @@ public sealed class FlatFileStarContractTests
             var table = schema.GetTableByName(contract.MethodName, context, contract.Arguments.ToArray());
             StarContractAssertions.AssertExcludedColumnsRemainInSchema(table, contract);
 
-            var result = Compile(contract.Query).Run();
+            using var resultQuery = Compile(contract.Query);
+            var result = resultQuery.Run();
             StarContractAssertions.AssertResult(result, contract);
         }
     }

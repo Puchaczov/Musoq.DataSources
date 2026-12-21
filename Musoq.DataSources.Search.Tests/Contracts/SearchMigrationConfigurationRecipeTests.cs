@@ -171,14 +171,14 @@ public sealed class SearchMigrationConfigurationRecipeTests
     private static string[] ReadLexicalUnmigratedPaths(string root)
     {
         var escapedRoot = EscapeSql(root);
-        var result = Compile(
+        using var resultQuery = Compile(
                 $"select deprecated.Path " +
                 $"from search.many('{escapedRoot}', {MigrationPatterns}) deprecated " +
                 $"left outer join search.many('{escapedRoot}', {MigrationPatterns}) replacement " +
                 "on deprecated.Path = replacement.Path and replacement.PatternId = 'replacement' " +
                 "where deprecated.PatternId = 'deprecated' and replacement.Path is null " +
-                "group by deprecated.Path order by deprecated.Path")
-            .Run();
+                "group by deprecated.Path order by deprecated.Path");
+        var result = resultQuery.Run();
 
         return result.Select(static row => (string)row.ReadValue(0)).ToArray();
     }
@@ -186,12 +186,12 @@ public sealed class SearchMigrationConfigurationRecipeTests
     private static MigrationFinding[] ReadFindings(string root, string patterns)
     {
         var escapedRoot = EscapeSql(root);
-        var result = Compile(
+        using var resultQuery = Compile(
                 $"select m.Path, m.PatternId, m.MatchIndex, m.LineNumber, " +
                 $"m.Utf16Column, m.MatchText " +
                 $"from search.many('{escapedRoot}', {patterns}) m " +
-                "order by m.Path, m.PatternId, m.LineNumber, m.Utf16Column, m.MatchIndex")
-            .Run();
+                "order by m.Path, m.PatternId, m.LineNumber, m.Utf16Column, m.MatchIndex");
+        var result = resultQuery.Run();
 
         return result
             .Select(row =>
@@ -217,9 +217,9 @@ public sealed class SearchMigrationConfigurationRecipeTests
     private static string[] ReadPaths(string root)
     {
         var escapedRoot = EscapeSql(root);
-        var result = Compile(
-                $"select p.Path from search.paths('{escapedRoot}') p order by p.Path")
-            .Run();
+        using var resultQuery = Compile(
+                $"select p.Path from search.paths('{escapedRoot}') p order by p.Path");
+        var result = resultQuery.Run();
         return result.Select(static row => NormalizePath((string)row.ReadValue(0))).ToArray();
     }
 

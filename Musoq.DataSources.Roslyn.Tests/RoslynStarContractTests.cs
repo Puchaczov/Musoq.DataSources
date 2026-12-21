@@ -40,7 +40,8 @@ public sealed class RoslynStarContractTests
         var projectsColumn = table.Columns.Single(column => column.ColumnName == "Projects");
         Assert.AreEqual(typeof(ProjectEntity[]), projectsColumn.ColumnType);
 
-        var result = Compile(Cases[0].Query).Run();
+        using var resultQuery = Compile(Cases[0].Query);
+        var result = resultQuery.Run();
         Assert.AreEqual(1, result.Count());
         StarContractAssertions.AssertResult(result, Cases[0]);
     }
@@ -103,7 +104,8 @@ public sealed class RoslynStarContractTests
         {
             try
             {
-                var resultStream = Compile(pair.Value.Query).Run();
+                using var resultStreamQuery = Compile(pair.Value.Query);
+                var resultStream = resultStreamQuery.Run();
                 var result = resultStream.ToList();
 
                 if (pair.Value.HasRows)

@@ -38,7 +38,7 @@ public class QueryDiskTests
     {
         var query = "select Parent.Name from disk.directories('./Directories', false)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -56,7 +56,7 @@ public class QueryDiskTests
     {
         var query = "desc os.files('./', false)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -91,7 +91,7 @@ public class QueryDiskTests
     {
         var query = "desc os.dlls('./', false)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -235,7 +235,7 @@ public class QueryDiskTests
     {
         var query = "select ToHex(GetFileBytes(2), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -249,7 +249,7 @@ public class QueryDiskTests
         var query =
             "select ToHex(EnumerableToArray(Take(Skip(GetFileBytes(), 2), 5)), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -263,7 +263,7 @@ public class QueryDiskTests
         var query =
             "select ToHex(EnumerableToArray(SkipAndTake(GetFileBytes(), 2, 5)), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -276,7 +276,7 @@ public class QueryDiskTests
     {
         var query = "select ToHex(Head(2), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -289,7 +289,7 @@ public class QueryDiskTests
     {
         var query = "select ToHex(Tail(2), '|') from disk.files('./Files', false) where Name = 'File1.txt'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -302,7 +302,7 @@ public class QueryDiskTests
     {
         var query = "select Base64File() from disk.files('./Files', false) where Name = 'File1.txt'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -389,7 +389,7 @@ public class QueryDiskTests
     {
         var query = "select * from disk.DirsCompare('./Directories/Directory1', './Directories/Directory2')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
     }
 
@@ -419,7 +419,7 @@ with IntersectedFiles as (
 )
 select * from IntersectedFiles";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 2, "Table should contain exactly 2 records");
@@ -456,7 +456,7 @@ select RelativeName, 'removed' as state from ThoseInLeft
 union all (RelativeName)
 select RelativeName, 'added' as state from ThoseInRight";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 3, "Table should contain exactly 3 records");
@@ -483,7 +483,7 @@ select RelativeName, 'added' as state from ThoseInRight";
         var query =
             "select DestinationFileRelative from os.dirscompare('./Files', './Files')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         Assert.IsNotNull(table);

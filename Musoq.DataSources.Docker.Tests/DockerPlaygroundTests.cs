@@ -21,7 +21,7 @@ public class DockerPlaygroundTests
     {
         const string query = "desc docker.containers()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -31,7 +31,7 @@ public class DockerPlaygroundTests
     {
         const string query = "select * from docker.containers()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -41,7 +41,7 @@ public class DockerPlaygroundTests
     {
         const string query = "desc docker.images()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -51,7 +51,7 @@ public class DockerPlaygroundTests
     {
         const string query = "select * from docker.images()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -61,7 +61,7 @@ public class DockerPlaygroundTests
     {
         const string query = "desc docker.networks()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -71,7 +71,7 @@ public class DockerPlaygroundTests
     {
         const string query = "select * from docker.networks()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -81,7 +81,7 @@ public class DockerPlaygroundTests
     {
         const string query = "desc docker.volumes()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -91,7 +91,7 @@ public class DockerPlaygroundTests
     {
         const string query = "select * from docker.volumes()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -102,7 +102,7 @@ public class DockerPlaygroundTests
         const string query =
             "select containers.ID, containers.Command, containers.Status, images.ID, images.Size from docker.containers() containers inner join docker.images() images on containers.ImageID = images.ID";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }

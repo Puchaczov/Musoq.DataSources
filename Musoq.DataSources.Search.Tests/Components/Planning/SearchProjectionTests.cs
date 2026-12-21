@@ -216,14 +216,14 @@ public sealed class SearchProjectionTests
             Directory.CreateDirectory(root);
             File.WriteAllText(Path.Combine(root, "fixture.txt"), content);
 
-            var compact = Compile(
+            using var compactQuery = Compile(
                     $"select Path, MatchIndex, ByteOffset, ByteLength, LineNumber, Utf16Column, Utf16Length " +
-                    $"from search.matches('{escapedRoot}', 'TODO') order by MatchIndex")
-                .Run().ToList();
-            var withText = Compile(
+                    $"from search.matches('{escapedRoot}', 'TODO') order by MatchIndex");
+            var compact = compactQuery.Run().ToList();
+            using var withTextQuery = Compile(
                     $"select Path, MatchIndex, ByteOffset, ByteLength, LineNumber, Utf16Column, Utf16Length, MatchText " +
-                    $"from search.matches('{escapedRoot}', 'TODO') order by MatchIndex")
-                .Run().ToList();
+                    $"from search.matches('{escapedRoot}', 'TODO') order by MatchIndex");
+            var withText = withTextQuery.Run().ToList();
 
             Assert.AreEqual(3, compact.Count);
             Assert.AreEqual(3, withText.Count);
@@ -257,10 +257,10 @@ public sealed class SearchProjectionTests
             Directory.CreateDirectory(root);
             File.WriteAllText(Path.Combine(root, "fixture.txt"), "TODO x TODO\n");
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.Path from search.matches('{escapedRoot}', 'TODO') m " +
-                    "where m.MatchText = 'TODO' order by m.MatchIndex")
-                .Run().ToList();
+                    "where m.MatchText = 'TODO' order by m.MatchIndex");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             CollectionAssert.AreEqual(
@@ -330,9 +330,9 @@ public sealed class SearchProjectionTests
             Directory.CreateDirectory(root);
             File.WriteAllText(Path.Combine(root, "fixture.txt"), "TODO\n");
 
-            var result = Compile(
-                    $"select * from search.matches('{escapedRoot}', 'TODO')")
-                .Run().ToList();
+            using var resultQuery = Compile(
+                    $"select * from search.matches('{escapedRoot}', 'TODO')");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("TODO", result[0].ReadValue(8));
@@ -354,10 +354,10 @@ public sealed class SearchProjectionTests
             Directory.CreateDirectory(root);
             File.WriteAllText(Path.Combine(root, "fixture.txt"), "TODO TODO\n");
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.Path from search.matches('{escapedRoot}', 'TODO') m " +
-                    "order by m.MatchIndex")
-                .Run().ToList();
+                    "order by m.MatchIndex");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             CollectionAssert.AreEqual(

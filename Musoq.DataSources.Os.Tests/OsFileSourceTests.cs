@@ -23,8 +23,9 @@ public class OsFileSourceTests
     [TestMethod]
     public void File_ShouldReturnSingleMetadataRow()
     {
-        var table = CreateAndRunVirtualMachine(
-            "select f.Name, f.Extension, f.Length from os.file('./Files/File1.txt') f").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine(
+            "select f.Name, f.Extension, f.Length from os.file('./Files/File1.txt') f");
+        var table = tableQuery.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("File1.txt", table[0].ReadValue(0));
@@ -35,8 +36,9 @@ public class OsFileSourceTests
     [TestMethod]
     public void File_ShouldUseExistingTextContentHelper()
     {
-        var table = CreateAndRunVirtualMachine(
-            "select f.GetFileContent() from os.file('./Files/File1.txt') f").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine(
+            "select f.GetFileContent() from os.file('./Files/File1.txt') f");
+        var table = tableQuery.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("Example file 1.", table[0].ReadValue(0));
@@ -45,8 +47,9 @@ public class OsFileSourceTests
     [TestMethod]
     public void File_ShouldUseExistingByteContentHelpers()
     {
-        var table = CreateAndRunVirtualMachine(
-            "select ToHex(f.Head(2), '|'), f.Base64File() from os.file('./Files/File1.txt') f").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine(
+            "select ToHex(f.Head(2), '|'), f.Base64File() from os.file('./Files/File1.txt') f");
+        var table = tableQuery.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("EF|BB", table[0].ReadValue(0));
@@ -56,8 +59,9 @@ public class OsFileSourceTests
     [TestMethod]
     public void File_ShouldApplyAcceptedNamePredicate()
     {
-        var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.Name = 'File1.txt'").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine(
+            "select f.Name from os.file('./Files/File1.txt') f where f.Name = 'File1.txt'");
+        var table = tableQuery.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("File1.txt", table[0].ReadValue(0));
@@ -66,8 +70,9 @@ public class OsFileSourceTests
     [TestMethod]
     public void File_ShouldReturnNoRowsWhenAcceptedNamePredicateDoesNotMatch()
     {
-        var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.Name = 'Other.txt'").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine(
+            "select f.Name from os.file('./Files/File1.txt') f where f.Name = 'Other.txt'");
+        var table = tableQuery.Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }
@@ -75,10 +80,12 @@ public class OsFileSourceTests
     [TestMethod]
     public void File_ShouldApplyAcceptedExtensionPredicate()
     {
-        var matching = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.Extension = '.txt'").Run().ToList();
-        var nonMatching = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.Extension = '.bin'").Run().ToList();
+        using var matchingQuery = CreateAndRunVirtualMachine(
+            "select f.Name from os.file('./Files/File1.txt') f where f.Extension = '.txt'");
+        var matching = matchingQuery.Run().ToList();
+        using var nonMatchingQuery = CreateAndRunVirtualMachine(
+            "select f.Name from os.file('./Files/File1.txt') f where f.Extension = '.bin'");
+        var nonMatching = nonMatchingQuery.Run().ToList();
 
         Assert.AreEqual(1, matching.Count);
         Assert.AreEqual("File1.txt", matching[0].ReadValue(0));
@@ -88,8 +95,9 @@ public class OsFileSourceTests
     [TestMethod]
     public void File_ShouldApplyAcceptedFileNamePredicate()
     {
-        var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/File1.txt') f where f.FileName = 'File1.txt'").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine(
+            "select f.Name from os.file('./Files/File1.txt') f where f.FileName = 'File1.txt'");
+        var table = tableQuery.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
         Assert.AreEqual("File1.txt", table[0].ReadValue(0));
@@ -198,8 +206,9 @@ public class OsFileSourceTests
             File.WriteAllText(Path.Combine(directory.FullName, "Match.txt"), "match");
 
             var path = directory.FullName.Replace('\\', '/');
-            var table = CreateAndRunVirtualMachine(
-                $"select f.Name from os.files('{path}', false) f where f.Name = '*.txt'").Run().ToList();
+            using var tableQuery = CreateAndRunVirtualMachine(
+                $"select f.Name from os.files('{path}', false) f where f.Name = '*.txt'");
+            var table = tableQuery.Run().ToList();
 
             Assert.AreEqual(0, table.Count);
         }
@@ -243,8 +252,9 @@ public class OsFileSourceTests
     [TestMethod]
     public void File_ShouldReturnNoRowsForMissingPath()
     {
-        var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files/MissingFileForSingularSource.txt') f").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine(
+            "select f.Name from os.file('./Files/MissingFileForSingularSource.txt') f");
+        var table = tableQuery.Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }
@@ -252,8 +262,9 @@ public class OsFileSourceTests
     [TestMethod]
     public void File_ShouldReturnNoRowsForDirectoryPath()
     {
-        var table = CreateAndRunVirtualMachine(
-            "select f.Name from os.file('./Files') f").Run().ToList();
+        using var tableQuery = CreateAndRunVirtualMachine(
+            "select f.Name from os.file('./Files') f");
+        var table = tableQuery.Run().ToList();
 
         Assert.AreEqual(0, table.Count);
     }

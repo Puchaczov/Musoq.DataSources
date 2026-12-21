@@ -26,12 +26,10 @@ public abstract class PlaygroundTestsBase
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
 
             var tableStream = compiledQuery.Run();
-            var table = tableStream.ToList();
             var columns = tableStream.Columns.ToArray();
 
             testContext.WriteLine(
                 $"Columns: {string.Join(", ", columns.Select(column => $"{column.ColumnName} ({column.ColumnType.Name})"))}");
-            testContext.WriteLine($"Rows: {table.Count}");
 
             foreach (var expectedColumn in expectedColumns)
             {
@@ -43,14 +41,17 @@ public abstract class PlaygroundTestsBase
                     $"Expected column '{expectedColumn}' was not returned.");
             }
 
-            var sampleCount = Math.Min(3, table.Count);
-            for (var index = 0; index < sampleCount; index++)
+            var count = 0;
+            foreach (var row in tableStream)
             {
-                var values = table[index].ReadValues()
+                var index = count++;
+                if (index >= 3) continue;
+                var values = row.ReadValues()
                     .Select(value => value?.ToString() ?? "<null>");
 
                 testContext.WriteLine($"Row {index}: {string.Join(" | ", values)}");
             }
+            testContext.WriteLine($"Rows: {count}");
         }
         catch (Exception exception)
         {

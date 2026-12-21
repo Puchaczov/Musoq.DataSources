@@ -71,7 +71,7 @@ public class GitToSqlTests
                         from git.repository('{RepositoryPath}')
                     """.Replace("{RepositoryPath}", "C:\\NonExistentPath");
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var exception = Assert.ThrowsExactly<QueryExecutionException>(() =>
         {
@@ -114,7 +114,7 @@ public class GitToSqlTests
                             from git.repository('{RepositoryPath}')
                         """.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
 
             var result = vm.Run().ToList();
 
@@ -174,7 +174,7 @@ public class GitToSqlTests
                         from git.repository('{RepositoryPath}') repository cross apply repository.Branches as Branch
                     """.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var result = vm.Run().ToList();
 
@@ -233,7 +233,7 @@ public class GitToSqlTests
                 Commit.Committer
             from git.repository('{RepositoryPath}') repository cross apply repository.Commits as Commit";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 5, "Result should have 5 entries");
@@ -354,7 +354,7 @@ public class GitToSqlTests
                 t.Commit.Sha
             from git.tags('{RepositoryPath}') t";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
         var result = vm.Run().ToList();
 
@@ -385,7 +385,7 @@ public class GitToSqlTests
                 Stash.Message
             from git.repository('{RepositoryPath}') repository cross apply repository.Stashes as Stash";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
         var result = vm.Run().ToList();
 
@@ -408,7 +408,7 @@ public class GitToSqlTests
                 s.Message
             from git.stashes('{RepositoryPath}') s";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -433,7 +433,7 @@ public class GitToSqlTests
                 Difference.NewSha
             from git.repository('{RepositoryPath}') repository cross apply repository.DifferenceBetween(repository.CommitFrom('bf85425'), repository.CommitFrom('3250d89')) as Difference";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
         var result = vm.Run().ToList();
 
@@ -466,7 +466,7 @@ public class GitToSqlTests
                 Difference.NewSha
             from git.repository('{RepositoryPath}') repository cross apply repository.DifferenceBetween(repository.BranchFrom('master'), repository.BranchFrom('feature/feature_a')) as Difference";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
 
         var result = vm.Run().ToList();
 
@@ -614,7 +614,7 @@ public class GitToSqlTests
                 MaxSha
             from Commits;".Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count == 1);
@@ -638,7 +638,7 @@ public class GitToSqlTests
             from git.commits('{RepositoryPath}') c
             where c.Author = 'anonymous'";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0);
@@ -661,7 +661,7 @@ public class GitToSqlTests
                 b.Tip.Sha
             from git.branches('{RepositoryPath}') b";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0);
@@ -687,7 +687,7 @@ public class GitToSqlTests
                 h.OldPath
             from git.filehistory('{RepositoryPath}', '*') h";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 0);
@@ -713,7 +713,7 @@ public class GitToSqlTests
                 h.ChangeType
             from git.filehistory('{RepositoryPath}', 'README.md') h";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 0);
@@ -737,7 +737,7 @@ public class GitToSqlTests
             from git.commits('{RepositoryPath}') c
             cross apply c.Parents as p";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 0);
@@ -754,7 +754,7 @@ public class GitToSqlTests
                 r.Url
             from git.remotes('{RepositoryPath}') r";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 0);
@@ -772,7 +772,7 @@ public class GitToSqlTests
                 FilePath
             from git.filehistory('{RepositoryPath}', 'README.md')";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, "README.md should have at least 1 change");
@@ -790,7 +790,7 @@ public class GitToSqlTests
                 FilePath
             from git.filehistory('{RepositoryPath}', 'README.md', 1)";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should return exactly 1 change (most recent)");
@@ -806,7 +806,7 @@ public class GitToSqlTests
                 CommitSha
             from git.filehistory('{RepositoryPath}', '*')";
 
-        var vmAll = CreateAndRunVirtualMachine(queryAll.Replace("{RepositoryPath}",
+        using var vmAll = CreateAndRunVirtualMachine(queryAll.Replace("{RepositoryPath}",
             unpackedRepositoryPath.Path.Escape()));
         var allResults = vmAll.Run().ToList();
 
@@ -820,7 +820,7 @@ public class GitToSqlTests
                 FilePath
             from git.filehistory('{RepositoryPath}', '*', 1, 1)";
 
-        var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
+        using var vm = CreateAndRunVirtualMachine(query.Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should return exactly 1 change");
@@ -839,7 +839,7 @@ public class GitToSqlTests
                 CommitSha
             from git.filehistory('{RepositoryPath}', '*')";
 
-        var vmAll = CreateAndRunVirtualMachine(queryAll.Replace("{RepositoryPath}",
+        using var vmAll = CreateAndRunVirtualMachine(queryAll.Replace("{RepositoryPath}",
             unpackedRepositoryPath.Path.Escape()));
         var allResults = vmAll.Run().ToList();
 
@@ -853,7 +853,7 @@ public class GitToSqlTests
                 FilePath
             from git.filehistory('{RepositoryPath}', '*', -1)";
 
-        var vm = CreateAndRunVirtualMachine(queryOldest.Replace("{RepositoryPath}",
+        using var vm = CreateAndRunVirtualMachine(queryOldest.Replace("{RepositoryPath}",
             unpackedRepositoryPath.Path.Escape()));
         var result = vm.Run().ToList();
 

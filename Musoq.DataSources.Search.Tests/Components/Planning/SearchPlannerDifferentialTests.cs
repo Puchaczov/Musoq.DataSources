@@ -176,15 +176,15 @@ public sealed class SearchPlannerDifferentialTests
         {
             CreateFixture(root);
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select p.Path, p.Origin, p.EntryKind, " +
                     "m.PatternId, m.MatchIndex, m.ByteOffset, m.ByteLength, " +
                     "m.LineNumber, m.Utf16Column, m.Utf16Length " +
                     $"from search.paths('{escapedRoot}') p " +
                     $"inner join search.matches('{escapedRoot}', '{Literal}') m on p.Path = m.Path " +
                     "where p.EntryKind = 'file' and m.LineNumber >= 2 " +
-                    "order by p.Path desc, m.MatchIndex desc take 2")
-                .Run().ToList();
+                    "order by p.Path desc, m.MatchIndex desc take 2");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             CollectionAssert.AreEqual(

@@ -191,8 +191,7 @@ public sealed class SeparatedValuesQueryRowSemanticTests
                 $"SeparatedValuesEnumDiagnostic_{Guid.NewGuid():N}",
                 new CsvSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-            var table = compiled.Run().ToList();
-            var exception = Assert.Throws<Exception>(() => _ = table[0]);
+            var exception = Assert.Throws<QueryExecutionException>(() => compiled.Run().First());
 
             StringAssert.Contains(exception.ToString(), "enum 'StatusKind'");
             StringAssert.Contains(exception.ToString(), "Int32");
@@ -232,8 +231,7 @@ public sealed class SeparatedValuesQueryRowSemanticTests
                 $"SeparatedValuesEnumUtf8Diagnostic_{Guid.NewGuid():N}",
                 new CsvSchemaProvider(),
                 EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
-            var table = compiled.Run().ToList();
-            var exception = Assert.Throws<Exception>(() => _ = table[0]);
+            var exception = Assert.Throws<QueryExecutionException>(() => compiled.Run().First());
             StringAssert.Contains(exception.ToString(), "row 1");
             StringAssert.Contains(exception.ToString(), "<malformed UTF-8 field>");
         }

@@ -191,12 +191,12 @@ public sealed class SearchProximityRecipeTests
     private static ProximityOccurrence[] ReadOccurrences(string root)
     {
         var escapedRoot = EscapeSql(root);
-        var result = Compile(
+        using var resultQuery = Compile(
                 $"select m.Path, m.PatternId, m.MatchIndex, m.LineNumber, " +
                 $"m.Utf16Column, m.Utf16Length, m.MatchText " +
                 $"from search.many('{escapedRoot}', {ProximityPatterns}) m " +
-                "order by m.Path, m.PatternId, m.LineNumber, m.Utf16Column, m.MatchIndex")
-            .Run();
+                "order by m.Path, m.PatternId, m.LineNumber, m.Utf16Column, m.MatchIndex");
+        var result = resultQuery.Run();
 
         return result
             .Select(row => new ProximityOccurrence(

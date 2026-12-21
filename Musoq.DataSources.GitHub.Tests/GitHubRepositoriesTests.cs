@@ -34,7 +34,7 @@ public class GitHubRepositoriesTests
         var query =
             "select Id, Name, FullName, Description, StargazersCount, ForksCount, Language from github.repositories()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -62,7 +62,7 @@ public class GitHubRepositoriesTests
 
         var query = "select Id, Name, FullName from github.repositories('testowner') order by Id";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -89,7 +89,7 @@ public class GitHubRepositoriesTests
 
         var query = "select Name, Language from github.repositories() where Language = 'C#'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -113,7 +113,7 @@ public class GitHubRepositoriesTests
 
         var query = "select Name, Visibility from github.repositories() where Visibility = 'public'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 

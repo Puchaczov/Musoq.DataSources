@@ -37,12 +37,12 @@ public sealed class SearchEvidenceRecipeTests
         {
             Write(root, "fixture.txt", "before\nTODO 🚀 TODO\n");
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.Path, m.MatchIndex, m.ByteOffset, m.ByteLength, " +
                     $"m.LineNumber, m.Utf16Column, m.Utf16Length " +
                     $"from search.matches('{escapedRoot}', 'TODO') m " +
-                    "order by m.Path, m.MatchIndex")
-                .Run().ToList();
+                    "order by m.Path, m.MatchIndex");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             Assert.AreEqual("fixture.txt", result[0].ReadValue(0));
@@ -72,10 +72,10 @@ public sealed class SearchEvidenceRecipeTests
         {
             Write(root, "fixture.txt", "prefix TODO suffix\n");
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.Path, m.LineNumber, m.Utf16Column, m.MatchText " +
-                    $"from search.matches('{escapedRoot}', 'TODO') m")
-                .Run().ToList();
+                    $"from search.matches('{escapedRoot}', 'TODO') m");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("fixture.txt", result[0].ReadValue(0));
@@ -198,12 +198,12 @@ public sealed class SearchEvidenceRecipeTests
                 .SelectMany(static chunk => chunk)
                 .OrderBy(static row => row.Path, StringComparer.Ordinal)
                 .ToArray();
-            var report = Compile(
+            using var reportQuery = Compile(
                     $"select c.Path, c.OccurrenceCount, c.MatchingLineCount, " +
                     $"c.BytesScanned, c.Complete " +
                     $"from search.counts('{escapedRoot}', 'TODO') c " +
-                    "where c.OccurrenceCount = 0 order by c.Path")
-                .Run().ToList();
+                    "where c.OccurrenceCount = 0 order by c.Path");
+            var report = reportQuery.Run().ToList();
 
             Assert.AreEqual(0, matchRows.Length);
             Assert.AreEqual(2, countRows.Length);

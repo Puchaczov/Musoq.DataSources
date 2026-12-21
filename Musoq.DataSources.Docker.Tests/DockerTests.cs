@@ -61,7 +61,7 @@ public class DockerTests
         var query =
             "select ID, Image, ImageID, Command, Created, State, Status, SizeRw, SizeRootFs, NetworkSettings, FlattenPorts from docker.containers()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -128,7 +128,7 @@ public class DockerTests
         var query =
             "select Created, ID, ParentID, SharedSize, Size, VirtualSize from docker.images()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -174,7 +174,7 @@ public class DockerTests
 
         var query = "select CreatedAt, Driver, Mountpoint, Name, Scope from docker.volumes()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -225,7 +225,7 @@ public class DockerTests
         var query =
             "select Created, Driver, EnableIPv6, ID, Internal, Name, Scope from docker.networks()";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 

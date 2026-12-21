@@ -36,7 +36,7 @@ public class CsvTests
         var query =
             "SELECT Name FROM separatedvalues.comma('./TestData/Files/BankingTransactionsWithSkippedLines.csv', true, 2)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -67,7 +67,7 @@ public class CsvTests
                     "couple separatedvalues.comma with table CsvFile as SourceCsvFile;" +
                     "select Name from SourceCsvFile('./TestData/Files/BankingTransactionsWithSkippedLines.csv', true, 2);";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -99,7 +99,7 @@ public class CsvTests
                     "couple separatedvalues.comma with table Persons as SourceOfPersons;" +
                     "select Id, Name from SourceOfPersons('./TestData/Files/Persons.csv', true, 0)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -148,7 +148,7 @@ public class CsvTests
                     "couple separatedvalues.comma with table BankingTransactions as SourceOfBankingTransactions;" +
                     "select Category, Money from SourceOfBankingTransactions('./TestData/Files/BankingTransactionsNullValues.csv', true, 0) where (Category is null) or (Money is null)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -198,7 +198,7 @@ public class CsvTests
     {
         var query = "SELECT Name FROM separatedvalues.comma('./TestData/Files/BankingTransactions.csv', true, 0)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -224,7 +224,7 @@ public class CsvTests
     {
         var query = "SELECT Column3 FROM separatedvalues.comma('./TestData/Files/BankingTransactionsNoHeader.csv', false, 0)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -251,7 +251,7 @@ public class CsvTests
         var query =
             "SELECT Count(OperationDate) FROM separatedvalues.comma('./TestData/Files/BankingTransactions.csv', true, 0)";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -278,7 +278,7 @@ select
 from separatedvalues.comma('./TestData/Files/BankingTransactions.csv', true, 0)
 group by ExtractFromDate(OperationDate, 'month')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -330,7 +330,7 @@ select
 from separatedvalues.comma('./TestData/Files/Persons.csv', true, 0) persons
 inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grades on persons.Id = grades.PersonId";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -447,7 +447,7 @@ inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grad
     {
         var query = File.ReadAllText("./TestData/Test1/Query.txt");
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count == 6, "Table should contain exactly 6 records");
@@ -520,7 +520,7 @@ inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grad
     {
         var query = "desc separatedvalues";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -533,7 +533,7 @@ inner join separatedvalues.comma('./TestData/Files/Gradebook.csv', true, 0) grad
     {
         var query = "desc separatedvalues.comma";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 

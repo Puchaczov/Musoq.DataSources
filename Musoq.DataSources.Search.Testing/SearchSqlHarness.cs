@@ -20,7 +20,7 @@ public sealed class SearchSqlHarness
 
         try
         {
-            var compiled = InstanceCreatorHelpers.CompileForExecution(
+            using var compiled = InstanceCreatorHelpers.CompileForExecution(
                 query,
                 $"search-contract-{Guid.NewGuid():N}",
                 new SearchSchemaProvider(),

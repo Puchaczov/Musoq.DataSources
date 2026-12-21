@@ -45,7 +45,7 @@ public class GitSchemaDescribeTests
     {
         var query = "desc git";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -85,7 +85,7 @@ public class GitSchemaDescribeTests
     {
         var query = "desc git.repository";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -109,7 +109,7 @@ public class GitSchemaDescribeTests
         {
             var query = $"desc git.repository('{repositoryPath.Escape()}')";
 
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
             var tableStream = vm.Run();
             var table = tableStream.ToList();
 
@@ -148,7 +148,7 @@ public class GitSchemaDescribeTests
 
         try
         {
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
             var table = vm.Run();
             Assert.Fail("Should have thrown an exception for unknown method");
         }
@@ -170,7 +170,7 @@ public class GitSchemaDescribeTests
     {
         var query = "desc git";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         foreach (var column in table.Columns)
@@ -186,11 +186,11 @@ public class GitSchemaDescribeTests
         try
         {
             var queryNoArgs = "desc git.repository";
-            var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
+            using var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
             var tableNoArgs = vmNoArgs.Run().ToList();
 
             var queryWithArgs = $"desc git.repository('{repositoryPath.Escape()}')";
-            var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
+            using var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
             var tableWithArgs = vmWithArgs.Run().ToList();
 
             Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,

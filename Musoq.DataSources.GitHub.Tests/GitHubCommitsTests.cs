@@ -37,7 +37,7 @@ public class GitHubCommitsTests
         var query =
             "select Sha, ShortSha, Message, AuthorName, AuthorEmail from github.commits('testowner', 'testrepo') order by Sha";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -68,7 +68,7 @@ public class GitHubCommitsTests
 
         var query = "select Sha, Message from github.commits('testowner', 'testrepo', 'feature-branch')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -99,7 +99,7 @@ public class GitHubCommitsTests
 
         var query = "select c.Sha, c.Message from github.commits('testowner', 'testrepo', 'main') c";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -129,7 +129,7 @@ public class GitHubCommitsTests
         var query =
             "select c.Sha, c.Message, c.AuthorName from github.branchcommits('testowner', 'testrepo', 'main', 'feature/my-feature') c order by c.Sha";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -157,7 +157,7 @@ public class GitHubCommitsTests
 
         var query = "select c.Sha from github.branchcommits('testowner', 'testrepo', 'main', 'feature/empty') c";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -181,7 +181,7 @@ public class GitHubCommitsTests
         var query =
             "select Sha, AuthorLogin from github.commits('testowner', 'testrepo') where AuthorLogin = 'user1'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 

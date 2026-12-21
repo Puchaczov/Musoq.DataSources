@@ -20,7 +20,7 @@ public class GitPlaygroundTests
     {
         var query = $"select * from git.filehistory('{RepositoryPath.Escape()}', 'Musoq.DataSources.Git.csproj')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -30,7 +30,7 @@ public class GitPlaygroundTests
     {
         var query = $"select * from git.filehistory('{RepositoryPath.Escape()}', 'Musoq.DataSources.Git.csproj', 1)";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -41,7 +41,7 @@ public class GitPlaygroundTests
         var query =
             $"select * from git.filehistory('{RepositoryPath.Escape()}', 'Musoq.DataSources.Git.csproj', 1, 2)";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -51,7 +51,7 @@ public class GitPlaygroundTests
     {
         var query = $"desc git.filehistory('{RepositoryPath.Escape()}', 'Musoq.DataSources.Git.csproj')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -61,7 +61,7 @@ public class GitPlaygroundTests
     {
         var query = $"select * from git.filehistory('{RepositoryPath.Escape()}', '*.csproj')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -71,7 +71,7 @@ public class GitPlaygroundTests
     {
         var query = $"select * from git.repository('{RepositoryPath.Escape()}')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -81,7 +81,7 @@ public class GitPlaygroundTests
     {
         var query = $"select * from git.commits('{RepositoryPath.Escape()}')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -91,7 +91,7 @@ public class GitPlaygroundTests
     {
         var query = $"select * from git.branches('{RepositoryPath.Escape()}')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -101,7 +101,7 @@ public class GitPlaygroundTests
     {
         var query = $"select * from git.tags('{RepositoryPath.Escape()}')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -111,7 +111,7 @@ public class GitPlaygroundTests
     {
         var query = $"select * from git.status('{RepositoryPath.Escape()}')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }
@@ -121,7 +121,7 @@ public class GitPlaygroundTests
     {
         var query = $"select * from git.remotes('{RepositoryPath.Escape()}')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query);
 
         var table = vm.Run();
     }

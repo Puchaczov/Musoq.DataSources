@@ -273,12 +273,12 @@ public sealed class SearchPredicatePlanningTests
                 $"left outer join search.matches('{escapedRoot}', 'TODO') m on p.Path = m.Path " +
                 "where m.Path = 'alpha.txt' order by p.Path";
 
-            var result = InstanceCreatorHelpers.CompileForExecution(
+            using var resultQuery = InstanceCreatorHelpers.CompileForExecution(
                     query,
                     Guid.NewGuid().ToString(),
                     new SearchSchemaProvider(),
-                    EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables())
-                .Run().ToList();
+                    EnvironmentVariablesHelpers.CreateMockedEnvironmentVariables());
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("alpha.txt", result[0].ReadValue(0));

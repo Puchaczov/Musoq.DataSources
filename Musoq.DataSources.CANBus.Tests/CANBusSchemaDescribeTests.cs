@@ -30,7 +30,7 @@ public class CANBusSchemaDescribeTests
     {
         var query = "desc can";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -64,7 +64,7 @@ public class CANBusSchemaDescribeTests
     {
         var query = "desc can.messages";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -84,7 +84,7 @@ public class CANBusSchemaDescribeTests
     {
         var query = "desc can.signals";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -104,7 +104,7 @@ public class CANBusSchemaDescribeTests
     {
         var query = "desc can.separatedvalues";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -142,7 +142,7 @@ public class CANBusSchemaDescribeTests
     {
         var query = "desc can.messages('./Data/1/1.dbc')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -172,7 +172,7 @@ public class CANBusSchemaDescribeTests
     {
         var query = "desc can.signals('./Data/1/1.dbc')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -214,7 +214,7 @@ public class CANBusSchemaDescribeTests
 
         try
         {
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
             var table = vm.Run();
             Assert.Fail("Should have thrown an exception for unknown method");
         }
@@ -236,7 +236,7 @@ public class CANBusSchemaDescribeTests
     {
         var query = "desc can";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         foreach (var column in table.Columns)
@@ -248,11 +248,11 @@ public class CANBusSchemaDescribeTests
     public void DescMessagesNoArgs_VsWithArgs_ShouldReturnDifferentResults()
     {
         var queryNoArgs = "desc can.messages";
-        var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
+        using var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
         var tableNoArgs = vmNoArgs.Run().ToList();
 
         var queryWithArgs = "desc can.messages('./Data/1/1.dbc')";
-        var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
+        using var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
         var tableWithArgs = vmWithArgs.Run().ToList();
 
         Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,

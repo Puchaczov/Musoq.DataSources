@@ -41,7 +41,7 @@ public partial class RoslynToSqlTests
     {
         var query = $"select s.Id from csharp.solution('{Solution1SolutionPath.Escape()}') s";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -55,7 +55,7 @@ public partial class RoslynToSqlTests
         var query =
             $"select p.Id, p.FilePath, p.OutputFilePath, p.OutputRefFilePath, p.DefaultNamespace, p.Language, p.AssemblyName, p.Name, p.IsSubmission, p.Version from csharp.solution('{Solution1SolutionPath.Escape()}') s cross apply s.Projects p";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -92,7 +92,7 @@ public partial class RoslynToSqlTests
         var query =
             $"select t.Name from csharp.solution('{Solution1SolutionPath.Escape()}') s cross apply s.Projects p cross apply p.Types t";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -133,7 +133,7 @@ public partial class RoslynToSqlTests
         var query =
             $"select t.Name, t.IsClass, t.IsEnum, t.IsInterface from csharp.solution('{Solution1SolutionPath.Escape()}') s cross apply s.Projects p cross apply p.Types t where t.Name in ('Class1', 'Interface1', 'Enum1', 'Tests', 'PartialTestClass', 'CyclomaticComplexityClass1')";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -162,7 +162,7 @@ public partial class RoslynToSqlTests
         var query =
             $"select d.Name, d.Text, d.ClassCount, d.InterfaceCount, d.EnumCount from csharp.solution('{Solution1SolutionPath.Escape()}') s cross apply s.Projects p cross apply p.Documents d where d.Name = 'Class1.cs'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -210,7 +210,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'Class1'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -233,7 +233,7 @@ public partial class RoslynToSqlTests
         Assert.AreEqual(1, result[0].ReadValue(13));
         Assert.AreEqual(2.0, result[0].ReadValue(14));
 
-        var baseTypesResult = CompileQuery("""
+        using var baseTypesResultQuery = CompileQuery("""
                     select baseType.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects p
@@ -241,14 +241,15 @@ public partial class RoslynToSqlTests
                     cross apply d.Classes c
                     cross apply c.BaseTypes baseType
                     where c.Name = 'Class1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var baseTypesResult = baseTypesResultQuery.Run();
 
         var baseTypes = baseTypesResult.Select(row => row.ReadValue(0)?.ToString()).ToList();
 
         Assert.AreEqual(1, baseTypes.Count);
         Assert.AreEqual("Object", baseTypes.First());
 
-        var interfacesResult = CompileQuery("""
+        using var interfacesResultQuery = CompileQuery("""
                     select interfaceName.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects p
@@ -256,14 +257,15 @@ public partial class RoslynToSqlTests
                     cross apply d.Classes c
                     cross apply c.Interfaces interfaceName
                     where c.Name = 'Class1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var interfacesResult = interfacesResultQuery.Run();
 
         var interfaces = interfacesResult.Select(row => row.ReadValue(0)?.ToString()).ToList();
 
         Assert.AreEqual(1, interfaces.Count);
         Assert.AreEqual("Interface1", interfaces.First());
 
-        var typeParametersResult = CompileQuery("""
+        using var typeParametersResultQuery = CompileQuery("""
                     select typeParameter.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects p
@@ -271,11 +273,12 @@ public partial class RoslynToSqlTests
                     cross apply d.Classes c
                     cross apply c.TypeParameters typeParameter
                     where c.Name = 'Class1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var typeParametersResult = typeParametersResultQuery.Run().ToList();
 
         Assert.AreEqual(0, typeParametersResult.Count);
 
-        var memberNamesResult = CompileQuery("""
+        using var memberNamesResultQuery = CompileQuery("""
                     select memberName.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects p
@@ -283,7 +286,8 @@ public partial class RoslynToSqlTests
                     cross apply d.Classes c
                     cross apply c.MemberNames memberName
                     where c.Name = 'Class1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var memberNamesResult = memberNamesResultQuery.Run();
 
         var memberNames = memberNamesResult.Select(row => row.ReadValue(0)?.ToString()).ToList();
         Assert.AreEqual(8, memberNames.Count);
@@ -295,7 +299,7 @@ public partial class RoslynToSqlTests
         Assert.IsTrue(memberNames.Contains("Property1"));
         Assert.IsTrue(memberNames.Contains("get_Property1"));
 
-        var attributesResult = CompileQuery("""
+        using var attributesResultQuery = CompileQuery("""
                     select attribute.Name
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects p
@@ -303,7 +307,8 @@ public partial class RoslynToSqlTests
                     cross apply d.Classes c
                     cross apply c.Attributes attribute
                     where c.Name = 'Class1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var attributesResult = attributesResultQuery.Run().ToList();
 
         Assert.AreEqual(0, attributesResult.Count);
     }
@@ -322,7 +327,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'Tests'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -347,7 +352,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'Class1'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -383,7 +388,7 @@ public partial class RoslynToSqlTests
                 r.ReadValue(2) != null),
             "Missing or invalid Method4 record");
 
-        var parametersResult = CompileQuery("""
+        using var parametersResultQuery = CompileQuery("""
                     select p.Name, p.Type
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects p0
@@ -392,13 +397,14 @@ public partial class RoslynToSqlTests
                     cross apply c.Methods m
                     cross apply m.Parameters p
                     where c.Name = 'Class1' and m.Name = 'Method3'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var parametersResult = parametersResultQuery.Run().ToList();
 
         Assert.AreEqual(1, parametersResult.Count);
         Assert.AreEqual("a", parametersResult[0].ReadValue(0).ToString());
         Assert.AreEqual("Int32", parametersResult[0].ReadValue(1).ToString());
 
-        var modifiersResult = CompileQuery("""
+        using var modifiersResultQuery = CompileQuery("""
                     select modifier.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects p
@@ -407,11 +413,12 @@ public partial class RoslynToSqlTests
                     cross apply c.Methods m
                     cross apply m.Modifiers modifier
                     where c.Name = 'Class1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var modifiersResult = modifiersResultQuery.Run().ToList();
 
         Assert.AreEqual(5, modifiersResult.Count);
 
-        var attributesResult = CompileQuery("""
+        using var attributesResultQuery = CompileQuery("""
                     select attribute.Name
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects p
@@ -420,7 +427,8 @@ public partial class RoslynToSqlTests
                     cross apply c.Methods m
                     cross apply m.Attributes attribute
                     where c.Name = 'Class1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var attributesResult = attributesResultQuery.Run().ToList();
 
         Assert.AreEqual(0, attributesResult.Count);
     }
@@ -440,7 +448,7 @@ public partial class RoslynToSqlTests
                     where cls.Name = 'CallGraphTestClass' and m.Name = 'RecursiveMethod'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -467,7 +475,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'Class1' and m.Name = 'Method1Async'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -493,7 +501,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'PartialTestClass'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -532,7 +540,8 @@ public partial class RoslynToSqlTests
                     where c.Name = 'MethodBodyFingerprintPatterns'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var result = CompileQuery(query).Run().ToList();
+        using var resultQuery = CompileQuery(query);
+        var result = resultQuery.Run().ToList();
 
         Assert.AreEqual(8, result.Count);
         foreach (var row in result)
@@ -559,7 +568,7 @@ public partial class RoslynToSqlTests
         var subtraction = result.Single(row => row.ReadValue(0).ToString() == "OperatorSubtract").ReadValue(1).ToString();
         Assert.AreNotEqual(addition, subtraction);
 
-        var noBodyResult = CompileQuery("""
+        using var noBodyResultQuery = CompileQuery("""
                                        select m.BodyFingerprint
                                        from csharp.solution('{Solution1SolutionPath}') s
                                        cross apply s.Projects p
@@ -567,7 +576,8 @@ public partial class RoslynToSqlTests
                                        cross apply d.Classes c
                                        cross apply c.Methods m
                                        where c.Name = 'AbstractClassWithAbstractMethod' and m.Name = 'AbstractMethod'
-                                       """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                                       """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var noBodyResult = noBodyResultQuery.Run().ToList();
 
         Assert.AreEqual(1, noBodyResult.Count);
         Assert.IsNull(noBodyResult[0].ReadValue(0));
@@ -591,7 +601,8 @@ public partial class RoslynToSqlTests
                     where c.Name = 'PartialTestClass'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var result = CompileQuery(query).Run().ToList();
+        using var resultQuery = CompileQuery(query);
+        var result = resultQuery.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
         Assert.AreEqual(2, result.Select(row => row.ReadValue(1).ToString()).Distinct().Count());
@@ -626,7 +637,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'PartialTestClass'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -660,7 +671,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'Class1'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -694,7 +705,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'Class1'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -713,7 +724,7 @@ public partial class RoslynToSqlTests
         Assert.AreEqual(false, result[0].ReadValue(10));
         Assert.AreEqual(false, result[0].ReadValue(11));
 
-        var modifiersResult = CompileQuery("""
+        using var modifiersResultQuery = CompileQuery("""
                     select modifier.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects pr
@@ -722,7 +733,8 @@ public partial class RoslynToSqlTests
                     cross apply c.Properties p
                     cross apply p.Modifiers modifier
                     where c.Name = 'Class1' and p.Name = 'Property1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var modifiersResult = modifiersResultQuery.Run().ToList();
 
         Assert.AreEqual(1, modifiersResult.Count);
     }
@@ -752,7 +764,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'Class1' and m.Name = 'Method3'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -786,7 +798,7 @@ public partial class RoslynToSqlTests
                     where e.Name = 'Enum1'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -796,7 +808,7 @@ public partial class RoslynToSqlTests
         Assert.AreEqual("Solution1.ClassLibrary1.Enum1", result[0].ReadValue(1).ToString());
         Assert.AreEqual("Solution1.ClassLibrary1", result[0].ReadValue(2).ToString());
 
-        var modifiersResult = CompileQuery("""
+        using var modifiersResultQuery = CompileQuery("""
                     select modifier.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects pr
@@ -804,11 +816,12 @@ public partial class RoslynToSqlTests
                     cross apply d.Enums e
                     cross apply e.Modifiers modifier
                     where e.Name = 'Enum1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var modifiersResult = modifiersResultQuery.Run().ToList();
 
         Assert.AreEqual(1, modifiersResult.Count);
 
-        var membersResult = CompileQuery("""
+        using var membersResultQuery = CompileQuery("""
                     select member.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects pr
@@ -816,7 +829,8 @@ public partial class RoslynToSqlTests
                     cross apply d.Enums e
                     cross apply e.Members member
                     where e.Name = 'Enum1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var membersResult = membersResultQuery.Run();
 
         var members = membersResult.Select(row => row.ReadValue(0)?.ToString()).ToList();
 
@@ -840,7 +854,7 @@ public partial class RoslynToSqlTests
                     where i.Name = 'Interface1'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -850,7 +864,7 @@ public partial class RoslynToSqlTests
         Assert.AreEqual("Solution1.ClassLibrary1.Interface1", result[0].ReadValue(1).ToString());
         Assert.AreEqual("Solution1.ClassLibrary1", result[0].ReadValue(2).ToString());
 
-        var modifiersResult = CompileQuery("""
+        using var modifiersResultQuery = CompileQuery("""
                     select modifier.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects pr
@@ -858,11 +872,12 @@ public partial class RoslynToSqlTests
                     cross apply d.Interfaces i
                     cross apply i.Modifiers modifier
                     where i.Name = 'Interface1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var modifiersResult = modifiersResultQuery.Run().ToList();
 
         Assert.AreEqual(1, modifiersResult.Count);
 
-        var baseInterfacesResult = CompileQuery("""
+        using var baseInterfacesResultQuery = CompileQuery("""
                     select baseInterface.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects pr
@@ -870,11 +885,12 @@ public partial class RoslynToSqlTests
                     cross apply d.Interfaces i
                     cross apply i.BaseInterfaces baseInterface
                     where i.Name = 'Interface1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var baseInterfacesResult = baseInterfacesResultQuery.Run().ToList();
 
         Assert.AreEqual(0, baseInterfacesResult.Count);
 
-        var methodsResult = CompileQuery("""
+        using var methodsResultQuery = CompileQuery("""
                     select method.Name
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects pr
@@ -882,7 +898,8 @@ public partial class RoslynToSqlTests
                     cross apply d.Interfaces i
                     cross apply i.Methods method
                     where i.Name = 'Interface1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var methodsResult = methodsResultQuery.Run();
 
         var methodNames = methodsResult.Select(row => row.ReadValue(0)?.ToString()).ToList();
         Assert.AreEqual(4, methodNames.Count);
@@ -890,7 +907,7 @@ public partial class RoslynToSqlTests
             new[] { "Method1Async", "Method2", "Method3", "Method4" },
             methodNames);
 
-        var propertiesResult = CompileQuery("""
+        using var propertiesResultQuery = CompileQuery("""
                     select property.Name
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects pr
@@ -898,7 +915,8 @@ public partial class RoslynToSqlTests
                     cross apply d.Interfaces i
                     cross apply i.Properties property
                     where i.Name = 'Interface1'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var propertiesResult = propertiesResultQuery.Run().ToList();
 
         Assert.AreEqual(0, propertiesResult.Count);
     }
@@ -917,7 +935,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'Tests'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -925,7 +943,7 @@ public partial class RoslynToSqlTests
 
         Assert.AreEqual("ExcludeFromCodeCoverage", result[0].ReadValue(0).ToString());
 
-        var constructorArgumentsResult = CompileQuery("""
+        using var constructorArgumentsResultQuery = CompileQuery("""
                     select argument.Value
                     from csharp.solution('{Solution1SolutionPath}') s
                     cross apply s.Projects pr
@@ -934,7 +952,8 @@ public partial class RoslynToSqlTests
                     cross apply c.Attributes a
                     cross apply a.ConstructorArguments argument
                     where c.Name = 'Tests'
-                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape())).Run().ToList();
+                    """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape()));
+        var constructorArgumentsResult = constructorArgumentsResultQuery.Run().ToList();
 
         Assert.AreEqual(0, constructorArgumentsResult.Count);
     }
@@ -951,7 +970,7 @@ public partial class RoslynToSqlTests
                     where m.Name = 'CyclomaticComplexityMethod1'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -971,7 +990,7 @@ public partial class RoslynToSqlTests
                     where m.Name = 'CyclomaticComplexityMethod2'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -991,7 +1010,7 @@ public partial class RoslynToSqlTests
                     where m.Name = 'CyclomaticComplexityMethod3'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
 
         var result = vm.Run().ToList();
 
@@ -1079,7 +1098,7 @@ public partial class RoslynToSqlTests
         var query =
             $"select d.Name, d.FilePath from csharp.solution('{Solution1SolutionPath.Escape()}') s cross apply s.Projects p cross apply p.Documents d where d.Name = 'Class1.cs'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1109,7 +1128,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'TestFeatures'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
 
@@ -1179,7 +1198,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'TestFeatures'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
 
@@ -1256,7 +1275,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'AbstractClassWithAbstractMethod' and m.Name = 'AbstractMethod'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1283,7 +1302,7 @@ public partial class RoslynToSqlTests
                     where i.Name = 'IInterfaceWithMethods' and m.Name = 'InterfaceMethod'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1313,7 +1332,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'TestFeatures'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
 
@@ -1361,7 +1380,7 @@ public partial class RoslynToSqlTests
                     where cls.Name = 'TestFeatures'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
 
@@ -1398,7 +1417,7 @@ public partial class RoslynToSqlTests
                     where s.Name = 'TestStruct' or s.Name = 'ReadOnlyTestStruct'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -1435,7 +1454,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'TestFeatures' and m.Name = 'AsyncMethodWithAwaits'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1460,7 +1479,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'TestFeatures' and m.Name = 'MethodWithLambda'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1483,7 +1502,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'TestFeatures' and m.Name = 'DeeplyNestedMethod'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1506,7 +1525,7 @@ public partial class RoslynToSqlTests
                     where d.Name = 'Class1.cs'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
 
@@ -1530,7 +1549,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'TestFeatures'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1558,7 +1577,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'Class1'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1583,7 +1602,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'TestFeatures'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1603,7 +1622,7 @@ public partial class RoslynToSqlTests
                     cross apply s.GetStructsByNames('TestStruct', 'ReadOnlyTestStruct') st
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -1629,7 +1648,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'UnusedCodeTestClass' and m.Name = 'MethodWithUnusedParameter'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -1663,7 +1682,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'UnusedCodeTestClass' and m.Name = 'MethodWithUnusedVariable'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -1698,7 +1717,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'CallGraphTestClass' and m.Name = 'MethodWithLocalFunctions'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(3, result.Count);
@@ -1741,7 +1760,7 @@ public partial class RoslynToSqlTests
                       and (m.Name = 'MethodWithUnusedParameter' or m.Name = 'MethodWithMultipleUnusedParams' or m.Name = 'MethodWithAllParamsUsed')
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(3, result.Count);
@@ -1778,7 +1797,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'UnusedCodeTestClass' and m.Name = 'MethodWithUnusedVariable'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -1798,7 +1817,7 @@ public partial class RoslynToSqlTests
                     where m.Name like 'MethodWith%Unused%'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
 
@@ -1821,7 +1840,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'UnusedCodeTestClass'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
 
@@ -1855,7 +1874,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'UsedInterfaceImplementor' or c.Name = 'Class1'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -1881,7 +1900,7 @@ public partial class RoslynToSqlTests
                     where i.Name = 'IUsedInterface' or i.Name = 'IUnusedInterface'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -1914,7 +1933,7 @@ public partial class RoslynToSqlTests
                     where e.Name = 'UsedEnum' or e.Name = 'UnusedEnum'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -1947,7 +1966,7 @@ public partial class RoslynToSqlTests
                     where st.Name = 'UsedStruct' or st.Name = 'UnusedStruct'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -1981,7 +2000,7 @@ public partial class RoslynToSqlTests
                     where m.Name = 'GetUsedField' or m.Name = 'UnusedPrivateMethod'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -2008,7 +2027,7 @@ public partial class RoslynToSqlTests
                     where f.Name = '_unusedField'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
 
@@ -2034,7 +2053,7 @@ public partial class RoslynToSqlTests
                     where m.Name = 'CallerMethod'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
 
@@ -2060,7 +2079,8 @@ public partial class RoslynToSqlTests
                     where cls.Name = 'AmbiguousInvocationTestClass' and m.Name = 'CallsAmbiguousTarget'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var result = CompileQuery(query).Run().ToList();
+        using var resultQuery = CompileQuery(query);
+        var result = resultQuery.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
         Assert.AreEqual(0, result[0].ReadValue(1));
@@ -2098,7 +2118,7 @@ public partial class RoslynToSqlTests
                     where m.Name = 'RecursiveMethod' or m.Name = 'NonRecursiveMethod'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -2132,7 +2152,7 @@ public partial class RoslynToSqlTests
                     where cls.Name = 'DerivedClassWithOverride' and m.IsOverride = true
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, "Should find at least one overridden method");
@@ -2161,7 +2181,7 @@ public partial class RoslynToSqlTests
                     where cls.Name = 'InterfaceImplementorClass'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, "Should find interface implementations");
@@ -2185,7 +2205,7 @@ public partial class RoslynToSqlTests
                     where cls.Name = 'AsyncTestClass'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 4, "Should find async test methods");
@@ -2216,7 +2236,7 @@ public partial class RoslynToSqlTests
                     where m.Name = 'NullableReturnMethod' or m.Name = 'NonNullableReturnMethod'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -2246,7 +2266,7 @@ public partial class RoslynToSqlTests
                     where cls.Name = 'PublicApiClass'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 3, "Should find methods in PublicApiClass");
@@ -2279,7 +2299,7 @@ public partial class RoslynToSqlTests
                     where m.Name = 'CallerMethod'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -2308,7 +2328,7 @@ public partial class RoslynToSqlTests
                     where c.Name = 'PublicApiClass' or c.Name = 'InternalApiClass'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
@@ -2338,7 +2358,7 @@ public partial class RoslynToSqlTests
                     where d.Name = 'TestFeatures.cs'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -2362,7 +2382,7 @@ public partial class RoslynToSqlTests
                     where d.Name = 'TestFeatures.cs'
                     """.Replace("{Solution1SolutionPath}", Solution1SolutionPath.Escape());
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count > 0, "Should find document");
@@ -2383,7 +2403,7 @@ public partial class RoslynToSqlTests
             cross apply c.AllInterfaces ai
             where c.Name = 'DeepImplementor'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 3, $"DeepImplementor should implement at least 3 interfaces transitively, got {result.Count}");
@@ -2408,7 +2428,7 @@ public partial class RoslynToSqlTests
             cross apply c.Interfaces i
             where c.Name = 'DeepImplementor'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "DeepImplementor directly implements only ISuperAdvancedProcessable");
@@ -2429,7 +2449,7 @@ public partial class RoslynToSqlTests
             cross apply i.AllBaseInterfaces abi
             where i.Name = 'ISuperAdvancedProcessable'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 2, $"ISuperAdvancedProcessable should have at least 2 transitive base interfaces, got {result.Count}");
@@ -2456,7 +2476,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithCast'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 type reference, got {result.Count}");
@@ -2480,7 +2500,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithIsOperator'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 type reference, got {result.Count}");
@@ -2503,7 +2523,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithAsOperator'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 type reference, got {result.Count}");
@@ -2526,7 +2546,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithPatternMatch'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 type reference, got {result.Count}");
@@ -2549,7 +2569,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithLocalVariable'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 type reference, got {result.Count}");
@@ -2572,7 +2592,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithGenericArgument'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IProcessable" && r.ReadValue(1).ToString() == "GenericArgument"),
@@ -2594,7 +2614,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithTypeOf'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 type reference, got {result.Count}");
@@ -2617,7 +2637,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithDefault'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 type reference, got {result.Count}");
@@ -2642,7 +2662,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithMultipleUsages'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 3, $"Should find at least 3 type references, got {result.Count}");
@@ -2669,7 +2689,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithArrayCreation'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IProcessable" && r.ReadValue(1).ToString() == "ArrayCreation"),
@@ -2691,7 +2711,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithSwitchPattern'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 pattern references, got {result.Count}");
@@ -2714,7 +2734,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithMultipleUsages' and rt.IsInterface = true";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 3, $"Should find at least 3 interface references, got {result.Count}");
@@ -2737,7 +2757,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'PropertyUsagePatterns' and pr.Name = 'CastingProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, $"Should find exactly 1 property, got {result.Count}");
@@ -2762,7 +2782,7 @@ public partial class RoslynToSqlTests
             cross apply m.Parameters param
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithCast'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should find exactly 1 parameter");
@@ -2786,7 +2806,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithDefault'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should find exactly 1 method");
@@ -2811,7 +2831,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ConstructorUsagePatterns'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 2, $"Should find at least 2 type references in constructor, got {result.Count}");
@@ -2839,7 +2859,7 @@ public partial class RoslynToSqlTests
             cross apply pr.ReferencedTypes rt
             where c.Name = 'PropertyUsagePatterns' and pr.Name = 'CastingProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 2, $"Should find at least 2 type references in property accessors, got {result.Count}");
@@ -2866,7 +2886,7 @@ public partial class RoslynToSqlTests
             cross apply pr.ReferencedTypes rt
             where c.Name = 'PropertyUsagePatterns' and pr.Name = 'ProcessableType'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, $"Should find exactly 1 type reference in expression-bodied property, got {result.Count}");
@@ -2890,7 +2910,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithVarInferred'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 2, $"Should find at least 2 type references, got {result.Count}");
@@ -2919,7 +2939,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ConstructorUsagePatterns' and rt.UsageKind = 'LocalVariable'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 local variable type reference in constructor, got {result.Count}");
@@ -2943,7 +2963,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.LocalVariables lv
             where c.Name = 'ConstructorUsagePatterns'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 local variable in constructor, got {result.Count}");
@@ -2970,7 +2990,7 @@ public partial class RoslynToSqlTests
             cross apply pr.LocalVariables lv
             where c.Name = 'PropertyUsagePatterns' and pr.Name = 'CastingProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 local variable in property accessor, got {result.Count}");
@@ -2998,7 +3018,7 @@ public partial class RoslynToSqlTests
             cross apply d.Classes c
             where c.Name = 'NoInterfaceClass'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should find exactly 1 class");
@@ -3019,7 +3039,7 @@ public partial class RoslynToSqlTests
             cross apply c.AllInterfaces ai
             where c.Name = 'SingleInterfaceClass'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "SingleInterfaceClass should have exactly 1 interface in AllInterfaces");
@@ -3039,7 +3059,7 @@ public partial class RoslynToSqlTests
             cross apply c.AllInterfaces ai
             where c.Name = 'DeepImplementor'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 3, "Should have at least 3 transitive interfaces");
@@ -3059,7 +3079,7 @@ public partial class RoslynToSqlTests
             cross apply d.Interfaces i
             where i.Name = 'IStandaloneInterface'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should find the standalone interface");
@@ -3076,7 +3096,7 @@ public partial class RoslynToSqlTests
             cross apply i.AllBaseInterfaces abi
             where i.Name = 'IStandaloneInterface'";
 
-        var vm2 = CompileQuery(query2);
+        using var vm2 = CompileQuery(query2);
         var result2 = vm2.Run().ToList();
 
         Assert.AreEqual(0, result2.Count, "IStandaloneInterface should have no base interfaces");
@@ -3096,7 +3116,7 @@ public partial class RoslynToSqlTests
             cross apply i.AllBaseInterfaces abi
             where i.Name = 'IChildInterface'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "IChildInterface should have exactly 1 base interface");
@@ -3116,7 +3136,7 @@ public partial class RoslynToSqlTests
             cross apply i.AllBaseInterfaces abi
             where i.Name = 'ISuperAdvancedProcessable'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 2, "Should have at least 2 base interfaces");
@@ -3144,7 +3164,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithCast'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, "Should find at least 1 type reference");
@@ -3168,7 +3188,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithCast'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, "Should find at least 1 type reference");
@@ -3198,7 +3218,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithCast'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         var ipRef = result.First(r => r.ReadValue(0).ToString() == "IProcessable");
@@ -3226,7 +3246,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithLocalVariable'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         // DeepImplementor is used as ObjectCreation  
@@ -3252,7 +3272,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'EmptyBodyClass' and m.Name = 'MethodWithObjectCreation'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "DeepImplementor" && r.ReadValue(1).ToString() == "ObjectCreation"),
@@ -3277,7 +3297,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'EmptyBodyClass' and m.Name = 'MethodWithCatchDeclaration'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         var catchRefs = result.Where(r => r.ReadValue(1).ToString() == "CatchDeclaration").ToList();
@@ -3302,7 +3322,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'EmptyBodyClass' and m.Name = 'MethodWithNoReferences'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "Method with only primitives/string should have no named type references");
@@ -3324,7 +3344,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'EmptyBodyClass' and m.Name = 'MethodWithOnlyClassReferences' and rt.IsInterface = true";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "Method with only class references should have no interface references when filtered");
@@ -3349,7 +3369,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 2";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IProcessable" && r.ReadValue(1).ToString() == "GenericArgument"),
@@ -3371,7 +3391,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 2";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "InvalidOperationException" && r.ReadValue(1).ToString() == "CatchDeclaration"),
@@ -3393,7 +3413,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 2";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "ISuperAdvancedProcessable" && r.ReadValue(1).ToString() == "PatternMatch"),
@@ -3415,7 +3435,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 2";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IProcessable" && r.ReadValue(1).ToString() == "ArrayCreation"),
@@ -3437,7 +3457,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 2";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IAdvancedProcessable" && r.ReadValue(1).ToString() == "TypeOf"),
@@ -3459,7 +3479,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 0";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         // Default constructor only has `new List<IProcessable>()` - should detect IProcessable as GenericArgument
@@ -3483,7 +3503,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'VarInferenceInConstructor'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IProcessable" && r.ReadValue(1).ToString() == "Cast"),
@@ -3510,7 +3530,7 @@ public partial class RoslynToSqlTests
             cross apply pr.ReferencedTypes rt
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'AutoProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "Auto-property should have no referenced types");
@@ -3531,7 +3551,7 @@ public partial class RoslynToSqlTests
             cross apply pr.ReferencedTypes rt
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'GetterOnlyWithBody'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 type reference, got {result.Count}");
@@ -3554,7 +3574,7 @@ public partial class RoslynToSqlTests
             cross apply pr.ReferencedTypes rt
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'MultiLocalProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IAdvancedProcessable" && r.ReadValue(1).ToString() == "As"),
@@ -3581,7 +3601,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.LocalVariables lv
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 2";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 3, $"Should find at least 3 local variables, got {result.Count}");
@@ -3603,7 +3623,7 @@ public partial class RoslynToSqlTests
             cross apply c.Constructors ctor
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 2";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should find exactly 1 constructor");
@@ -3625,7 +3645,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.LocalVariables lv
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 0";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "Default constructor with no locals should yield 0 LocalVariables");
@@ -3647,7 +3667,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.LocalVariables lv
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 2 and lv.Name = 'localFirst'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should find exactly 1 variable named 'localFirst'");
@@ -3673,7 +3693,7 @@ public partial class RoslynToSqlTests
             cross apply pr.LocalVariables lv
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'AutoProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "Auto-property should have no local variables");
@@ -3695,7 +3715,7 @@ public partial class RoslynToSqlTests
             cross apply pr.LocalVariables lv
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'MultiLocalProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 3, $"Should find at least 3 local variables in setter, got {result.Count}");
@@ -3718,7 +3738,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'MultiLocalProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Should find exactly 1 property");
@@ -3740,7 +3760,7 @@ public partial class RoslynToSqlTests
             cross apply pr.LocalVariables lv
             where c.Name = 'PropertyUsagePatterns' and pr.Name = 'ProcessableType'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "Expression-bodied property should have no local variables");
@@ -3761,7 +3781,7 @@ public partial class RoslynToSqlTests
             cross apply pr.LocalVariables lv
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'GetterOnlyWithBody'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 local variable in getter, got {result.Count}");
@@ -3787,7 +3807,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'GenericProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -3810,7 +3830,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'NullableValueProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -3833,7 +3853,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'DictionaryProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -3863,7 +3883,7 @@ public partial class RoslynToSqlTests
             cross apply m.Parameters param
             where c.Name = 'ParameterEdgeCases' and m.Name = 'MethodWithGenericParam'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -3887,7 +3907,7 @@ public partial class RoslynToSqlTests
             cross apply m.Parameters param
             where c.Name = 'ParameterEdgeCases' and m.Name = 'MethodWithArrayParam'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -3912,7 +3932,7 @@ public partial class RoslynToSqlTests
             cross apply m.Parameters param
             where c.Name = 'ParameterEdgeCases' and m.Name = 'MethodWithInterfaceParam'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -3936,7 +3956,7 @@ public partial class RoslynToSqlTests
             cross apply m.Parameters param
             where c.Name = 'ParameterEdgeCases' and m.Name = 'MethodWithMixedParams'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(4, result.Count, "Should find exactly 4 parameters");
@@ -3975,7 +3995,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'ReturnTypeEdgeCases' and m.Name = 'VoidMethod'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -3996,7 +4016,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'ReturnTypeEdgeCases' and m.Name = 'GenericReturnMethod'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4019,7 +4039,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'ReturnTypeEdgeCases' and m.Name = 'TaskReturnMethod'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4042,7 +4062,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'ReturnTypeEdgeCases' and m.Name = 'ArrayReturnMethod'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4065,7 +4085,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'ReturnTypeEdgeCases' and m.Name = 'NestedGenericReturnMethod'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4093,7 +4113,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where st.Name = 'StructWithPatterns' and m.Name = 'ProcessData'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IProcessable" && r.ReadValue(1).ToString() == "Cast"),
@@ -4117,7 +4137,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where st.Name = 'StructWithPatterns'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IProcessable" && r.ReadValue(1).ToString() == "PatternMatch"),
@@ -4141,7 +4161,7 @@ public partial class RoslynToSqlTests
             cross apply pr.ReferencedTypes rt
             where st.Name = 'StructWithPatterns' and pr.Name = 'ProcessableData'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IProcessable" && r.ReadValue(1).ToString() == "As"),
@@ -4163,7 +4183,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.LocalVariables lv
             where st.Name = 'StructWithPatterns'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1, $"Should find at least 1 local variable, got {result.Count}");
@@ -4189,7 +4209,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'ComprehensiveInterfaceUser' and rt.IsInterface = true";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var methodResult = vm.Run().ToList();
 
         var query2 = $@"
@@ -4204,7 +4224,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ComprehensiveInterfaceUser' and rt.IsInterface = true";
 
-        var vm2 = CompileQuery(query2);
+        using var vm2 = CompileQuery(query2);
         var ctorResult = vm2.Run().ToList();
 
         var query3 = $@"
@@ -4219,7 +4239,7 @@ public partial class RoslynToSqlTests
             cross apply pr.ReferencedTypes rt
             where c.Name = 'ComprehensiveInterfaceUser' and rt.IsInterface = true";
 
-        var vm3 = CompileQuery(query3);
+        using var vm3 = CompileQuery(query3);
         var propResult = vm3.Run().ToList();
 
         // Method should find IAdvancedProcessable (pattern match)
@@ -4258,7 +4278,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'ComprehensiveInterfaceUser' and rt.IsInterface = true";
 
-        var vm1 = CompileQuery(methodQuery);
+        using var vm1 = CompileQuery(methodQuery);
         var methodResult = vm1.Run().ToList();
 
         var ctorQuery = $@"
@@ -4271,7 +4291,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ComprehensiveInterfaceUser' and rt.IsInterface = true";
 
-        var vm2 = CompileQuery(ctorQuery);
+        using var vm2 = CompileQuery(ctorQuery);
         var ctorResult = vm2.Run().ToList();
 
         Assert.IsTrue(methodResult.Count >= 1, $"Methods should reference at least 1 interface, got {methodResult.Count}");
@@ -4305,7 +4325,7 @@ public partial class RoslynToSqlTests
             cross apply ctor.ReferencedTypes rt
             where c.Name = 'ConstructorEdgeCases' and ctor.ParameterCount = 2";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         var usageKinds = result.Select(r => r.ReadValue(1).ToString()).Distinct().ToList();
@@ -4336,7 +4356,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithCast'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         // 'var processed = (IProcessable)obj;' should produce:
@@ -4362,7 +4382,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithAsOperator'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         // 'var processed = obj as IProcessable;' should produce As reference
@@ -4385,7 +4405,7 @@ public partial class RoslynToSqlTests
             cross apply m.ReferencedTypes rt
             where c.Name = 'InterfaceUsagePatterns' and m.Name = 'MethodWithGenericArgument'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run();
 
         Assert.IsTrue(result.Any(r => r.ReadValue(0).ToString() == "IProcessable" && r.ReadValue(1).ToString() == "GenericArgument"),
@@ -4404,7 +4424,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Classes c
             where c.Name = 'RecordClass'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4419,7 +4439,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Classes c
             where c.Name = 'TestFeatures'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4434,7 +4454,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Classes c
             where c.Name = 'PartialFeatureClass'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1);
@@ -4449,7 +4469,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Structs st
             where st.Name = 'PartialFeatureStruct'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1);
@@ -4464,7 +4484,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Interfaces i
             where i.Name = 'IPartialFeatureInterface'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4480,7 +4500,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'TestFeatures' and pr.Name = 'AutoProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4498,7 +4518,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'PropertyEdgeCases' and pr.Name = 'AutoProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4518,7 +4538,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr cross apply pr.Attributes a
             where c.Name = 'AttributeTestClass' and pr.Name = 'OldProperty'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1);
@@ -4535,7 +4555,8 @@ public partial class RoslynToSqlTests
             where c.Name = 'AttributeTestClass' and
                 (pr.Name = 'OldProperty' or pr.Name = 'NewProperty')";
 
-        var result = CompileQuery(query).Run().ToList();
+        using var resultQuery = CompileQuery(query);
+        var result = resultQuery.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
 
@@ -4557,7 +4578,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m cross apply m.Parameters par cross apply par.Attributes a
             where c.Name = 'AttributeTestClass' and m.Name = 'MethodWithAttributedParams'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1);
@@ -4573,7 +4594,7 @@ public partial class RoslynToSqlTests
             cross apply i.Attributes a
             where i.Name = 'IAttributedInterface'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1);
@@ -4589,7 +4610,7 @@ public partial class RoslynToSqlTests
             cross apply e.Attributes a
             where e.Name = 'FlagsEnum'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1);
@@ -4609,7 +4630,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m cross apply m.Parameters par
             where c.Name = 'ParameterTestClass' and m.Name = 'MethodWithDefaults'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(4, result.Count);
@@ -4638,7 +4659,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Structs st
             where st.Name = 'TestStruct'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4654,7 +4675,7 @@ public partial class RoslynToSqlTests
             cross apply st.AllInterfaces ai
             where st.Name = 'StructWithPatterns'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1);
@@ -4670,7 +4691,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Structs st
             where st.Name = 'TestStruct'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4685,7 +4706,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Interfaces i
             where i.Name = 'IAttributedInterface'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4700,7 +4721,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Enums e
             where e.Name = 'FlagsEnum'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4719,7 +4740,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Enums e
             where e.Name = 'FlagsEnum'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4734,7 +4755,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Enums e
             where e.Name = 'Enum1'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4749,7 +4770,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Enums e
             where e.Name = 'ByteEnum'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4771,7 +4792,7 @@ public partial class RoslynToSqlTests
             where e.Name = 'FlagsEnum'
             order by em.Value asc";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         var expectedMembers = new[]
@@ -4805,7 +4826,7 @@ public partial class RoslynToSqlTests
             cross apply i.TypeParameters tp
             where i.Name = 'IGenericInterface'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4820,7 +4841,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Interfaces i
             where i.Name = 'IGenericInterface'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4837,7 +4858,7 @@ public partial class RoslynToSqlTests
             cross apply i.MemberNames mn
             where i.Name = 'IExplicitTestA'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 2);
@@ -4858,7 +4879,7 @@ public partial class RoslynToSqlTests
             cross apply c.TypeParameterConstraints tc
             where c.Name = 'ConstrainedGenericClass'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 2);
@@ -4884,7 +4905,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m cross apply m.TypeParameterConstraints tc
             where c.Name = 'ConstrainedGenericClass' and m.Name = 'Transform'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4906,7 +4927,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'ExplicitImplementor'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 3);
@@ -4923,7 +4944,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'TestFeatures' and m.Name = 'PartialMethodNoBody'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4939,7 +4960,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'TestFeatures' and m.Name = 'EmptyMethod'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4958,7 +4979,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Delegates del
             where del.Name = 'SimpleCallback'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4976,7 +4997,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d cross apply d.Delegates del
             where del.Name = 'Transformer'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -4992,7 +5013,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d
             where d.Name = 'NewFeaturePatterns.cs'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -5011,7 +5032,7 @@ public partial class RoslynToSqlTests
             cross apply s.Projects p cross apply p.Documents d
             where d.Name = 'Class1.cs'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -5032,7 +5053,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'DataFlowTestClass' and m.Name = 'MethodWithCapture'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -5048,7 +5069,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'DataFlowTestClass' and m.Name = 'MethodWithCapture'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -5064,7 +5085,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'DataFlowTestClass' and m.Name = 'MethodWithReadWrite'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -5085,7 +5106,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'DataFlowTestClass' and m.Name = 'MethodWithUnreachableCode'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -5101,7 +5122,7 @@ public partial class RoslynToSqlTests
             cross apply c.Methods m
             where c.Name = 'DataFlowTestClass' and m.Name = 'MethodWithEarlyReturn'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -5122,7 +5143,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'PropertyDefaultValueClass' and pr.Name = 'PropertyWithDefault'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -5139,7 +5160,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'PropertyDefaultValueClass' and pr.Name = 'PropertyWithoutDefault'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);
@@ -5159,7 +5180,7 @@ public partial class RoslynToSqlTests
             cross apply c.Events ev
             where c.Name = 'TestFeatures'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 1);
@@ -5175,7 +5196,7 @@ public partial class RoslynToSqlTests
             cross apply c.Properties pr
             where c.Name = 'ExplicitImplementor'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.IsTrue(result.Count >= 2);
@@ -5195,7 +5216,7 @@ public partial class RoslynToSqlTests
             cross apply i.BaseInterfaces bi
             where i.Name = 'IChildInterface'";
 
-        var vm = CompileQuery(query);
+        using var vm = CompileQuery(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count);

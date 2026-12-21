@@ -44,7 +44,8 @@ public sealed class GitStarContractTests
             var table = schema.GetTableByName(contract.MethodName, context, contract.Arguments.ToArray());
             StarContractAssertions.AssertExcludedColumnsRemainInSchema(table, contract);
 
-            var result = Compile(contract.Query).Run();
+            using var resultQuery = Compile(contract.Query);
+            var result = resultQuery.Run();
             StarContractAssertions.AssertResult(result, contract);
         }
     }
@@ -66,7 +67,8 @@ public sealed class GitStarContractTests
 
         foreach (var pair in queries)
         {
-            var result = Compile(pair.Value).Run().ToList();
+            using var resultQuery = Compile(pair.Value);
+            var result = resultQuery.Run().ToList();
             Assert.IsTrue(result.Count > 0, $"Git apply '{pair.Key}' returned no rows.");
         }
     }
@@ -166,7 +168,8 @@ public sealed class GitStarContractTests
         using var blameRepository = Unpack("BlameTestRepo.zip");
         var escapedBlamePath = blameRepository.Path.Escape();
         var blameQuery = $"select l.LineNumber, l.Content from git.blame('{escapedBlamePath}', 'test_file.txt') h cross apply h.Lines l order by l.LineNumber";
-        var blameResult = Compile(blameQuery).Run().ToList();
+        using var blameResultQuery = Compile(blameQuery);
+        var blameResult = blameResultQuery.Run().ToList();
 
         Assert.AreEqual(4, blameResult.Count);
         Assert.AreEqual(1, blameResult[0].ReadValue(0));
@@ -177,8 +180,10 @@ public sealed class GitStarContractTests
         var oldBytesQuery = $"select b.Value from git.repository('{escapedDifferencePath}') r cross apply r.DifferenceBetween(r.CommitFrom('bf85425'), r.CommitFrom('3250d89')) d cross apply d.OldContentBytes b";
         var newBytesQuery = $"select b.Value from git.repository('{escapedDifferencePath}') r cross apply r.DifferenceBetween(r.CommitFrom('3250d89'), r.CommitFrom('bf85425')) d cross apply d.NewContentBytes b";
 
-        var oldBytes = Compile(oldBytesQuery).Run().ToList();
-        var newBytes = Compile(newBytesQuery).Run().ToList();
+        using var oldBytesCompiled = Compile(oldBytesQuery);
+        var oldBytes = oldBytesCompiled.Run().ToList();
+        using var newBytesCompiled = Compile(newBytesQuery);
+        var newBytes = newBytesCompiled.Run().ToList();
 
         Assert.IsTrue(oldBytes.Count > 0, "OldContentBytes should expose bytes for a deleted blob.");
         Assert.IsTrue(newBytes.Count > 0, "NewContentBytes should expose bytes for an added blob.");

@@ -84,10 +84,10 @@ public sealed class SearchCountTests
             Write(root, "first.txt", "TODO TODO\nTODO\n");
             Write(root, "empty.txt", string.Empty);
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select Path, OccurrenceCount, MatchingLineCount, BytesScanned, Complete " +
-                    $"from search.counts('{escapedRoot}', 'TODO') order by Path")
-                .Run().ToList();
+                    $"from search.counts('{escapedRoot}', 'TODO') order by Path");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             Assert.AreEqual("empty.txt", result[0].ReadValue(0));

@@ -63,7 +63,7 @@ public class OsAndGitToSqlTests
             new FileInfo(firstRepository).Directory!.Parent!.FullName.Escape());
 
         {
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
 
             var table = vm.Run().ToList();
 
@@ -125,7 +125,7 @@ public class OsAndGitToSqlTests
             new FileInfo(firstRepository).Directory!.Parent!.FullName.Escape());
 
         {
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
 
             var table = vm.Run().ToList();
 

@@ -275,10 +275,10 @@ public sealed class SearchOrderingAndSlicingTests
             Directory.CreateDirectory(root);
             File.WriteAllText(Path.Combine(root, "fixture.txt"), "first TODO\nsecond TODO");
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select l.LineNumber from search.lines('{escapedRoot}', 'TODO') l " +
-                    "where l.LineText = 'second TODO' take 1")
-                .Run().ToList();
+                    "where l.LineText = 'second TODO' take 1");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual(2L, result[0].ReadValue(0));
@@ -300,10 +300,10 @@ public sealed class SearchOrderingAndSlicingTests
             File.WriteAllText(Path.Combine(root, "alpha.txt"), "TODO TODO\n");
             File.WriteAllText(Path.Combine(root, "beta.txt"), "TODO\n");
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.Path, m.MatchIndex from search.matches('{escapedRoot}', 'TODO') m " +
-                    "order by m.Path desc, m.MatchIndex desc")
-                .Run();
+                    "order by m.Path desc, m.MatchIndex desc");
+            var result = resultQuery.Run();
 
             CollectionAssert.AreEqual(
                 new[] { "beta.txt:0", "alpha.txt:1", "alpha.txt:0" },
@@ -338,10 +338,10 @@ public sealed class SearchOrderingAndSlicingTests
             string[]? first = null;
             for (var run = 0; run < 3; run++)
             {
-                var result = Compile(
+                using var resultQuery = Compile(
                         $"select m.Path, m.MatchIndex from search.matches('{escapedRoot}', 'TODO') m " +
-                        "order by m.Path, m.MatchIndex")
-                    .Run();
+                        "order by m.Path, m.MatchIndex");
+                var result = resultQuery.Run();
                 var actual = result
                     .Select(row => $"{row.ReadValue(0)}:{row.ReadValue(1)}")
                     .ToArray();
@@ -367,10 +367,10 @@ public sealed class SearchOrderingAndSlicingTests
             Directory.CreateDirectory(root);
             File.WriteAllText(Path.Combine(root, "fixture.txt"), "TODO TODO\n");
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.MatchIndex, m.LineNumber from search.matches('{escapedRoot}', 'TODO') m " +
-                    "order by m.LineNumber")
-                .Run().ToList();
+                    "order by m.LineNumber");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(2, result.Count);
             CollectionAssert.AreEqual(
@@ -394,9 +394,9 @@ public sealed class SearchOrderingAndSlicingTests
             Directory.CreateDirectory(root);
             File.WriteAllText(Path.Combine(root, "fixture.txt"), "TODO\n");
 
-            var result = Compile(
-                    $"select m.Path from search.matches('{escapedRoot}', 'TODO') m take 0")
-                .Run().ToList();
+            using var resultQuery = Compile(
+                    $"select m.Path from search.matches('{escapedRoot}', 'TODO') m take 0");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(0, result.Count);
         }
@@ -430,11 +430,11 @@ public sealed class SearchOrderingAndSlicingTests
                 Path.Combine(root, sourceOrder[1].Replace('/', Path.DirectorySeparatorChar)),
                 "TODO\n");
 
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select p.Path, m.Path from search.paths('{escapedRoot}') p " +
                     $"inner join search.matches('{escapedRoot}', 'TODO') m on p.Path = m.Path " +
-                    "take 1")
-                .Run().ToList();
+                    "take 1");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual(sourceOrder[1], result[0].ReadValue(0));

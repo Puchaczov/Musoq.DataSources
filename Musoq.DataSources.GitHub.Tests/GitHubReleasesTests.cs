@@ -34,7 +34,7 @@ public class GitHubReleasesTests
 
         var query = "select Id, TagName, Name, Draft, Prerelease from github.releases('testowner', 'testrepo')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -69,7 +69,7 @@ public class GitHubReleasesTests
 
         var query = "select TagName from github.releases('testowner', 'testrepo') where Prerelease = false";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -91,7 +91,7 @@ public class GitHubReleasesTests
 
         var query = "select TagName from github.releases('testowner', 'testrepo') where Draft = false";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 

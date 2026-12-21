@@ -39,7 +39,7 @@ public class RepresentativeQueryTests
                     from os.files('./Files', false)
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -62,7 +62,7 @@ public class RepresentativeQueryTests
                     where Extension = '.csv'
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should find CSV files");
@@ -84,7 +84,7 @@ public class RepresentativeQueryTests
                     where Name = 'Transactions.csv'
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -104,7 +104,7 @@ public class RepresentativeQueryTests
                     from os.directories('./', false)
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should find directories");
@@ -126,7 +126,7 @@ public class RepresentativeQueryTests
                     from separatedvalues.comma('./Files/Transactions.csv', true, 0)
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -149,7 +149,7 @@ public class RepresentativeQueryTests
                     from separatedvalues.comma('./Files/Transactions.csv', true, 0)
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -171,7 +171,7 @@ public class RepresentativeQueryTests
                     where ToDecimal(Amount) > 0
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count, "Should have 2 salary payments");
@@ -197,7 +197,7 @@ public class RepresentativeQueryTests
                     order by emp.Name
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -220,7 +220,7 @@ public class RepresentativeQueryTests
                     group by Department
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(3, table.Count, "Should have 3 departments");
@@ -248,7 +248,7 @@ public class RepresentativeQueryTests
                     where Id > 2
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -273,7 +273,7 @@ public class RepresentativeQueryTests
                     order by Day
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(31, table.Count, "January has 31 days");
@@ -294,7 +294,7 @@ public class RepresentativeQueryTests
                     where DayOfWeek = 0 or DayOfWeek = 6
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count, "First week of 2024 has 2 weekend days");
@@ -319,7 +319,7 @@ public class RepresentativeQueryTests
                     where Value % 2 = 0
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(5, table.Count, "Should have 5 even numbers from 1-10");
@@ -341,7 +341,7 @@ public class RepresentativeQueryTests
                     from system.dual()
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count);
@@ -366,7 +366,7 @@ public class RepresentativeQueryTests
                     select 'Option C' as Option, 300 as Value from system.dual()
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(3, table.Count, "Should have 3 options");
@@ -388,7 +388,7 @@ public class RepresentativeQueryTests
                     from json.file('./Files/People.json')
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(3, table.Count, "Should have 3 people");
@@ -408,7 +408,7 @@ public class RepresentativeQueryTests
                     where Age > 30
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count, "Should find 2 people over 30");
@@ -451,7 +451,7 @@ public class RepresentativeQueryTests
                     from archives.file('./Files/TestArchive.zip')
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count, "Archive should contain 2 files");
@@ -474,7 +474,7 @@ public class RepresentativeQueryTests
                     where IsDirectory = false
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count, "Should have 2 files");
@@ -503,7 +503,7 @@ public class RepresentativeQueryTests
                     order by Name
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count >= 3, "Should find at least 3 CSV files");
@@ -530,7 +530,7 @@ public class RepresentativeQueryTests
                     order by EmpCount desc
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should have departments with more than 1 employee");
@@ -563,7 +563,7 @@ public class RepresentativeQueryTests
                     from EmployeeProjectSummary
                     """;
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -592,7 +592,7 @@ public class RepresentativeQueryTests
             from git.repository('{unpackedRepository.Path.EscapePath()}') r
             cross apply r.Commits c";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should have at least one commit");
@@ -617,7 +617,7 @@ public class RepresentativeQueryTests
                 b.Tip.Sha
             from git.branches('{unpackedRepository.Path.EscapePath()}') b";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should have at least one branch");
@@ -641,7 +641,7 @@ public class RepresentativeQueryTests
                 t.Commit.Sha
             from git.tags('{unpackedRepository.Path.EscapePath()}') t";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should have at least one tag");
@@ -667,7 +667,7 @@ public class RepresentativeQueryTests
                 repository.BranchFrom('feature/feature_a')
             ) as Difference";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should have at least one difference");
@@ -691,7 +691,7 @@ public class RepresentativeQueryTests
                 h.FilePath
             from git.filehistory('{unpackedRepository.Path.EscapePath()}', 'README.md') h";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should have file history");
@@ -734,7 +734,7 @@ public class RepresentativeQueryTests
             from git.commits('{unpackedRepository.Path.EscapePath()}') c
             cross apply c.Parents as p";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
 
@@ -759,7 +759,7 @@ public class RepresentativeQueryTests
             cross apply p.Types t
             where t.Name in ('Class1', 'Interface1', 'Enum1')";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count >= 3, "Should find at least 3 types");
@@ -789,7 +789,7 @@ public class RepresentativeQueryTests
             cross apply d.Classes c
             where c.Name = 'Class1'";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count, "Should find exactly one Class1");
@@ -818,7 +818,7 @@ public class RepresentativeQueryTests
             cross apply c.Methods m
             where c.Name = 'TestFeatures'";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should find methods in TestFeatures class");
@@ -852,7 +852,7 @@ public class RepresentativeQueryTests
             cross apply c.Properties p
             where c.Name = 'TestFeatures'";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should find properties in TestFeatures class");
@@ -886,7 +886,7 @@ public class RepresentativeQueryTests
             cross apply s.GetClassesByNames('CyclomaticComplexityClass1') c
             cross apply c.Methods m";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count > 0, "Should find methods");
@@ -916,7 +916,7 @@ public class RepresentativeQueryTests
             cross apply d.Interfaces i
             where i.Name = 'Interface1'";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count, "Should find Interface1");
@@ -943,7 +943,7 @@ public class RepresentativeQueryTests
             cross apply e.Members member
             where e.Name = 'Enum1'";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count, "Should find two Enum1 members");
@@ -990,7 +990,7 @@ public class RepresentativeQueryTests
             cross apply m.Parameters p
             where c.Name = 'Class1' and m.Name = 'Method3'";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count, "Should find one parameter for Method3");
@@ -1016,7 +1016,7 @@ public class RepresentativeQueryTests
             cross apply c.Attributes a
             where c.Name = 'Tests'";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count, "Should find attribute on Tests class");
@@ -1043,7 +1043,7 @@ public class RepresentativeQueryTests
             cross apply d.Classes c
             where c.Name = 'Class1'";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(1, table.Count, "Should find Class1");
@@ -1065,7 +1065,7 @@ public class RepresentativeQueryTests
             from csharp.solution('{Solution1SolutionPath.EscapePath()}') s
             cross apply s.Projects p";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
         Assert.IsTrue(table.Count >= 2, "Should find at least 2 projects");
@@ -1088,7 +1088,7 @@ public class RepresentativeQueryTests
             cross apply p.LibraryReferences lib
             where p.Name = 'Solution1.ClassLibrary1'";
 
-        var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
+        using var vm = CreateAndRunVirtualMachineWithRoslynEnv(query);
         var table = vm.Run().ToList();
 
 

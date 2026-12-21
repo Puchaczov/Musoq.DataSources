@@ -22,7 +22,8 @@ public sealed class RemoteTagsTests
 
         var query = $"select t.RemoteName, t.RemoteUrl, t.FriendlyName, t.CanonicalName, t.ObjectSha, t.PeeledSha, t.IsAnnotated " +
                     $"from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t";
-        var result = Compile(query).Run().ToList();
+        using var resultQuery = Compile(query);
+        var result = resultQuery.Run().ToList();
 
         Assert.AreEqual(2, result.Count);
         var lightweight = result.Single(row => (string)row.ReadValue(2) == "offline-lightweight");
@@ -39,7 +40,8 @@ public sealed class RemoteTagsTests
 
         var annotatedPeelQuery = $"select t.PeeledSha from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t " +
                                  "where t.FriendlyName = 'offline-annotated' and t.IsAnnotated = true";
-        var annotatedPeel = Compile(annotatedPeelQuery).Run().ToList();
+        using var annotatedPeelCompiled = Compile(annotatedPeelQuery);
+        var annotatedPeel = annotatedPeelCompiled.Run().ToList();
         Assert.AreEqual(1, annotatedPeel.Count);
         Assert.IsFalse(string.IsNullOrWhiteSpace((string)annotatedPeel[0].ReadValue(0)));
 
@@ -59,19 +61,22 @@ public sealed class RemoteTagsTests
 
         var query = $"select t.FriendlyName from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t " +
                     "where t.CanonicalName > 'refs/tags/a'";
-        var result = Compile(query).Run();
+        using var resultQuery = Compile(query);
+        var result = resultQuery.Run();
 
         CollectionAssert.AreEquivalent(new[] { "b", "c" }, result.Select(row => (string)row.ReadValue(0)).ToArray());
 
         var exactQuery = $"select t.FriendlyName from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t " +
                          "where t.FriendlyName = 'b'";
-        var exact = Compile(exactQuery).Run().ToList();
+        using var exactCompiled = Compile(exactQuery);
+        var exact = exactCompiled.Run().ToList();
         Assert.AreEqual(1, exact.Count);
         Assert.AreEqual("b", (string)exact[0].ReadValue(0));
 
         var peelQuery = $"select t.PeeledSha from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t " +
                         "where t.FriendlyName = 'b' and t.IsAnnotated = false";
-        var peel = Compile(peelQuery).Run().ToList();
+        using var peelCompiled = Compile(peelQuery);
+        var peel = peelCompiled.Run().ToList();
         Assert.AreEqual(1, peel.Count);
         Assert.IsNull(peel[0].ReadValue(0));
     }
@@ -86,7 +91,8 @@ public sealed class RemoteTagsTests
 
         var query = $"select t.FriendlyName from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t " +
                     "where t.FriendlyName in ('a', 'c')";
-        var result = Compile(query).Run();
+        using var resultQuery = Compile(query);
+        var result = resultQuery.Run();
 
         CollectionAssert.AreEquivalent(new[] { "a", "c" }, result.Select(row => (string)row.ReadValue(0)).ToArray());
     }
@@ -117,7 +123,8 @@ public sealed class RemoteTagsTests
         fixture.CreateLightweightTag("backup-tag");
 
         var query = $"select t.RemoteName, t.RemoteUrl, t.FriendlyName from git.remotetags('{fixture.ClientPath.Escape()}', 'backup') t";
-        var result = Compile(query).Run();
+        using var resultQuery = Compile(query);
+        var result = resultQuery.Run();
 
         var tag = result.Single(row => (string)row.ReadValue(2) == "backup-tag");
         Assert.AreEqual("backup", (string)tag.ReadValue(0));
@@ -134,7 +141,8 @@ public sealed class RemoteTagsTests
         var beforeObjects = OfflineGitFixture.RunGit(fixture.ClientPath, "count-objects", "-v");
 
         var query = $"select t.FriendlyName from git.remotetags('{fixture.ClientPath.Escape()}', 'origin') t";
-        var result = Compile(query).Run();
+        using var resultQuery = Compile(query);
+        var result = resultQuery.Run();
 
         Assert.AreEqual("file-uri-tag", (string)result.Single().ReadValue(0));
         Assert.AreEqual(beforeRefs, OfflineGitFixture.RunGit(fixture.ClientPath, "for-each-ref", "--format=%(refname)"));

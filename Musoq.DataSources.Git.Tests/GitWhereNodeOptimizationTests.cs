@@ -48,7 +48,7 @@ public class GitWhereNodeOptimizationTests
             where c.Author = 'anonymous'"
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(5, result.Count, "All 5 commits in Repository2 are by 'anonymous'");
@@ -69,7 +69,7 @@ public class GitWhereNodeOptimizationTests
             where c.Author = 'nobody'"
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(0, result.Count, "No commits should be returned for a non-existent author");
@@ -90,7 +90,7 @@ public class GitWhereNodeOptimizationTests
             where c.Sha = '789f584ce162424f61b33e020e2138aad47e60ba'"
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Exactly one commit should match the specific SHA");
@@ -111,7 +111,7 @@ public class GitWhereNodeOptimizationTests
             where t.IsAnnotated = true"
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Only one annotated tag (v0.0) should be returned");
@@ -132,7 +132,7 @@ public class GitWhereNodeOptimizationTests
             where t.IsAnnotated = false"
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Only one non-annotated tag (v0.1) should be returned");
@@ -153,7 +153,7 @@ public class GitWhereNodeOptimizationTests
             where t.FriendlyName = 'v0.1'"
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Exactly one tag should match FriendlyName = 'v0.1'");
@@ -174,7 +174,7 @@ public class GitWhereNodeOptimizationTests
             where b.FriendlyName = 'master'"
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(1, result.Count, "Exactly one branch named 'master' should be returned");
@@ -195,7 +195,7 @@ public class GitWhereNodeOptimizationTests
             where b.IsRemote = false"
             .Replace("{RepositoryPath}", unpackedRepositoryPath.Path.Escape());
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var result = vm.Run().ToList();
 
         Assert.AreEqual(2, result.Count, "Both branches in Repository2 are local");

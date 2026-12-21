@@ -34,7 +34,7 @@ public class SeparatedValuesSchemaDescribeTests
     {
         var query = "desc separatedvalues";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -63,7 +63,7 @@ public class SeparatedValuesSchemaDescribeTests
     {
         var query = "desc separatedvalues.comma";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -82,7 +82,7 @@ public class SeparatedValuesSchemaDescribeTests
     {
         var query = "desc separatedvalues.tab";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -101,7 +101,7 @@ public class SeparatedValuesSchemaDescribeTests
     {
         var query = "desc separatedvalues.semicolon";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -122,7 +122,7 @@ public class SeparatedValuesSchemaDescribeTests
 
         try
         {
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
             var table = vm.Run();
             Assert.Fail("Should have thrown an exception for unknown method");
         }
@@ -144,7 +144,7 @@ public class SeparatedValuesSchemaDescribeTests
     {
         var query = "desc separatedvalues";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         foreach (var column in table.Columns)

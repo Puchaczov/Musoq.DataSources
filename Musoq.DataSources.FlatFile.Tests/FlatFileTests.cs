@@ -23,7 +23,7 @@ public class FlatFileTests
     {
         var query = @"select LineNumber, Line from FlatFile.file('./TestMultilineFile.txt')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 

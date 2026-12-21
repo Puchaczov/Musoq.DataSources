@@ -19,7 +19,7 @@ public class MessagesOrSignalsTests
     {
         const string query = "select Name from can.signals('./Data/4/4.dbc')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -43,7 +43,7 @@ public class MessagesOrSignalsTests
     {
         const string query = "select MessageOrder, Name from can.signals('./Data/1/1.dbc') s";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -67,7 +67,7 @@ public class MessagesOrSignalsTests
     {
         const string query = "select Name from can.messages('./Data/4/4.dbc')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -82,7 +82,7 @@ public class MessagesOrSignalsTests
     {
         const string query = @"desc can.messages('./Data/1/1.dbc')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -136,7 +136,7 @@ public class MessagesOrSignalsTests
     {
         const string query = @"desc can.signals('./Data/1/1.dbc')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -258,7 +258,7 @@ where
         s1.StartBit + s1.Length >= s2.StartBit
     )";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -285,7 +285,7 @@ where
         s1.StartBit + s1.Length >= s2.StartBit
     )";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -338,7 +338,7 @@ select
 from can.messages('./Data/1/1.dbc')
 where Id = 293";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -376,7 +376,7 @@ select
 from can.signals('./Data/1/1.dbc')
 where Name = 'Oil_Temperature'";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -405,7 +405,8 @@ from can.signals('./Data/1/1.dbc') s
 cross apply s.Receiver r
 where s.Name = 'Oil_Temperature'";
 
-        var receiverTable = CreateAndRunVirtualMachine(receiverQuery).Run().ToList();
+        using var receiverTableQuery = CreateAndRunVirtualMachine(receiverQuery);
+        var receiverTable = receiverTableQuery.Run().ToList();
 
         Assert.AreEqual(1, receiverTable.Count);
         Assert.AreEqual("Vector__XXX", receiverTable[0].ReadValues()[0]);
@@ -416,7 +417,7 @@ where s.Name = 'Oil_Temperature'";
     {
         const string query = "select m.Name, s.Name from can.messages('./Data/1/1.dbc') m cross apply m.Signals s";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 

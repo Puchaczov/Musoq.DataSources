@@ -27,7 +27,7 @@ public class ZipTests
     {
         var query = @"select FullName from disk.zip('./Files.zip')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 

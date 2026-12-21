@@ -31,7 +31,7 @@ public class JiraCommentsTests
 
         var query = "select Id, IssueKey, Body, Author from jira.comments('TEST-123')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -50,7 +50,7 @@ public class JiraCommentsTests
 
         var query = "select Id, Body from jira.comments('TEST-999')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(0, table.Count);
@@ -71,7 +71,7 @@ public class JiraCommentsTests
 
         var query = "select Id, Body, Author from jira.comments('TEST-123') where Author = 'user1'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
         var table = vm.Run().ToList();
 
         Assert.AreEqual(2, table.Count);

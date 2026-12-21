@@ -26,7 +26,7 @@ public class JsonTests
         var query =
             @"select Name, Age from json.file('./JsonTestFile_First.json')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 

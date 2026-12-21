@@ -22,9 +22,10 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("hit.txt", "BEGIN\n\nxTODO\nTODO\nEND\nBEGIN\nTODO\nEND\n"));
         try
         {
-            var rows = Compile($"select s.LineNumber, s.Utf16Column from search.matches(" +
+            using var rowsQuery = Compile($"select s.LineNumber, s.Utf16Column from search.matches(" +
                 $"'{EscapeSql(root)}', 'TODO', (Text:(Mode:'regex'), Records:(Mode:'bounded-multiline'," +
-                "MaxBytes:512, StartDelimiter:'BEGIN', EndDelimiter:'END'))) s order by s.LineNumber").Run().ToList();
+                "MaxBytes:512, StartDelimiter:'BEGIN', EndDelimiter:'END'))) s order by s.LineNumber");
+            var rows = rowsQuery.Run().ToList();
             CollectionAssert.AreEqual(new long[] { 3, 4, 7 },
                 rows.Select(r => (long)r.ReadValue(0)).ToArray());
             CollectionAssert.AreEqual(new long[] { 1, 0, 0 },
@@ -42,9 +43,10 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("hit.txt", new string('x', 70000) + "ŻTODO\r\nhi"));
         try
         {
-            var rows = Compile($"select s.PatternId, s.ByteOffset, s.MatchText from search.many(" +
+            using var rowsQuery = Compile($"select s.PatternId, s.ByteOffset, s.MatchText from search.many(" +
                 $"'{EscapeSql(root)}', array {{(Id:'a',Pattern:'TODO',Mode:'regex')," +
-                "(Id:'b',Pattern:'hi',Mode:'regex')}) s order by s.PatternId").Run().ToList();
+                "(Id:'b',Pattern:'hi',Mode:'regex')}) s order by s.PatternId");
+            var rows = rowsQuery.Run().ToList();
             Assert.AreEqual(2, rows.Count);
             Assert.AreEqual("a", rows[0].ReadValue(0));
             Assert.AreEqual(70002L, rows[0].ReadValue(1));
@@ -64,8 +66,9 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("hit.txt", first + "TODO"));
         try
         {
-            var lines = Compile($"select s.LineText, s.OccurrenceCount from search.lines(" +
-                $"'{EscapeSql(root)}', 'TODO', (Text:(Mode:'regex'))) s order by s.LineNumber").Run().ToList();
+            using var linesQuery = Compile($"select s.LineText, s.OccurrenceCount from search.lines(" +
+                $"'{EscapeSql(root)}', 'TODO', (Text:(Mode:'regex'))) s order by s.LineNumber");
+            var lines = linesQuery.Run().ToList();
             Assert.AreEqual(2, lines.Count);
             Assert.AreEqual(first, lines[0].ReadValue(0));
             Assert.AreEqual(2L, lines[0].ReadValue(1));
@@ -84,8 +87,10 @@ public sealed class TypedSearchSourceTests
         try
         {
             var args = $"('{EscapeSql(root)}', 'a-a', (Text:(Mode:'regex', WholeWord:true))) s";
-            var counts = Compile("select s.OccurrenceCount from search.counts" + args).Run();
-            var files = Compile("select s.Path from search.files" + args).Run().ToList();
+            using var countsQuery = Compile("select s.OccurrenceCount from search.counts" + args);
+            var counts = countsQuery.Run();
+            using var filesQuery = Compile("select s.Path from search.files" + args);
+            var files = filesQuery.Run().ToList();
             Assert.AreEqual(2L, counts.Sum(row => Convert.ToInt64(row.ReadValue(0))));
             Assert.AreEqual(1, files.Count);
             Assert.AreEqual("hit.txt", files[0].ReadValue(0));
@@ -102,11 +107,11 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("alpha.txt", "prefix TODO suffix\n"));
         try
         {
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.Path, m.MatchText from search.matches(" +
                     $"'{EscapeSql(root)}', 'todo', " +
-                    "(Text: (CaseMode: 'insensitive'))) m")
-                .Run().ToList();
+                    "(Text: (CaseMode: 'insensitive'))) m");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("alpha.txt", result[0].ReadValue(0));
@@ -127,14 +132,14 @@ public sealed class TypedSearchSourceTests
             ("nested/none.txt", "DONE\n"));
         try
         {
-            var simple = Compile(
-                    $"select m.Path from search.matches('{EscapeSql(root)}', 'TODO') m order by m.Path")
-                .Run().ToList();
-            var explicitDefaults = Compile(
+            using var simpleQuery = Compile(
+                    $"select m.Path from search.matches('{EscapeSql(root)}', 'TODO') m order by m.Path");
+            var simple = simpleQuery.Run().ToList();
+            using var explicitDefaultsQuery = Compile(
                     $"select m.Path from search.matches('{EscapeSql(root)}', 'TODO', " +
                     "(Text: (CaseMode: 'sensitive', Encoding: 'auto', WholeWord: false), " +
-                    "Scope: (Recursive: true))) m order by m.Path")
-                .Run();
+                    "Scope: (Recursive: true))) m order by m.Path");
+            var explicitDefaults = explicitDefaultsQuery.Run();
 
             CollectionAssert.AreEqual(
                 simple.Select(row => (string)row.ReadValue(0)).ToArray(),
@@ -155,11 +160,11 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("alpha.txt", "before ISSUE-42 after\n"));
         try
         {
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.MatchText from search.matches('{EscapeSql(root)}', " +
                     "'ISSUE-([0-9]+)', (Text: (Mode: 'regex'), " +
-                    "Records: (Mode: 'physical-line', MaxBytes: 1024))) m")
-                .Run().ToList();
+                    "Records: (Mode: 'physical-line', MaxBytes: 1024))) m");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("ISSUE-42", result[0].ReadValue(0));
@@ -219,14 +224,14 @@ public sealed class TypedSearchSourceTests
             ("none.txt", "DONE\n"));
         try
         {
-            var counts = Compile(
+            using var countsQuery = Compile(
                     $"select c.Path, c.OccurrenceCount, c.Complete from search.counts(" +
-                    $"'{EscapeSql(root)}', 'TODO', (Scope: (Recursive: true))) c order by c.Path")
-                .Run().ToList();
-            var audit = Compile(
+                    $"'{EscapeSql(root)}', 'TODO', (Scope: (Recursive: true))) c order by c.Path");
+            var counts = countsQuery.Run().ToList();
+            using var auditQuery = Compile(
                     $"select a.Complete, a.CountsExact, a.ScopeExhausted, a.Occurrences " +
-                    $"from search.audit('{EscapeSql(root)}', 'TODO', (Scope: (Recursive: true))) a")
-                .Run().ToList();
+                    $"from search.audit('{EscapeSql(root)}', 'TODO', (Scope: (Recursive: true))) a");
+            var audit = auditQuery.Run().ToList();
 
             Assert.AreEqual(2, counts.Count);
             Assert.AreEqual("match.txt", counts[0].ReadValue(0));
@@ -254,13 +259,13 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("alpha.txt", "TODO FIXME\n"));
         try
         {
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.PatternId, m.MatchText from search.many(" +
                     $"'{EscapeSql(root)}', array {{" +
                     "(Id: 'todo', Pattern: 'TODO')," +
                     "(Id: 'fixme', Pattern: 'FIXME')" +
-                    "}) m order by m.PatternId")
-                .Run();
+                    "}) m order by m.PatternId");
+            var result = resultQuery.Run();
 
             CollectionAssert.AreEqual(
                 new[] { "fixme", "todo" },
@@ -278,13 +283,13 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("alpha.txt", "TODO ISSUE-42 TODO\n"));
         try
         {
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.PatternId, m.MatchText, m.LineNumber from search.many(" +
                     $"'{EscapeSql(root)}', array {{" +
                     "(Id: 'todo', Pattern: 'TODO')," +
                     "(Id: 'issue', Pattern: 'ISSUE-[0-9]+', Mode: 'regex')" +
-                    "}) m order by m.PatternId, m.MatchIndex")
-                .Run().ToList();
+                    "}) m order by m.PatternId, m.MatchIndex");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -303,11 +308,11 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("alpha.txt", "todo TODO ToDo\n"));
         try
         {
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.MatchIndex, m.MatchText from search.many(" +
                     $"'{EscapeSql(root)}', array {{ (Id: 'todo', Pattern: 'todo') }}, " +
-                    "(Text: (CaseMode: 'insensitive'))) m order by m.MatchIndex")
-                .Run().ToList();
+                    "(Text: (CaseMode: 'insensitive'))) m order by m.MatchIndex");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(3, result.Count);
             CollectionAssert.AreEqual(
@@ -326,14 +331,14 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("alpha.txt", "before\nTODO ISSUE-42\nafter\n"));
         try
         {
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.PatternId, m.MatchText, c.RelativeLine, c.LineText from search.many(" +
                     $"'{EscapeSql(root)}', array {{" +
                     "(Id: 'todo', Pattern: 'TODO')," +
                     "(Id: 'issue', Pattern: 'ISSUE-[0-9]+', Mode: 'regex')" +
                     "}, (Context: (BeforeLines: 1, AfterLines: 1))) m " +
-                    "cross apply m.Context c order by m.PatternId, c.RelativeLine")
-                .Run().ToList();
+                    "cross apply m.Context c order by m.PatternId, c.RelativeLine");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(4, result.Count);
             CollectionAssert.AreEqual(
@@ -355,11 +360,11 @@ public sealed class TypedSearchSourceTests
         var root = CreateFixture(("alpha.bin", "xTODOy"));
         try
         {
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select b.Path, b.ByteOffset, b.WindowByteLength from search.bytes(" +
                     $"'{EscapeSql(root)}', '54 4f 44 4f', " +
-                    "(Window: (BeforeBytes: 1, AfterBytes: 1))) b")
-                .Run().ToList();
+                    "(Window: (BeforeBytes: 1, AfterBytes: 1))) b");
+            var result = resultQuery.Run().ToList();
 
             Assert.AreEqual(1, result.Count);
             Assert.AreEqual("alpha.bin", result[0].ReadValue(0));
@@ -381,13 +386,13 @@ public sealed class TypedSearchSourceTests
             (".hidden-dir/nested.txt", "TODO\n"));
         try
         {
-            var defaultResult = Compile(
-                    $"select m.Path from search.matches('{EscapeSql(root)}', 'TODO') m order by m.Path")
-                .Run();
-            var hiddenResult = Compile(
+            using var defaultResultQuery = Compile(
+                    $"select m.Path from search.matches('{EscapeSql(root)}', 'TODO') m order by m.Path");
+            var defaultResult = defaultResultQuery.Run();
+            using var hiddenResultQuery = Compile(
                     $"select m.Path from search.matches('{EscapeSql(root)}', 'TODO', " +
-                    "(Scope: (HiddenEntries: true))) m order by m.Path")
-                .Run();
+                    "(Scope: (HiddenEntries: true))) m order by m.Path");
+            var hiddenResult = hiddenResultQuery.Run();
 
             CollectionAssert.AreEqual(new[] { "visible.txt" },
                 defaultResult.Select(row => (string)row.ReadValue(0)).ToArray());

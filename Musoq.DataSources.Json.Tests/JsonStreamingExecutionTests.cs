@@ -28,8 +28,9 @@ public class JsonStreamingExecutionTests
         WithJson("[{\"Name\":\"skip\",\"Id\":2},{\"Name\":\"reject\",\"Id\":8}," +
                  "{\"\\u0049d\":3},{\"Name\":\"A\\u0064a\",\"Id\":4},{\"Id\":5}]", path =>
         {
-            var table = Compile($"select Name from json.file('{QueryPath(path)}') " +
-                "where Id >= 2 and Id < 6 skip 1 take 2").Run().ToList();
+            using var tableQuery = Compile($"select Name from json.file('{QueryPath(path)}') " +
+                "where Id >= 2 and Id < 6 skip 1 take 2");
+            var table = tableQuery.Run().ToList();
             Assert.AreEqual(2, table.Count);
             Assert.IsNull(table[0].ReadValue(0));
             Assert.AreEqual("Ada", table[1].ReadValue(0));
@@ -42,7 +43,8 @@ public class JsonStreamingExecutionTests
         WithJson("[{\"Other\":9,\"Name\":\"first\",\"\\u0049d\":1}," +
                  "{\"Id\":2,\"OtherName\":\"ignored\"},{\"Name\":\"third\",\"Id\":3}]", path =>
         {
-            var table = Compile($"select Id, Name from json.file('{QueryPath(path)}')").Run().ToList();
+            using var tableQuery = Compile($"select Id, Name from json.file('{QueryPath(path)}')");
+            var table = tableQuery.Run().ToList();
             Assert.AreEqual(3, table.Count);
             Assert.AreEqual(1L, table[0].ReadValue(0));
             Assert.AreEqual("first", table[0].ReadValue(1));
@@ -115,7 +117,8 @@ public class JsonStreamingExecutionTests
     {
         WithJson("[{\"Id\":1},{\"Id\":2},{\"Id\":3},{\"Id\":4}]", path =>
         {
-            var table = Compile($"select Id from json.file('{QueryPath(path)}') where Id >= 3").Run();
+            using var tableQuery = Compile($"select Id from json.file('{QueryPath(path)}') where Id >= 3");
+            var table = tableQuery.Run();
 
             CollectionAssert.AreEqual(new object[] { 3L, 4L }, table.Select(row => row.ReadValue(0)).ToArray());
         });
@@ -126,7 +129,8 @@ public class JsonStreamingExecutionTests
     {
         WithJson("[{\"Name\":\"A\\u0064a\"},{\"Name\":\"Grace\"}]", path =>
         {
-            var table = Compile($"select Name from json.file('{QueryPath(path)}') where Name = 'Ada'").Run().ToList();
+            using var tableQuery = Compile($"select Name from json.file('{QueryPath(path)}') where Name = 'Ada'");
+            var table = tableQuery.Run().ToList();
 
             Assert.AreEqual(1, table.Count);
             Assert.AreEqual("Ada", table[0].ReadValue(0));
@@ -138,7 +142,8 @@ public class JsonStreamingExecutionTests
     {
         WithJson("[{\"\\u004eame\":\"Ada } \\\"Lovelace\\\"\"}]", path =>
         {
-            var table = Compile($"select Name from json.file('{QueryPath(path)}')").Run().ToList();
+            using var tableQuery = Compile($"select Name from json.file('{QueryPath(path)}')");
+            var table = tableQuery.Run().ToList();
 
             Assert.AreEqual("Ada } \"Lovelace\"", table[0].ReadValue(0));
         });
@@ -150,7 +155,8 @@ public class JsonStreamingExecutionTests
         var payload = new string('x', 2 * 1024 * 1024) + " } ] \\\" still text";
         WithJson($"[{{\"Payload\":\"{payload.Replace("\\", "\\\\").Replace("\"", "\\\"")}\",\"Id\":7}}]", path =>
         {
-            var table = Compile($"select Id from json.file('{QueryPath(path)}')").Run().ToList();
+            using var tableQuery = Compile($"select Id from json.file('{QueryPath(path)}')");
+            var table = tableQuery.Run().ToList();
 
             Assert.AreEqual(1, table.Count);
             Assert.AreEqual(7L, table[0].ReadValue(0));
@@ -162,9 +168,9 @@ public class JsonStreamingExecutionTests
     {
         WithGeneratedJson(1_000, path =>
         {
-            var table = Compile(
-                    $"select Id, Text, Score from json.file('{QueryPath(path)}') where Id >= 500")
-                .Run().ToList();
+            using var tableQuery = Compile(
+                    $"select Id, Text, Score from json.file('{QueryPath(path)}') where Id >= 500");
+            var table = tableQuery.Run().ToList();
             using var document = JsonDocument.Parse(File.ReadAllBytes(path));
             var expected = document.RootElement.EnumerateArray()
                 .Where(row => row.GetProperty("Id").GetInt64() >= 500)
@@ -349,9 +355,9 @@ public class JsonStreamingExecutionTests
     {
         WithJson("{\"Integer\":1,\"Fraction\":1.25,\"Exponent\":1e2}", path =>
         {
-            var table = Compile(
-                    $"select Integer, Fraction, Exponent from json.file('{QueryPath(path)}')")
-                .Run().ToList();
+            using var tableQuery = Compile(
+                    $"select Integer, Fraction, Exponent from json.file('{QueryPath(path)}')");
+            var table = tableQuery.Run().ToList();
 
             Assert.IsInstanceOfType<long>(table[0].ReadValue(0));
             Assert.IsInstanceOfType<decimal>(table[0].ReadValue(1));

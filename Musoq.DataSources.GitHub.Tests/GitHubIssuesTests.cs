@@ -35,7 +35,7 @@ public class GitHubIssuesTests
 
         var query = "select Id, Number, Title, State from github.issues('testowner', 'testrepo')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -70,7 +70,7 @@ public class GitHubIssuesTests
 
         var query = "select Number, Title, State from github.issues('testowner', 'testrepo') where State = 'open'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -104,7 +104,7 @@ public class GitHubIssuesTests
         var query =
             "select Number, Title, AuthorLogin from github.issues('testowner', 'testrepo') where AuthorLogin = 'user1'";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 

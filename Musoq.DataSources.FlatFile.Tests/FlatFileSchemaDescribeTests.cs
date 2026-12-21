@@ -29,7 +29,7 @@ public class FlatFileSchemaDescribeTests
     {
         var query = "desc flat";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -52,7 +52,7 @@ public class FlatFileSchemaDescribeTests
     {
         var query = "desc flat.file";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var tableStream = vm.Run();
         var table = tableStream.ToList();
 
@@ -77,7 +77,7 @@ public class FlatFileSchemaDescribeTests
         {
             var query = $"desc flat.file('{tempFile.Replace("\\", "\\\\")}')";
 
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
             var tableStream = vm.Run();
             var table = tableStream.ToList();
 
@@ -109,7 +109,7 @@ public class FlatFileSchemaDescribeTests
 
         try
         {
-            var vm = CreateAndRunVirtualMachine(query);
+            using var vm = CreateAndRunVirtualMachine(query);
             var table = vm.Run();
             Assert.Fail("Should have thrown an exception for unknown method");
         }
@@ -131,7 +131,7 @@ public class FlatFileSchemaDescribeTests
     {
         var query = "desc flat";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
         var table = vm.Run();
 
         foreach (var column in table.Columns)
@@ -148,11 +148,11 @@ public class FlatFileSchemaDescribeTests
         try
         {
             var queryNoArgs = "desc flat.file";
-            var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
+            using var vmNoArgs = CreateAndRunVirtualMachine(queryNoArgs);
             var tableNoArgs = vmNoArgs.Run().ToList();
 
             var queryWithArgs = $"desc flat.file('{tempFile.Replace("\\", "\\\\")}')";
-            var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
+            using var vmWithArgs = CreateAndRunVirtualMachine(queryWithArgs);
             var tableWithArgs = vmWithArgs.Run().ToList();
 
             Assert.AreNotEqual(tableNoArgs.Count, tableWithArgs.Count,

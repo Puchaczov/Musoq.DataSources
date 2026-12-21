@@ -117,10 +117,10 @@ public sealed class SearchManySourceTests
         try
         {
             var escapedRoot = EscapeSql(root);
-            var resultStream = Compile(
+            using var resultStreamQuery = Compile(
                     $"select Path, PatternId, MatchIndex from search.many('{escapedRoot}', {TwoPatternCollection}) " +
-                    "order by Path, PatternId, MatchIndex")
-                .Run();
+                    "order by Path, PatternId, MatchIndex");
+            var resultStream = resultStreamQuery.Run();
             var result = resultStream.ToList();
 
             CollectionAssert.AreEqual(
@@ -156,16 +156,16 @@ public sealed class SearchManySourceTests
         try
         {
             var escapedRoot = EscapeSql(root);
-            var result = Compile(
+            using var resultQuery = Compile(
                     $"select m.Path as Path, m.PatternId as PatternId, Count(m.MatchIndex) as OccurrenceCount " +
                     $"from search.many('{escapedRoot}', {TwoPatternCollection}) m " +
-                    "group by m.Path, m.PatternId order by m.Path, m.PatternId")
-                .Run();
-            var any = Compile(
+                    "group by m.Path, m.PatternId order by m.Path, m.PatternId");
+            var result = resultQuery.Run();
+            using var anyQuery = Compile(
                     $"select m.Path as Path, true as AnyHit " +
                     $"from search.many('{escapedRoot}', {TwoPatternCollection}) m " +
-                    "group by m.Path order by m.Path")
-                .Run();
+                    "group by m.Path order by m.Path");
+            var any = anyQuery.Run();
 
             CollectionAssert.AreEqual(
                 new[] { "Path", "PatternId", "OccurrenceCount" },
@@ -204,16 +204,16 @@ public sealed class SearchManySourceTests
         try
         {
             var escapedRoot = EscapeSql(root);
-            var all = Compile(
+            using var allQuery = Compile(
                     $"select m.Path, Count(distinct m.PatternId) as PatternCount " +
                     $"from search.many('{escapedRoot}', {TwoPatternCollection}) m " +
-                    "group by m.Path having Count(distinct m.PatternId) = 2 order by m.Path")
-                .Run().ToList();
-            var atLeastTwo = Compile(
+                    "group by m.Path having Count(distinct m.PatternId) = 2 order by m.Path");
+            var all = allQuery.Run().ToList();
+            using var atLeastTwoQuery = Compile(
                     $"select m.Path, Count(distinct m.PatternId) as PatternCount " +
                     $"from search.many('{escapedRoot}', {TwoPatternCollection}) m " +
-                    "group by m.Path having Count(distinct m.PatternId) >= 2 order by m.Path")
-                .Run().ToList();
+                    "group by m.Path having Count(distinct m.PatternId) >= 2 order by m.Path");
+            var atLeastTwo = atLeastTwoQuery.Run().ToList();
 
             Assert.AreEqual(1, all.Count);
             Assert.AreEqual("alpha.txt", all[0].ReadValue(0));
@@ -240,15 +240,15 @@ public sealed class SearchManySourceTests
         try
         {
             var escapedRoot = EscapeSql(root);
-            var none = Compile(
+            using var noneQuery = Compile(
                     $"select p.Path from search.paths('{escapedRoot}') p " +
                     $"left outer join search.many('{escapedRoot}', {TwoPatternCollection}) m on p.Path = m.Path " +
-                    "where m.Path is null order by p.Path")
-                .Run().ToList();
-            var allWithMissing = Compile(
+                    "where m.Path is null order by p.Path");
+            var none = noneQuery.Run().ToList();
+            using var allWithMissingQuery = Compile(
                     $"select m.Path from search.many('{escapedRoot}', {MissingPatternCollection}) m " +
-                    "group by m.Path having Count(distinct m.PatternId) = 2 order by m.Path")
-                .Run().ToList();
+                    "group by m.Path having Count(distinct m.PatternId) = 2 order by m.Path");
+            var allWithMissing = allWithMissingQuery.Run().ToList();
 
             Assert.AreEqual(1, none.Count);
             Assert.AreEqual("gamma.txt", none[0].ReadValue(0));

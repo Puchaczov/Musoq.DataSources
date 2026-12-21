@@ -35,7 +35,7 @@ public class GitHubBranchesTests
         var query =
             "select Name, CommitSha, Protected, RepositoryOwner, RepositoryName from github.branches('testowner', 'testrepo')";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 
@@ -73,7 +73,7 @@ public class GitHubBranchesTests
 
         var query = "select Name from github.branches('testowner', 'testrepo') where Protected = true";
 
-        var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
+        using var vm = CreateAndRunVirtualMachineWithResponse(query, api.Object);
 
         var table = vm.Run().ToList();
 

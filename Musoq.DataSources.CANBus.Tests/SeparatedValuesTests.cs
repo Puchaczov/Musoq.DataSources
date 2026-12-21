@@ -25,7 +25,7 @@ select
 from can.separatedvalues('./Data/1/1.csv', './Data/1/1.dbc', 'dec', 'big')
 where Engine is not null";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -53,7 +53,7 @@ select
 from can.separatedvalues('./Data/1/1.csv', './Data/1/1.dbc', 'dec', 'big')
 where Engine is not null";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -78,7 +78,7 @@ select
 from can.separatedvalues('./Data/1/1.csv', './Data/1/1.dbc', 'dec', 'big')
 where Exhaust_System is not null";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -98,7 +98,7 @@ select
 from can.separatedvalues('./Data/1/1.csv', './Data/1/1.dbc', 'dec', 'big')
 where IsWellKnown = false";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -117,7 +117,7 @@ select
 from can.separatedvalues('./Data/1/1.csv', './Data/1/1.dbc', 'dec', 'big')
 where IsWellKnown = false";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -136,7 +136,7 @@ select
     IsWellKnown
 from can.separatedvalues('./Data/1/1.csv', './Data/1/1.dbc') s";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -175,7 +175,7 @@ select ID from can.separatedvalues('./Data/5/5.csv', './Data/5/5.dbc')
 where FromTimestamp(Timestamp, 's') >= ToDateTimeOffset('2023-10-08T18:19:00','en-EN')
 ";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -198,7 +198,7 @@ select ID from can.separatedvalues('./Data/5/5.csv', './Data/5/5.dbc')
 where FromTimestamp(Timestamp, 's') < ToDateTimeOffset('2023-10-08T18:19:00', 'en-EN')
 ";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -217,7 +217,7 @@ select
     1
 from can.separatedvalues('./Data/6/6.csv', './Data/6/6.dbc')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -239,7 +239,7 @@ select
 from can.separatedvalues('./Data/7/7.csv', './Data/7/7.dbc', 'hex', 'big')
 where Engine is not null";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -266,7 +266,7 @@ select
     Driving.Vehicle_Speed
 from can.separatedvalues('./Data/8/8.csv', './Data/8/8.dbc', 'dec')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -284,7 +284,7 @@ select
     Driving.Vehicle_Speed
 from can.separatedvalues('./Data/9/9.csv', './Data/9/9.dbc', 'dec', 'big')";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -303,7 +303,7 @@ select
 from can.separatedvalues('./Data/10/10.csv', './Data/10/10.dbc', 'dec', 'little') s
 inner join can.messages('./Data/10/10.dbc') m on s.ID = m.Id";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
@@ -327,7 +327,7 @@ select
 from can.separatedvalues('./Data/11/11.csv', './Data/11/11.dbc', 'dec', 'big') s
 inner join can.messages('./Data/11/11.dbc') m on s.ID = m.Id";
 
-        var vm = CreateAndRunVirtualMachine(query);
+        using var vm = CreateAndRunVirtualMachine(query);
 
         var table = vm.Run().ToList();
 
