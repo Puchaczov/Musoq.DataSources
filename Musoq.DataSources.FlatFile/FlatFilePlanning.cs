@@ -185,7 +185,8 @@ internal static class FlatFileSourcePlanner
                 number = Convert.ToInt32(value);
                 return true;
             default:
-                return int.TryParse(value?.ToString(), out number);
+                number = default;
+                return false;
         }
     }
 }

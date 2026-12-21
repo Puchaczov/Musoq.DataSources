@@ -1,12 +1,19 @@
-﻿using Musoq.Schema;
+using Musoq.Schema;
 
 namespace Musoq.DataSources.System;
 
 /// <summary>
 ///     Provides the requested schema
 /// </summary>
-public class SystemSchemaProvider : ISchemaProvider
+public class SystemSchemaProvider : ICompilationDependencyProvider
 {
+    /// <summary>Only the stock provider has this build's fixed binding and planning contract.</summary>
+    public CompilationDependencyIdentity? CompilationIdentity =>
+        GetType() == typeof(SystemSchemaProvider) ? Contract : null;
+
+    private static readonly CompilationDependencyIdentity Contract =
+        new(typeof(SystemSchemaProvider).Module.ModuleVersionId.ToString("N"), 1);
+
     /// <summary>
     ///     Get schema based on provided name
     /// </summary>

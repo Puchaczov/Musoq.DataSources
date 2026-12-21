@@ -14,6 +14,10 @@ public static class InstanceCreatorHelpers
 {
     private static ILoggerResolver DefaultLoggerResolver => new VoidLoggerResolver();
 
+    public static CompiledQuery CompileWithoutSettings(string script, ISchemaProvider provider) =>
+        InstanceCreator.CompileForExecution(script, global::System.Guid.NewGuid().ToString("N"),
+            provider, DefaultLoggerResolver);
+
     public static string InspectPhysicalPlan(string script, ISchemaProvider provider) =>
         InstanceCreator.CompileForInspection(script, global::System.Guid.NewGuid().ToString("N"),
             provider, DefaultLoggerResolver, new CompilationOptions(ParallelizationMode.Full,

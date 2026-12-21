@@ -976,7 +976,14 @@ public sealed class DotNetSchema : SchemaBase
 
 public sealed class DotNetLibrary : LibraryBase;
 
-public sealed class DotNetSchemaProvider : ISchemaProvider
+public sealed class DotNetSchemaProvider : ICompilationDependencyProvider
 {
+    /// <summary>Only the stock provider has this build's fixed binding and planning contract.</summary>
+    public CompilationDependencyIdentity? CompilationIdentity =>
+        GetType() == typeof(DotNetSchemaProvider) ? Contract : null;
+
+    private static readonly CompilationDependencyIdentity Contract =
+        new(typeof(DotNetSchemaProvider).Module.ModuleVersionId.ToString("N"), 1);
+
     public ISchema GetSchema(string schema) => new DotNetSchema();
 }

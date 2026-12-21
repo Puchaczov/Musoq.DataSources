@@ -199,7 +199,8 @@ internal static class ArchivesSourcePlanner
                 number = Convert.ToInt64(value);
                 return true;
             default:
-                return long.TryParse(value?.ToString(), out number);
+                number = default;
+                return false;
         }
     }
 }
