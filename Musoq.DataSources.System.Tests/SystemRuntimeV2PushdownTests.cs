@@ -12,6 +12,26 @@ namespace Musoq.DataSources.System.Tests;
 public class SystemRuntimeV2PushdownTests
 {
     [TestMethod]
+    public void HugeSeekVisitsExclusionsWithoutScanningTheOffset()
+    {
+        const long end = 1_000_000_000_000;
+        const long skip = 500_000_000_000;
+        Assert.AreEqual(skip + 1, RangeSource.Seek(0, end, skip, [42]));
+        Assert.AreEqual(0L, RangeSource.Seek(long.MinValue, long.MaxValue, long.MaxValue, [-42]));
+        var consecutive = Enumerable.Range(1, 100).Select(i => (long)i).ToHashSet();
+        Assert.AreEqual(101L, RangeSource.Seek(0, end, 1, consecutive));
+        Assert.AreEqual(201L, RangeSource.Seek(0, end, 101, consecutive));
+        var predicate = Compare(SourcePredicateComparisonOperator.NotEqual, "Value", 42L);
+        var result = new SystemSchema().TryPlanSource("range", CreateRequest("range", predicate,
+            [new(new("Value"), OrderDirection.Ascending)], skip, 10), end);
+        Assert.AreEqual(skip, result.ExecutionPlan.AcceptedSkip);
+        Assert.AreEqual(10L, result.Cardinality.ExactRows);
+        var context = RuntimeV2TestContexts.CreateExecutionContext(executionPlan: result.ExecutionPlan);
+        CollectionAssert.AreEqual(Enumerable.Range(1, 10).Select(n => skip + n).ToArray(),
+            new RangeSource(0, end, context).Chunks.Single().Select(row => row.Value).ToArray());
+    }
+
+    [TestMethod]
     public void CountsDescribeSourceOutputBeforeResiduals()
     {
         var schema = new SystemSchema();
