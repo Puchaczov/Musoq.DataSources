@@ -44,6 +44,25 @@ Clean paging requires a valid nonnegative window and no outstanding filter
 or order. Fixed sharing excludes accepted predicates and slices. Check
 `CompilationIdentityTests` before relying on a stock provider identity.
 
+## Trace a compiled scan
+
+Use `CompiledScanMeasurements` with `Core18ExecutionTests` for the CSV,
+JSON and Search matrix rows. Compare the alias, columns, accepted predicate
+and page with the plan at the reader. Count rows in delivered chunks and
+compare with an unwrapped execution and its physical operators. Search
+requires typed constructor forwarding. Filtering text in Core or sorting
+globally must leave TAKE outside the scan.
+
+Check both metadata and observed values when reloading an artifact.
+Recompile after CSV header changes or JSON type changes. With the layout
+present, incompatible binding raises a schema change diagnostic. Without
+a layout, incompatible JSON values can fail at typed conversion instead.
+The planner can request a computed projection for an isolated null check
+and keep that same computation in Core when combined with a filter.
+
+For matched full and preview comparisons see the
+[provider probe instructions](ProviderProbe/README.md).
+
 ## Check compilation identity
 
 Use the public stock `OsSchemaProvider` for direct OS compilation in the

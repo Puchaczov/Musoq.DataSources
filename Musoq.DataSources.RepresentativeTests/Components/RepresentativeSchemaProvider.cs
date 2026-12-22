@@ -13,7 +13,15 @@ namespace Musoq.DataSources.RepresentativeTests.Components;
 
 public class RepresentativeSchemaProvider : ISchemaProvider
 {
+    internal Func<ISchema, ISchema>? Decorate { get; init; }
+
     public ISchema GetSchema(string schema)
+    {
+        var source = Create(schema);
+        return Decorate?.Invoke(source) ?? source;
+    }
+
+    private static ISchema Create(string schema)
     {
         return schema.ToLowerInvariant() switch
         {

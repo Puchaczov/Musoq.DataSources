@@ -11,7 +11,7 @@ using Musoq.Runtime;
 namespace Musoq.DataSources.RepresentativeTests;
 
 [TestClass]
-public sealed class Core18ExecutionTests
+public sealed partial class Core18ExecutionTests
 {
     private const string RangeSql = "select r.Value as Number from system.range(3l) r";
 
