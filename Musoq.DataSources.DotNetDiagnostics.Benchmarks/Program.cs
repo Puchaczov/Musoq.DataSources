@@ -4,9 +4,9 @@ using System.Diagnostics.Tracing;
 using System.Runtime.CompilerServices;
 using Musoq.DataSources.DotNetDiagnostics.Reader;
 
-if (args is ["matrix"])
+if (args is ["matrix"] or ["matrix", _])
 {
-    Matrix.Run();
+    Matrix.Run(args.Length == 2 ? args[1] : null);
     return;
 }
 if (args is ["hold", var graph, var variant])

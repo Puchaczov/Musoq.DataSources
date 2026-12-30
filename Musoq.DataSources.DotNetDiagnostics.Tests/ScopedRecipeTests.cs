@@ -34,6 +34,19 @@ public sealed class ScopedRecipeTests
         using var a = Store.Read(full, default);
         using var b = Store.Read(profile, default);
         Assert.IsTrue(b.Profile);
+        Assert.AreEqual("NotIndexed", b.QualityRows().Single(q => q.Measurement == "jit").Status);
+        Assert.IsNull(b.QualityRows().Single(q => q.Measurement == "cpuSamples").Observations);
+        using (var raw = Store.Read(Path.Combine(folder, "test.nettrace"), default))
+        {
+            var expected = raw.Hotspots(default).ToArray();
+            Assert.IsTrue(expected.Length > 0);
+            CollectionAssert.AreEquivalent(expected, a.Hotspots(default).ToArray());
+            CollectionAssert.AreEquivalent(expected, b.Hotspots(default).ToArray());
+            CollectionAssert.AreEquivalent(raw.AllocationReport(default, true).ToArray(),
+                a.AllocationReport(default, true).ToArray());
+            CollectionAssert.AreEquivalent(raw.Compilations(default, true).ToArray(),
+                a.Compilations(default, true).ToArray());
+        }
         Assert.IsTrue(b.Bytes < a.Bytes);
         Assert.IsFalse(b.Counts().ContainsKey("events"));
         Assert.ThrowsException<Musoq.Runtime.Exceptions.QueryExecutionException>(() =>

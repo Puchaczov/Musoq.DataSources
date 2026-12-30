@@ -184,6 +184,7 @@ internal static class Lab
         ];
         if (!full)
             names = names[..1];
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         Store.Index(
             "b33.nettrace",
             "b33.midx",
@@ -191,6 +192,7 @@ internal static class Lab
             new Selection("Diagnostics-Workload", "Execute/Start", "scenario"),
             default
         );
+        Triage("b33.midx", clock);
         using var db = Store.Read("b33.midx", default);
         var labels = db.Rows<PayloadRow>(Relation.Find("eventPayloads")).OrderBy(p => p.EventIndex);
         var phases = db.Rows<SpanRow>(Relation.Find("activities"))
@@ -236,7 +238,10 @@ internal static class Lab
         {
             var trace = name + (iterations == 0 ? ".dmp" : ".nettrace");
             var index = name + ".midx";
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             Store.Index(trace, index, false, null, default);
+            if (scenario == "CpuHotspot" && name == "candidate")
+                Triage(index, clock);
             using var db = Store.Read(index, default);
             var indexed = Measure(recipe, index);
             var direct = Measure(recipe, trace);
@@ -259,6 +264,13 @@ internal static class Lab
                     .Any(a => a.AssemblyName.StartsWith("SyntheticJit"))
             )
                 throw new InvalidDataException("Missing dynamic assembly");
+            if (scenario == "JitPressure")
+            {
+                var compiled = db.Compilations(default, false).Cast<Compilation>().ToArray();
+                if (compiled.Length != db.Counts()["jit"] || !compiled.Any(c => c.NativeCodeBytes > 0)
+                    || !db.Optimization<MethodVersion>(default, "versionsV1").Any())
+                    throw new InvalidDataException("Missing observation for compiled method versions");
+            }
             if (scenario == "ThreadPoolStarvation" && name == "candidate")
             {
                 if (
@@ -275,6 +287,42 @@ internal static class Lab
         Console.WriteLine($"METRIC {control:F0} {candidate:F0}");
         if (!(candidate - control >= minimum))
             throw new InvalidDataException("Expected regression missing");
+    }
+
+    // Exercise the same SQL path as an investigator. Only aggregate verification metrics leave the lab.
+    private static void Triage(string index, System.Diagnostics.Stopwatch clock)
+    {
+        object?[][] Run(string sql)
+        {
+            using var query = Musoq.Converter.InstanceCreator.CompileForExecution(
+                sql, Guid.NewGuid().ToString(), new DotNetSchemaProvider(), new SilentLogger(),
+                new Musoq.Evaluator.CompilationOptions(Musoq.Evaluator.ParallelizationMode.Full,
+                    usePrimitiveTypeValidation: true));
+            return query.Run().Select(r => r.ReadValues()).ToArray();
+        }
+
+        var capture = $"'{index}'";
+        var quality = Run($"select Observations, EventsLost from dotnet.captureQuality({capture}) "
+            + "where Measurement='threadSamples'").Single();
+        var ranked = Run($"select MethodName, ExclusiveSamples from dotnet.hotspots({capture}) "
+            + "where Measurement='threadSamples' and MethodName is not null and ExclusiveSamples>0 "
+            + "order by ExclusiveSamples desc take 10");
+        if (Convert.ToInt64(quality[0]) <= 0 || Convert.ToInt32(quality[1]) != 0 || ranked.Length == 0)
+            throw new InvalidDataException("Missing observation for triage");
+        int edges = 0;
+        foreach (var row in ranked)
+        {
+            var method = ((string)row[0]!).Replace("'", "''");
+            edges = Run($"select Samples from dotnet.callers({capture}, r'{method}') "
+                + "where Measurement='threadSamples' order by Samples desc take 5").Length;
+            if (edges > 0)
+                break;
+        }
+        var phases = Run($"select DurationUs from dotnet.executionWindows({capture}) "
+            + "where ProviderName='Diagnostics-Workload'");
+        if (edges == 0 || phases.Length == 0)
+            throw new InvalidDataException("Missing observation for call path or phases");
+        Console.WriteLine($"TRIAGE {clock.ElapsedMilliseconds} {quality[0]} {ranked.Length} {edges} {phases.Length}");
     }
 
     private static double[] Measure(string recipe, string path)

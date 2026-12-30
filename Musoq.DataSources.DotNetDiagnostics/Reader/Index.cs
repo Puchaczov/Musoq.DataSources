@@ -116,10 +116,13 @@ internal sealed partial class Store
                     )
                         continue;
                     token.ThrowIfCancellationRequested();
-                    var key =
-                        f.Name == "ProcessId" && r.Fields.Any(x => x.Name == "TimestampUs")
-                            ? "[ProcessId],[TimestampUs] DESC"
-                            : $"[{f.Name}]";
+                    var key = f.Name switch
+                    {
+                        "ProcessId" when r.Fields.Any(x => x.Name == "TimestampUs") =>
+                            "[ProcessId],[TimestampUs] DESC",
+                        "StackId" when r.Name == "stackFrames" => "[StackId],[Depth]",
+                        _ => $"[{f.Name}]",
+                    };
                     db.Execute($"create index [{r.Name}_{f.Name}] on [{r.Name}]({key})");
                 }
                 db.Execute(

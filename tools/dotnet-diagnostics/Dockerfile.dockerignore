@@ -9,6 +9,7 @@
 !Musoq.DataSources.DotNetDiagnostics.CommandLineArguments.Tests/*.csproj
 !Musoq.DataSources.DotNetDiagnostics/Diagnostics.props
 !Musoq.DataSources.DotNetDiagnostics/Reader/*.cs
+!Musoq.DataSources.DotNetDiagnostics/Analysis/*.cs
 !Musoq.DataSources.DotNetDiagnostics/*.csproj
 !Musoq.DataSources.DotNetDiagnostics/*.cs
 !Musoq.DataSources.DotNetDiagnostics.Benchmarks/*.csproj
@@ -23,3 +24,5 @@
 !tools/dotnet-diagnostics/heaps.txt
 !tools/dotnet-diagnostics/run.sh
 !Shared/ProviderRegex.cs
+!Musoq.DataSources.DotNetDiagnostics.CommandLineArguments/CommandLineModule.package.json
+!examples/dotnet/analysis/*.sql

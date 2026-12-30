@@ -131,7 +131,8 @@ internal sealed partial class Store : IDisposable
         string path,
         CancellationToken token,
         Selection? selection = null,
-        Relation? target = null
+        Relation? target = null,
+        Selection[]? payloads = null
     )
     {
         if (!File.Exists(path))
@@ -155,7 +156,7 @@ internal sealed partial class Store : IDisposable
         try
         {
             store.Target = target?.Name == "diagnostics" ? null : target?.Name;
-            store.Decode(path, selection == null ? [] : [selection]);
+            store.Decode(path, payloads ?? (selection == null ? [] : [selection]));
             store.Commit();
             return store;
         }
@@ -178,6 +179,26 @@ internal sealed partial class Store : IDisposable
     internal long Frames { get; private set; }
     internal long Objects { get; private set; }
 
+    // Optional evidence never participates in the raw table inventory or profile preset.
+    internal bool HasEvidence(string name)
+    {
+        using var cmd = Command("select 1 from sqlite_schema where type='table' and name=@name");
+        cmd.Parameters.AddWithValue("@name", name);
+        return cmd.ExecuteScalar() != null;
+    }
+
+    internal void Evidence<T>(string name, T row) where T : class
+    {
+        if (Profile || Target != null)
+            return;
+        if (!_inserts.ContainsKey(name))
+        {
+            var fields = typeof(T).GetProperties().Select(f => $"[{f.Name}] {StorageType(f.PropertyType)}");
+            Execute($"create table [{name}] ({string.Join(",", fields)})");
+        }
+        Insert(name, row);
+    }
+
     internal void Add(string name, object row)
     {
         if (!Retains(name))
@@ -190,17 +211,21 @@ internal sealed partial class Store : IDisposable
         Token.ThrowIfCancellationRequested();
         if (row is HeapRow)
             IsHeap = true;
+        Insert(name, row);
+    }
+
+    private void Insert(string name, object row)
+    {
+        var properties = Properties.GetOrAdd(row.GetType(), t => t.GetProperties());
         if (!_inserts.TryGetValue(name, out var cmd))
         {
-            var fields = Relation.Find(name).Fields;
             cmd = Command(
-                $"insert into [{name}] values ({string.Join(",", fields.Select(f => "@" + f.Name))})"
+                $"insert into [{name}] values ({string.Join(",", properties.Select(f => "@" + f.Name))})"
             );
-            foreach (var field in fields)
+            foreach (var field in properties)
                 cmd.Parameters.AddWithValue("@" + field.Name, DBNull.Value);
             _inserts.Add(name, cmd);
         }
-        var properties = Properties.GetOrAdd(row.GetType(), t => t.GetProperties());
         for (int i = 0; i < properties.Length; i++)
             cmd.Parameters[i].Value = properties[i].GetValue(row) ?? DBNull.Value;
         cmd.ExecuteNonQuery();

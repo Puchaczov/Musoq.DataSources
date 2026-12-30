@@ -597,6 +597,1305 @@ public sealed class DotNetSchema : SchemaBase
     /// </columns>
     /// </example></examples>
     /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.captureQuality(string path)</from>
+    /// <description>Check loss, retention and resolved leaf coverage before interpreting samples.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="Status" type="string" nullable="false">Status.</column>
+    /// <column name="Observations" type="long?" nullable="true">Observations.</column>
+    /// <column name="CoveragePercent" type="double?" nullable="true">Coverage percent.</column>
+    /// <column name="MissingStacks" type="long?" nullable="true">Missing stacks.</column>
+    /// <column name="UnresolvedFrames" type="long?" nullable="true">Unresolved frames.</column>
+    /// <column name="EventsLost" type="int?" nullable="true">Events lost.</column>
+    /// <column name="Recommendation" type="string" nullable="false">Recommendation.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.measurements(string path)</from>
+    /// <description>Inspect retained relations, observed providers and selected payload fields.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="EventName" type="string?" nullable="true">Event name.</column>
+    /// <column name="FieldName" type="string?" nullable="true">Field name.</column>
+    /// <column name="Observations" type="long?" nullable="true">Observations.</column>
+    /// <column name="Retained" type="bool" nullable="false">Retained.</column>
+    /// <column name="MarkerEventsOnly" type="bool" nullable="false">Marker events only.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.hotspots(string path)</from>
+    /// <description>Sample percentages by process and measurement. Null methods include unresolved frames.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="ExclusiveSamples" type="long" nullable="false">Exclusive samples.</column>
+    /// <column name="InclusiveSamples" type="long" nullable="false">Inclusive samples.</column>
+    /// <column name="TotalSamples" type="long" nullable="false">Total samples.</column>
+    /// <column name="ExclusivePercent" type="double" nullable="false">Exclusive percent.</column>
+    /// <column name="InclusivePercent" type="double" nullable="false">Inclusive percent.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.hotspots(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Sample percentages by process and measurement. Null methods include unresolved frames.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="ExclusiveSamples" type="long" nullable="false">Exclusive samples.</column>
+    /// <column name="InclusiveSamples" type="long" nullable="false">Inclusive samples.</column>
+    /// <column name="TotalSamples" type="long" nullable="false">Total samples.</column>
+    /// <column name="ExclusivePercent" type="double" nullable="false">Exclusive percent.</column>
+    /// <column name="InclusivePercent" type="double" nullable="false">Inclusive percent.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="method">Qualified name or unambiguous method fragment</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.callers(string path, string method)</from>
+    /// <description>Immediate callers by case-sensitive callee substring. Count each edge once per sample.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="CallerModule" type="string?" nullable="true">Caller module.</column>
+    /// <column name="Caller" type="string?" nullable="true">Caller.</column>
+    /// <column name="CalleeModule" type="string?" nullable="true">Callee module.</column>
+    /// <column name="Callee" type="string?" nullable="true">Callee.</column>
+    /// <column name="Samples" type="long" nullable="false">Samples.</column>
+    /// <column name="PercentOfCallee" type="double" nullable="false">Percent of callee.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="method">Qualified name or unambiguous method fragment</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.callers(string path, string method, int processId, long startUs, long endUs)</from>
+    /// <description>Immediate callers by case-sensitive callee substring. Count each edge once per sample.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="CallerModule" type="string?" nullable="true">Caller module.</column>
+    /// <column name="Caller" type="string?" nullable="true">Caller.</column>
+    /// <column name="CalleeModule" type="string?" nullable="true">Callee module.</column>
+    /// <column name="Callee" type="string?" nullable="true">Callee.</column>
+    /// <column name="Samples" type="long" nullable="false">Samples.</column>
+    /// <column name="PercentOfCallee" type="double" nullable="false">Percent of callee.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="method">Qualified name or unambiguous method fragment</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.callees(string path, string method)</from>
+    /// <description>Immediate callees by case-sensitive caller substring.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="CallerModule" type="string?" nullable="true">Caller module.</column>
+    /// <column name="Caller" type="string?" nullable="true">Caller.</column>
+    /// <column name="CalleeModule" type="string?" nullable="true">Callee module.</column>
+    /// <column name="Callee" type="string?" nullable="true">Callee.</column>
+    /// <column name="Samples" type="long" nullable="false">Samples.</column>
+    /// <column name="PercentOfCaller" type="double" nullable="false">Percent of caller.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="method">Qualified name or unambiguous method fragment</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.callees(string path, string method, int processId, long startUs, long endUs)</from>
+    /// <description>Immediate callees by case-sensitive caller substring.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="CallerModule" type="string?" nullable="true">Caller module.</column>
+    /// <column name="Caller" type="string?" nullable="true">Caller.</column>
+    /// <column name="CalleeModule" type="string?" nullable="true">Callee module.</column>
+    /// <column name="Callee" type="string?" nullable="true">Callee.</column>
+    /// <column name="Samples" type="long" nullable="false">Samples.</column>
+    /// <column name="PercentOfCaller" type="double" nullable="false">Percent of caller.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.callTree(string path)</from>
+    /// <description>Root-first paths preserving recursive calls. Node ids are local to the result and measurement.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="NodeId" type="long" nullable="false">Node id.</column>
+    /// <column name="ParentId" type="long?" nullable="true">Parent id.</column>
+    /// <column name="Depth" type="int" nullable="false">Depth.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="InclusiveSamples" type="long" nullable="false">Inclusive samples.</column>
+    /// <column name="ExclusiveSamples" type="long" nullable="false">Exclusive samples.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.callTree(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Root-first paths preserving recursive calls. Node ids are local to the result and measurement.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="NodeId" type="long" nullable="false">Node id.</column>
+    /// <column name="ParentId" type="long?" nullable="true">Parent id.</column>
+    /// <column name="Depth" type="int" nullable="false">Depth.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="InclusiveSamples" type="long" nullable="false">Inclusive samples.</column>
+    /// <column name="ExclusiveSamples" type="long" nullable="false">Exclusive samples.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.foldedStacks(string path)</from>
+    /// <description>Root-first semicolon-separated stacks for external rendering.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="Path" type="string" nullable="false">Path.</column>
+    /// <column name="Samples" type="long" nullable="false">Samples.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.foldedStacks(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Root-first semicolon-separated stacks for external rendering.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="Path" type="string" nullable="false">Path.</column>
+    /// <column name="Samples" type="long" nullable="false">Samples.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.allocationSummary(string path)</from>
+    /// <description>Sampled allocation rates and recorded large object ticks. Unknown amounts are excluded from sums.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="AllocationTicks" type="long" nullable="false">Allocation ticks.</column>
+    /// <column name="SampledBytes" type="long?" nullable="true">Sampled bytes.</column>
+    /// <column name="SampledBytesPerSecond" type="double?" nullable="true">Sampled bytes per second.</column>
+    /// <column name="LargeObjectTicks" type="long?" nullable="true">Large object ticks.</column>
+    /// <column name="LargeObjectSampledBytes" type="long?" nullable="true">Large object sampled bytes.</column>
+    /// <column name="UnknownAmounts" type="long" nullable="false">Unknown amounts.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.allocationSummary(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Sampled allocation rates and recorded large object ticks. Unknown amounts are excluded from sums.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="AllocationTicks" type="long" nullable="false">Allocation ticks.</column>
+    /// <column name="SampledBytes" type="long?" nullable="true">Sampled bytes.</column>
+    /// <column name="SampledBytesPerSecond" type="double?" nullable="true">Sampled bytes per second.</column>
+    /// <column name="LargeObjectTicks" type="long?" nullable="true">Large object ticks.</column>
+    /// <column name="LargeObjectSampledBytes" type="long?" nullable="true">Large object sampled bytes.</column>
+    /// <column name="UnknownAmounts" type="long" nullable="false">Unknown amounts.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.allocationHotspots(string path)</from>
+    /// <description>Sampled bytes by leaf method and type. Unresolved stacks remain in the denominator.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="AllocationTicks" type="long" nullable="false">Allocation ticks.</column>
+    /// <column name="SampledBytes" type="long?" nullable="true">Sampled bytes.</column>
+    /// <column name="PercentOfSampledBytes" type="double?" nullable="true">Percent of sampled bytes.</column>
+    /// <column name="LargeObjectTicks" type="long?" nullable="true">Large object ticks.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.allocationHotspots(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Sampled bytes by leaf method and type. Unresolved stacks remain in the denominator.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="AllocationTicks" type="long" nullable="false">Allocation ticks.</column>
+    /// <column name="SampledBytes" type="long?" nullable="true">Sampled bytes.</column>
+    /// <column name="PercentOfSampledBytes" type="double?" nullable="true">Percent of sampled bytes.</column>
+    /// <column name="LargeObjectTicks" type="long?" nullable="true">Large object ticks.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.gcSummary(string path)</from>
+    /// <description>Collections starting in scope and clipped suspension intervals. Nearest-rank percentiles use individual pauses.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Gen0Collections" type="long?" nullable="true">Gen0collections.</column>
+    /// <column name="Gen1Collections" type="long?" nullable="true">Gen1collections.</column>
+    /// <column name="Gen2Collections" type="long?" nullable="true">Gen2collections.</column>
+    /// <column name="PauseCount" type="long?" nullable="true">Pause count.</column>
+    /// <column name="SuspensionUs" type="long?" nullable="true">Suspension in microseconds.</column>
+    /// <column name="P50PauseUs" type="long?" nullable="true">P50pause in microseconds.</column>
+    /// <column name="P95PauseUs" type="long?" nullable="true">P95pause in microseconds.</column>
+    /// <column name="MaxPauseUs" type="long?" nullable="true">Max pause in microseconds.</column>
+    /// <column name="SuspensionPercent" type="double?" nullable="true">Suspension percent.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.gcSummary(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Collections starting in scope and clipped suspension intervals. Nearest-rank percentiles use individual pauses.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Gen0Collections" type="long?" nullable="true">Gen0collections.</column>
+    /// <column name="Gen1Collections" type="long?" nullable="true">Gen1collections.</column>
+    /// <column name="Gen2Collections" type="long?" nullable="true">Gen2collections.</column>
+    /// <column name="PauseCount" type="long?" nullable="true">Pause count.</column>
+    /// <column name="SuspensionUs" type="long?" nullable="true">Suspension in microseconds.</column>
+    /// <column name="P50PauseUs" type="long?" nullable="true">P50pause in microseconds.</column>
+    /// <column name="P95PauseUs" type="long?" nullable="true">P95pause in microseconds.</column>
+    /// <column name="MaxPauseUs" type="long?" nullable="true">Max pause in microseconds.</column>
+    /// <column name="SuspensionPercent" type="double?" nullable="true">Suspension percent.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.executionWindows(string path)</from>
+    /// <description>Paired application activities clipped to the selected interval. Check capture quality for excluded orphans.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ProviderName" type="string" nullable="false">Provider name.</column>
+    /// <column name="OperationName" type="string" nullable="false">Operation name.</column>
+    /// <column name="ActivityId" type="string?" nullable="true">Activity id.</column>
+    /// <column name="ParentActivityId" type="string?" nullable="true">Parent activity id.</column>
+    /// <column name="StartThreadId" type="int?" nullable="true">Start thread id.</column>
+    /// <column name="EndThreadId" type="int?" nullable="true">End thread id.</column>
+    /// <column name="StartUs" type="long?" nullable="true">Start in microseconds.</column>
+    /// <column name="EndUs" type="long?" nullable="true">End in microseconds.</column>
+    /// <column name="DurationUs" type="long?" nullable="true">Duration in microseconds.</column>
+    /// <column name="Status" type="string" nullable="false">Status.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.executionWindows(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Paired application activities clipped to the selected interval. Check capture quality for excluded orphans.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ProviderName" type="string" nullable="false">Provider name.</column>
+    /// <column name="OperationName" type="string" nullable="false">Operation name.</column>
+    /// <column name="ActivityId" type="string?" nullable="true">Activity id.</column>
+    /// <column name="ParentActivityId" type="string?" nullable="true">Parent activity id.</column>
+    /// <column name="StartThreadId" type="int?" nullable="true">Start thread id.</column>
+    /// <column name="EndThreadId" type="int?" nullable="true">End thread id.</column>
+    /// <column name="StartUs" type="long?" nullable="true">Start in microseconds.</column>
+    /// <column name="EndUs" type="long?" nullable="true">End in microseconds.</column>
+    /// <column name="DurationUs" type="long?" nullable="true">Duration in microseconds.</column>
+    /// <column name="Status" type="string" nullable="false">Status.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="provider">Scope by provider</virtual-param>
+    /// <virtual-param name="operation">Scope by operation</virtual-param>
+    /// <virtual-param name="field">Scope by field</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.markerWindows(string path, string provider, string operation, string field)</from>
+    /// <description>Correlate selected Start and Stop payloads across threads by explicit key. Ambiguous pairs have no duration.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ProviderName" type="string" nullable="false">Provider name.</column>
+    /// <column name="OperationName" type="string" nullable="false">Operation name.</column>
+    /// <column name="ActivityId" type="string?" nullable="true">Activity id.</column>
+    /// <column name="ParentActivityId" type="string?" nullable="true">Parent activity id.</column>
+    /// <column name="StartThreadId" type="int?" nullable="true">Start thread id.</column>
+    /// <column name="EndThreadId" type="int?" nullable="true">End thread id.</column>
+    /// <column name="StartUs" type="long?" nullable="true">Start in microseconds.</column>
+    /// <column name="EndUs" type="long?" nullable="true">End in microseconds.</column>
+    /// <column name="DurationUs" type="long?" nullable="true">Duration in microseconds.</column>
+    /// <column name="Status" type="string" nullable="false">Status.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.contentionHotspots(string path)</from>
+    /// <description>Summed lock contention per start thread and leaf in the selected window.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="Occurrences" type="long" nullable="false">Occurrences.</column>
+    /// <column name="TotalUs" type="long" nullable="false">Total in microseconds.</column>
+    /// <column name="MaxUs" type="long" nullable="false">Max in microseconds.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.contentionHotspots(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Summed lock contention per start thread and leaf in the selected window.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="Occurrences" type="long" nullable="false">Occurrences.</column>
+    /// <column name="TotalUs" type="long" nullable="false">Total in microseconds.</column>
+    /// <column name="MaxUs" type="long" nullable="false">Max in microseconds.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.waitSummary(string path)</from>
+    /// <description>Summed runtime waits per start thread and leaf.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="Occurrences" type="long" nullable="false">Occurrences.</column>
+    /// <column name="TotalUs" type="long" nullable="false">Total in microseconds.</column>
+    /// <column name="MaxUs" type="long" nullable="false">Max in microseconds.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.waitSummary(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Summed runtime waits per start thread and leaf.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="Occurrences" type="long" nullable="false">Occurrences.</column>
+    /// <column name="TotalUs" type="long" nullable="false">Total in microseconds.</column>
+    /// <column name="MaxUs" type="long" nullable="false">Max in microseconds.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.threadSummary(string path)</from>
+    /// <description>Observed samples, runtime events and blocking time per thread.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="Observations" type="long" nullable="false">Observations.</column>
+    /// <column name="TotalUs" type="long?" nullable="true">Total in microseconds.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.threadSummary(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Observed samples, runtime events and blocking time per thread.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="Observations" type="long" nullable="false">Observations.</column>
+    /// <column name="TotalUs" type="long?" nullable="true">Total in microseconds.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="bucketUs">Scope by bucketUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.timeline(string path, long bucketUs)</from>
+    /// <description>Event and interval start counts in trace-aligned buckets of the specified width in microseconds.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="StartUs" type="long" nullable="false">Start in microseconds.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="Observations" type="long" nullable="false">Observations.</column>
+    /// <column name="SampledBytes" type="long?" nullable="true">Sampled bytes.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="bucketUs">Scope by bucketUs</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.timeline(string path, long bucketUs, int processId, long startUs, long endUs)</from>
+    /// <description>Event and interval start counts in trace-aligned buckets of the specified width in microseconds.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="StartUs" type="long" nullable="false">Start in microseconds.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="Observations" type="long" nullable="false">Observations.</column>
+    /// <column name="SampledBytes" type="long?" nullable="true">Sampled bytes.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.jitEvents(string path)</from>
+    /// <description>Completed JIT intervals selected by start. Older full indexes expose nullable version details.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="ModuleId" type="long" nullable="false">Module id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string" nullable="false">Method name.</column>
+    /// <column name="StartUs" type="long" nullable="false">Start in microseconds.</column>
+    /// <column name="EndUs" type="long" nullable="false">End in microseconds.</column>
+    /// <column name="DurationUs" type="long" nullable="false">Duration in microseconds.</column>
+    /// <column name="RuntimeId" type="int?" nullable="true">Runtime id.</column>
+    /// <column name="MethodId" type="long?" nullable="true">Method id.</column>
+    /// <column name="ReJitId" type="long?" nullable="true">Re jit id.</column>
+    /// <column name="MethodToken" type="int?" nullable="true">Method token.</column>
+    /// <column name="NativeCodeBytes" type="int?" nullable="true">Native code bytes.</column>
+    /// <column name="OptimizationTier" type="string?" nullable="true">Optimization tier.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.jitEvents(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Completed JIT intervals selected by start. Older full indexes expose nullable version details.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="ModuleId" type="long" nullable="false">Module id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string" nullable="false">Method name.</column>
+    /// <column name="StartUs" type="long" nullable="false">Start in microseconds.</column>
+    /// <column name="EndUs" type="long" nullable="false">End in microseconds.</column>
+    /// <column name="DurationUs" type="long" nullable="false">Duration in microseconds.</column>
+    /// <column name="RuntimeId" type="int?" nullable="true">Runtime id.</column>
+    /// <column name="MethodId" type="long?" nullable="true">Method id.</column>
+    /// <column name="ReJitId" type="long?" nullable="true">Re jit id.</column>
+    /// <column name="MethodToken" type="int?" nullable="true">Method token.</column>
+    /// <column name="NativeCodeBytes" type="int?" nullable="true">Native code bytes.</column>
+    /// <column name="OptimizationTier" type="string?" nullable="true">Optimization tier.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.jitSummary(string path)</from>
+    /// <description>Compiled methods grouped by runtime, method identity and recorded tier.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="RuntimeId" type="int?" nullable="true">Runtime id.</column>
+    /// <column name="ModuleId" type="long" nullable="false">Module id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodId" type="long?" nullable="true">Method id.</column>
+    /// <column name="MethodName" type="string" nullable="false">Method name.</column>
+    /// <column name="OptimizationTier" type="string?" nullable="true">Optimization tier.</column>
+    /// <column name="CompilationCount" type="long" nullable="false">Compilation count.</column>
+    /// <column name="TotalJitUs" type="long" nullable="false">Total jit in microseconds.</column>
+    /// <column name="NativeCodeBytes" type="long?" nullable="true">Native code bytes.</column>
+    /// <column name="ReJitCount" type="long?" nullable="true">Re jit count.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.jitSummary(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Compiled methods grouped by runtime, method identity and recorded tier.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="RuntimeId" type="int?" nullable="true">Runtime id.</column>
+    /// <column name="ModuleId" type="long" nullable="false">Module id.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodId" type="long?" nullable="true">Method id.</column>
+    /// <column name="MethodName" type="string" nullable="false">Method name.</column>
+    /// <column name="OptimizationTier" type="string?" nullable="true">Optimization tier.</column>
+    /// <column name="CompilationCount" type="long" nullable="false">Compilation count.</column>
+    /// <column name="TotalJitUs" type="long" nullable="false">Total jit in microseconds.</column>
+    /// <column name="NativeCodeBytes" type="long?" nullable="true">Native code bytes.</column>
+    /// <column name="ReJitCount" type="long?" nullable="true">Re jit count.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.methodVersions(string path)</from>
+    /// <description>Recorded load and rundown events. Instrumentation alone cannot establish dynamic PGO use.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="RuntimeId" type="int" nullable="false">Runtime id.</column>
+    /// <column name="ModuleId" type="long" nullable="false">Module id.</column>
+    /// <column name="MethodId" type="long" nullable="false">Method id.</column>
+    /// <column name="ReJitId" type="long" nullable="false">Re jit id.</column>
+    /// <column name="MethodToken" type="int" nullable="false">Method token.</column>
+    /// <column name="MethodName" type="string" nullable="false">Method name.</column>
+    /// <column name="TimestampUs" type="long" nullable="false">Timestamp in microseconds.</column>
+    /// <column name="EventName" type="string" nullable="false">Event name.</column>
+    /// <column name="OptimizationTier" type="string?" nullable="true">Optimization tier.</column>
+    /// <column name="NativeCodeBytes" type="int" nullable="false">Native code bytes.</column>
+    /// <column name="AddressHex" type="string" nullable="false">Address hex.</column>
+    /// <column name="IsReadyToRun" type="bool?" nullable="true">Is ready to run.</column>
+    /// <column name="IsOsr" type="bool?" nullable="true">Is osr.</column>
+    /// <column name="IsInstrumented" type="bool?" nullable="true">Is instrumented.</column>
+    /// <column name="DynamicPgo" type="bool?" nullable="true">Dynamic pgo.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.methodVersions(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Recorded load and rundown events. Instrumentation alone cannot establish dynamic PGO use.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="RuntimeId" type="int" nullable="false">Runtime id.</column>
+    /// <column name="ModuleId" type="long" nullable="false">Module id.</column>
+    /// <column name="MethodId" type="long" nullable="false">Method id.</column>
+    /// <column name="ReJitId" type="long" nullable="false">Re jit id.</column>
+    /// <column name="MethodToken" type="int" nullable="false">Method token.</column>
+    /// <column name="MethodName" type="string" nullable="false">Method name.</column>
+    /// <column name="TimestampUs" type="long" nullable="false">Timestamp in microseconds.</column>
+    /// <column name="EventName" type="string" nullable="false">Event name.</column>
+    /// <column name="OptimizationTier" type="string?" nullable="true">Optimization tier.</column>
+    /// <column name="NativeCodeBytes" type="int" nullable="false">Native code bytes.</column>
+    /// <column name="AddressHex" type="string" nullable="false">Address hex.</column>
+    /// <column name="IsReadyToRun" type="bool?" nullable="true">Is ready to run.</column>
+    /// <column name="IsOsr" type="bool?" nullable="true">Is osr.</column>
+    /// <column name="IsInstrumented" type="bool?" nullable="true">Is instrumented.</column>
+    /// <column name="DynamicPgo" type="bool?" nullable="true">Dynamic pgo.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.inliningDecisions(string path)</from>
+    /// <description>Recorded inlining outcomes and reasons. Requires runtime inlining events.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="RuntimeId" type="int" nullable="false">Runtime id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="TimestampUs" type="long" nullable="false">Timestamp in microseconds.</column>
+    /// <column name="Inliner" type="string" nullable="false">Inliner.</column>
+    /// <column name="Inlinee" type="string" nullable="false">Inlinee.</column>
+    /// <column name="Succeeded" type="bool" nullable="false">Succeeded.</column>
+    /// <column name="FailureReason" type="string?" nullable="true">Failure reason.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.inliningDecisions(string path, int processId, long startUs, long endUs)</from>
+    /// <description>Recorded inlining outcomes and reasons. Requires runtime inlining events.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="RuntimeId" type="int" nullable="false">Runtime id.</column>
+    /// <column name="ThreadId" type="int" nullable="false">Thread id.</column>
+    /// <column name="TimestampUs" type="long" nullable="false">Timestamp in microseconds.</column>
+    /// <column name="Inliner" type="string" nullable="false">Inliner.</column>
+    /// <column name="Inlinee" type="string" nullable="false">Inlinee.</column>
+    /// <column name="Succeeded" type="bool" nullable="false">Succeeded.</column>
+    /// <column name="FailureReason" type="string?" nullable="true">Failure reason.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="assembly" kind="path" relative-to="invocation-directory">Local PE assembly</virtual-param>
+    /// <virtual-param name="symbols" kind="path" relative-to="invocation-directory">Local portable PDB</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.sourceLocations(string path, string assembly, string symbols)</from>
+    /// <description>Resolve frame IL offsets with a matching local PE and Portable PDB. Only the document basename is exposed.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="StackId" type="int" nullable="false">Stack id.</column>
+    /// <column name="Depth" type="int" nullable="false">Depth.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="IlOffset" type="int?" nullable="true">Il offset.</column>
+    /// <column name="FileName" type="string?" nullable="true">File name.</column>
+    /// <column name="LineNumber" type="int?" nullable="true">Line number.</column>
+    /// <column name="Status" type="string" nullable="false">Status.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="assembly" kind="path" relative-to="invocation-directory">Local PE assembly</virtual-param>
+    /// <virtual-param name="symbols" kind="path" relative-to="invocation-directory">Local portable PDB</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.sourceHotspots(string path, string assembly, string symbols)</from>
+    /// <description>Exclusive sample shares by local source line. Unresolved sites retain a status and count.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="FileName" type="string?" nullable="true">File name.</column>
+    /// <column name="LineNumber" type="int?" nullable="true">Line number.</column>
+    /// <column name="Status" type="string" nullable="false">Status.</column>
+    /// <column name="ExclusiveSamples" type="long" nullable="false">Exclusive samples.</column>
+    /// <column name="ExclusivePercent" type="double" nullable="false">Exclusive percent.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="assembly" kind="path" relative-to="invocation-directory">Local PE assembly</virtual-param>
+    /// <virtual-param name="symbols" kind="path" relative-to="invocation-directory">Local portable PDB</virtual-param>
+    /// <virtual-param name="processId">Scope by processId</virtual-param>
+    /// <virtual-param name="startUs">Scope by startUs</virtual-param>
+    /// <virtual-param name="endUs">Scope by endUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.sourceHotspots(string path, string assembly, string symbols, int processId, long startUs, long endUs)</from>
+    /// <description>Exclusive sample shares by local source line. Unresolved sites retain a status and count.</description>
+    /// <columns>
+    /// <column name="TraceId" type="string" nullable="false">Trace id.</column>
+    /// <column name="ProcessId" type="int" nullable="false">Process id.</column>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="FileName" type="string?" nullable="true">File name.</column>
+    /// <column name="LineNumber" type="int?" nullable="true">Line number.</column>
+    /// <column name="Status" type="string" nullable="false">Status.</column>
+    /// <column name="ExclusiveSamples" type="long" nullable="false">Exclusive samples.</column>
+    /// <column name="ExclusivePercent" type="double" nullable="false">Exclusive percent.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.comparisonQuality(string path, string candidate)</from>
+    /// <description>Check capture-wide observation counts and selected durations before interpreting differences.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="BaselineStatus" type="string" nullable="false">Baseline status.</column>
+    /// <column name="CandidateStatus" type="string" nullable="false">Candidate status.</column>
+    /// <column name="BaselineDurationUs" type="long?" nullable="true">Baseline duration in microseconds.</column>
+    /// <column name="CandidateDurationUs" type="long?" nullable="true">Candidate duration in microseconds.</column>
+    /// <column name="BaselineObservations" type="long?" nullable="true">Baseline observations.</column>
+    /// <column name="CandidateObservations" type="long?" nullable="true">Candidate observations.</column>
+    /// <column name="Recommendation" type="string" nullable="false">Recommendation.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <virtual-param name="baselineProcessId">Scope by baselineProcessId</virtual-param>
+    /// <virtual-param name="baselineStartUs">Scope by baselineStartUs</virtual-param>
+    /// <virtual-param name="baselineEndUs">Scope by baselineEndUs</virtual-param>
+    /// <virtual-param name="candidateProcessId">Scope by candidateProcessId</virtual-param>
+    /// <virtual-param name="candidateStartUs">Scope by candidateStartUs</virtual-param>
+    /// <virtual-param name="candidateEndUs">Scope by candidateEndUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.comparisonQuality(string path, string candidate, int baselineProcessId, long baselineStartUs, long baselineEndUs, int candidateProcessId, long candidateStartUs, long candidateEndUs)</from>
+    /// <description>Check capture-wide observation counts and selected durations before interpreting differences.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="BaselineStatus" type="string" nullable="false">Baseline status.</column>
+    /// <column name="CandidateStatus" type="string" nullable="false">Candidate status.</column>
+    /// <column name="BaselineDurationUs" type="long?" nullable="true">Baseline duration in microseconds.</column>
+    /// <column name="CandidateDurationUs" type="long?" nullable="true">Candidate duration in microseconds.</column>
+    /// <column name="BaselineObservations" type="long?" nullable="true">Baseline observations.</column>
+    /// <column name="CandidateObservations" type="long?" nullable="true">Candidate observations.</column>
+    /// <column name="Recommendation" type="string" nullable="false">Recommendation.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareHotspots(string path, string candidate)</from>
+    /// <description>Compare hotspots by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <virtual-param name="baselineProcessId">Scope by baselineProcessId</virtual-param>
+    /// <virtual-param name="baselineStartUs">Scope by baselineStartUs</virtual-param>
+    /// <virtual-param name="baselineEndUs">Scope by baselineEndUs</virtual-param>
+    /// <virtual-param name="candidateProcessId">Scope by candidateProcessId</virtual-param>
+    /// <virtual-param name="candidateStartUs">Scope by candidateStartUs</virtual-param>
+    /// <virtual-param name="candidateEndUs">Scope by candidateEndUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareHotspots(string path, string candidate, int baselineProcessId, long baselineStartUs, long baselineEndUs, int candidateProcessId, long candidateStartUs, long candidateEndUs)</from>
+    /// <description>Compare hotspots by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareAllocations(string path, string candidate)</from>
+    /// <description>Compare allocations by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <virtual-param name="baselineProcessId">Scope by baselineProcessId</virtual-param>
+    /// <virtual-param name="baselineStartUs">Scope by baselineStartUs</virtual-param>
+    /// <virtual-param name="baselineEndUs">Scope by baselineEndUs</virtual-param>
+    /// <virtual-param name="candidateProcessId">Scope by candidateProcessId</virtual-param>
+    /// <virtual-param name="candidateStartUs">Scope by candidateStartUs</virtual-param>
+    /// <virtual-param name="candidateEndUs">Scope by candidateEndUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareAllocations(string path, string candidate, int baselineProcessId, long baselineStartUs, long baselineEndUs, int candidateProcessId, long candidateStartUs, long candidateEndUs)</from>
+    /// <description>Compare allocations by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareGc(string path, string candidate)</from>
+    /// <description>Compare gcPauses by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <virtual-param name="baselineProcessId">Scope by baselineProcessId</virtual-param>
+    /// <virtual-param name="baselineStartUs">Scope by baselineStartUs</virtual-param>
+    /// <virtual-param name="baselineEndUs">Scope by baselineEndUs</virtual-param>
+    /// <virtual-param name="candidateProcessId">Scope by candidateProcessId</virtual-param>
+    /// <virtual-param name="candidateStartUs">Scope by candidateStartUs</virtual-param>
+    /// <virtual-param name="candidateEndUs">Scope by candidateEndUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareGc(string path, string candidate, int baselineProcessId, long baselineStartUs, long baselineEndUs, int candidateProcessId, long candidateStartUs, long candidateEndUs)</from>
+    /// <description>Compare gcPauses by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareContention(string path, string candidate)</from>
+    /// <description>Compare contentions by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <virtual-param name="baselineProcessId">Scope by baselineProcessId</virtual-param>
+    /// <virtual-param name="baselineStartUs">Scope by baselineStartUs</virtual-param>
+    /// <virtual-param name="baselineEndUs">Scope by baselineEndUs</virtual-param>
+    /// <virtual-param name="candidateProcessId">Scope by candidateProcessId</virtual-param>
+    /// <virtual-param name="candidateStartUs">Scope by candidateStartUs</virtual-param>
+    /// <virtual-param name="candidateEndUs">Scope by candidateEndUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareContention(string path, string candidate, int baselineProcessId, long baselineStartUs, long baselineEndUs, int candidateProcessId, long candidateStartUs, long candidateEndUs)</from>
+    /// <description>Compare contentions by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareActivities(string path, string candidate)</from>
+    /// <description>Compare activities by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <virtual-param name="baselineProcessId">Scope by baselineProcessId</virtual-param>
+    /// <virtual-param name="baselineStartUs">Scope by baselineStartUs</virtual-param>
+    /// <virtual-param name="baselineEndUs">Scope by baselineEndUs</virtual-param>
+    /// <virtual-param name="candidateProcessId">Scope by candidateProcessId</virtual-param>
+    /// <virtual-param name="candidateStartUs">Scope by candidateStartUs</virtual-param>
+    /// <virtual-param name="candidateEndUs">Scope by candidateEndUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareActivities(string path, string candidate, int baselineProcessId, long baselineStartUs, long baselineEndUs, int candidateProcessId, long candidateStartUs, long candidateEndUs)</from>
+    /// <description>Compare activities by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareJit(string path, string candidate)</from>
+    /// <description>Compare jit by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
+    /// <virtual-constructor>
+    /// <virtual-param name="path" kind="path" relative-to="invocation-directory">Trace or trace index</virtual-param>
+    /// <virtual-param name="candidate" kind="path" relative-to="invocation-directory">Candidate trace or index</virtual-param>
+    /// <virtual-param name="baselineProcessId">Scope by baselineProcessId</virtual-param>
+    /// <virtual-param name="baselineStartUs">Scope by baselineStartUs</virtual-param>
+    /// <virtual-param name="baselineEndUs">Scope by baselineEndUs</virtual-param>
+    /// <virtual-param name="candidateProcessId">Scope by candidateProcessId</virtual-param>
+    /// <virtual-param name="candidateStartUs">Scope by candidateStartUs</virtual-param>
+    /// <virtual-param name="candidateEndUs">Scope by candidateEndUs</virtual-param>
+    /// <examples><example>
+    /// <from>dotnet.compareJit(string path, string candidate, int baselineProcessId, long baselineStartUs, long baselineEndUs, int candidateProcessId, long candidateStartUs, long candidateEndUs)</from>
+    /// <description>Compare jit by qualified identity. Delta is candidate minus baseline. Use independent process windows for multi-process captures.</description>
+    /// <columns>
+    /// <column name="Measurement" type="string" nullable="false">Measurement.</column>
+    /// <column name="ModuleName" type="string?" nullable="true">Module name.</column>
+    /// <column name="MethodName" type="string?" nullable="true">Method name.</column>
+    /// <column name="TypeName" type="string?" nullable="true">Type name.</column>
+    /// <column name="ProviderName" type="string?" nullable="true">Provider name.</column>
+    /// <column name="OperationName" type="string?" nullable="true">Operation name.</column>
+    /// <column name="Unit" type="string" nullable="false">Unit.</column>
+    /// <column name="Change" type="string" nullable="false">Change.</column>
+    /// <column name="BaselineCount" type="long?" nullable="true">Baseline count.</column>
+    /// <column name="CandidateCount" type="long?" nullable="true">Candidate count.</column>
+    /// <column name="BaselineValue" type="double?" nullable="true">Baseline value.</column>
+    /// <column name="CandidateValue" type="double?" nullable="true">Candidate value.</column>
+    /// <column name="Delta" type="double?" nullable="true">Delta.</column>
+    /// <column name="BaselinePerSecond" type="double?" nullable="true">Baseline per second.</column>
+    /// <column name="CandidatePerSecond" type="double?" nullable="true">Candidate per second.</column>
+    /// <column name="DeltaPerSecond" type="double?" nullable="true">Delta per second.</column>
+    /// <column name="BaselineSamples" type="long?" nullable="true">Baseline samples.</column>
+    /// <column name="CandidateSamples" type="long?" nullable="true">Candidate samples.</column>
+    /// <column name="BaselinePercent" type="double?" nullable="true">Baseline percent.</column>
+    /// <column name="CandidatePercent" type="double?" nullable="true">Candidate percent.</column>
+    /// <column name="DeltaPercentagePoints" type="double?" nullable="true">Delta percentage points.</column>
+    /// <column name="BaselineInclusivePercent" type="double?" nullable="true">Baseline inclusive percent.</column>
+    /// <column name="CandidateInclusivePercent" type="double?" nullable="true">Candidate inclusive percent.</column>
+    /// <column name="DeltaInclusivePercentagePoints" type="double?" nullable="true">Delta inclusive percentage points.</column>
+    /// </columns>
+    /// </example></examples>
+    /// </virtual-constructor>
     /// </virtual-constructors>
     public DotNetSchema()
         : base("dotnet", Library()) { }
@@ -609,9 +1908,9 @@ public sealed class DotNetSchema : SchemaBase
     }
 
     private static readonly FileSystemPathValidator Paths = new(
-        Relation.All.ToDictionary(
+        AnalysisCatalog.All.ToDictionary(
             r => r.Name,
-            _ => new FileSystemPathValidator.Argument[] { new(0, "path") },
+            r => AnalysisCatalog.Paths(r),
             StringComparer.OrdinalIgnoreCase
         ),
         provider: "DOTNET"
@@ -636,7 +1935,16 @@ public sealed class DotNetSchema : SchemaBase
             )
         );
 
-    public override SchemaMethodInfo[] GetConstructors() => Relation.All.Select(Method).ToArray();
+    private static IEnumerable<SchemaMethodInfo> Constructors(Relation relation)
+    {
+        if (AnalysisCatalog.Find(relation.Name) is not { } entry)
+            return [Method(relation)];
+        return entry.Signatures.Select(args =>
+            new SchemaMethodInfo(relation.Name, new ConstructorInfo(null!, false, args)));
+    }
+
+    public override SchemaMethodInfo[] GetConstructors() =>
+        AnalysisCatalog.All.SelectMany(Constructors).ToArray();
 
     public override SchemaMethodInfo[] GetRawConstructors(SourceMetadataContext context) =>
         GetConstructors();
@@ -644,7 +1952,7 @@ public sealed class DotNetSchema : SchemaBase
     public override SchemaMethodInfo[] GetRawConstructors(
         string name,
         SourceMetadataContext context
-    ) => [Method(Relation.Find(name))];
+    ) => Constructors(AnalysisCatalog.Resolve(name)).ToArray();
 
     public override ISchemaTable GetTableByName(
         string name,
@@ -653,7 +1961,7 @@ public sealed class DotNetSchema : SchemaBase
     )
     {
         Paths.Validate(name, parameters);
-        return new DiagnosticTable(Relation.Find(name));
+        return new DiagnosticTable(AnalysisCatalog.Resolve(name));
     }
 
     public override SourceDescriptor DescribeSource(
@@ -689,7 +1997,7 @@ public sealed class DotNetSchema : SchemaBase
     )
     {
         Paths.Validate(name, parameters);
-        return EnablePlanning
+        return EnablePlanning && AnalysisCatalog.Find(name) == null
             ? DiagnosticPlan.Plan(Relation.Find(name), request)
             : SourcePlanResult.RejectAll(request);
     }
@@ -700,9 +2008,17 @@ public sealed class DotNetSchema : SchemaBase
         TArguments parameters
     )
     {
-        var relation = Relation.Find(name);
+        var relation = AnalysisCatalog.Resolve(name);
         if (relation.Row != typeof(T))
             throw new ArgumentException($"Expected {relation.Row.Name} for {relation.Name}.");
+        if (AnalysisCatalog.Find(name) is { } entry)
+        {
+            Paths.Validate(name, parameters);
+            var arguments = new AnalysisArguments(parameters.Count);
+            parameters.Visit(ref arguments);
+            arguments.Validate(entry);
+            return new DiagnosticSource<T>(relation, arguments.Text(0), context, null, null, arguments);
+        }
         var count = relation.Name switch
         {
             "eventPayloads" => 4,
@@ -778,7 +2094,8 @@ public sealed class DotNetSchema : SchemaBase
         string path,
         SourceExecutionContext context,
         Selection? selection,
-        long? address
+        long? address,
+        AnalysisArguments? analysis = null
     ) : RowSourceBase<T>
     {
         protected override void CollectChunks(IChunkWriter<T> writer)
@@ -858,15 +2175,10 @@ public sealed class DotNetSchema : SchemaBase
                         );
                     }
                 }
-                foreach (
-                    var chunk in store
-                        .Rows<T>(
-                            relation,
-                            DiagnosticPlan.Options(relation, context.Plan, selection),
-                            address
-                        )
-                        .Chunk(512)
-                )
+                var rows = analysis == null
+                    ? store.Rows<T>(relation, DiagnosticPlan.Options(relation, context.Plan, selection), address)
+                    : AnalysisCatalog.Find(relation.Name)!.Read(store, analysis).Cast<T>();
+                foreach (var chunk in rows.Chunk(512))
                 {
                     cancel.Token.ThrowIfCancellationRequested();
                     foreach (var _ in chunk)
@@ -874,6 +2186,16 @@ public sealed class DotNetSchema : SchemaBase
                     writer.Write(chunk);
                     count += chunk.Length;
                 }
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException) when (cancel.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(cancel.Token);
+            }
+            catch (AnalysisException error)
+            {
+                throw new DataSourceException(new DataSourceDiagnostic(
+                    "DOTNET.Analysis", "input", error.Message,
+                    new DataSourceDiagnosticOptions { FailureKind = DataSourceFailureKind.InvalidInput }), error);
             }
             catch (Exception error)
                 when (error
@@ -936,8 +2258,11 @@ public sealed class DotNetSchema : SchemaBase
 
         private Store Open(CancellationToken token)
         {
-            var store = Store.Read(path, token, selection, relation);
-            if (!store.Retains(relation.Name))
+            if (analysis != null && !AnalysisArguments.IsTrace(path))
+                throw new ArgumentException("Analysis requires an EventPipe trace or trace index.");
+            var fields = relation.Name == "markerWindows" ? analysis!.Markers() : null;
+            var store = Store.Read(path, token, selection, analysis == null ? relation : null, fields);
+            if (analysis == null && !store.Retains(relation.Name))
             {
                 store.Dispose();
                 throw new DataSourceException(new DataSourceDiagnostic(

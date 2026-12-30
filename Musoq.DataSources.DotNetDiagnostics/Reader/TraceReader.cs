@@ -4,6 +4,8 @@ using Microsoft.Diagnostics.Tracing.Parsers.Clr;
 
 namespace Musoq.DataSources.DotNetDiagnostics.Reader;
 
+internal sealed record AllocationKindEvidence(string Kind);
+
 internal static class TraceReader
 {
     internal static string? GuidText(Guid value) => value == Guid.Empty ? null : value.ToString();
@@ -136,6 +138,8 @@ internal static class TraceReader
                         switch (e)
                         {
                             case GCAllocationTickTraceData allocation:
+                                if (!store.Profile && target == null)
+                                    store.Evidence("allocationKindsV1", new AllocationKindEvidence(allocation.AllocationKind.ToString()));
                                 store.Add(
                                     "allocations",
                                     new AllocationRow(

@@ -1,3 +1,4 @@
+using Musoq.DataSources.Tests.Common;
 using System.Diagnostics;
 using System.Text.Json;
 using Musoq.DataSources.DotNetDiagnostics;
@@ -5,7 +6,7 @@ using Musoq.DataSources.DotNetDiagnostics.Reader;
 
 internal static class Matrix
 {
-    internal static void Run()
+    internal static void Run(string? fixture = null)
     {
         foreach (var size in new[] { 1000, 10000, 50000 })
         {
@@ -31,6 +32,7 @@ internal static class Matrix
                                 ms = timer.Elapsed.TotalMilliseconds,
                                 cpuMs = (process.TotalProcessorTime - cpu).TotalMilliseconds,
                                 allocated = GC.GetTotalAllocatedBytes(true) - start,
+                                peakWorkingSet = process.PeakWorkingSet64,
                                 bytes = new FileInfo(path).Length,
                             }
                         )
@@ -40,13 +42,25 @@ internal static class Matrix
                 {
                     Store.WriteIndex(path, false, default, db =>
                     {
+                        db.Add("traces", new TraceRow("a", DateTime.UnixEpoch, size, 0, true));
                         for (int i = 0; i < size; i++)
                         {
                             db.Add(
                                 "allocations",
                                 new AllocationRow("a", i % 10, i % 100, i, "Type" + i % 100, 64, i)
                             );
-                            db.Add("stackFrames", new FrameRow("a", i, 0, i, "M", "F", "0"));
+                            db.Add("stackFrames", new FrameRow("a", i, 0, 0, "M", "F", "0"));
+                            int? stack = i % 11 == 0 ? null : i % 100;
+                            db.Add("threadSamples", new SampleRow("a", i % 2, i % 10, i, stack, null, null));
+                            if (i < 100)
+                            {
+                                db.Add("stackFrames", new FrameRow("a", i, 1, 0, "M", "F", "0"));
+                                db.Add("stackFrames", new FrameRow("a", i, 2, 1, "M", "Root", "1"));
+                                db.Add("activities", new SpanRow("a", i % 2, 1, 1, 1, "Lab", "Op",
+                                    null, null, i, i, i + 10, 10));
+                            }
+                            if (i == 0)
+                                db.Add("diagnostics", new DiagnosticRow("activities", "Unpaired start"));
                             db.Add("dominators", new DominatorRow(0, i, null, i * 64L, 1));
                             if (i < 100)
                                 db.Add(
@@ -57,11 +71,14 @@ internal static class Matrix
                     });
                     return size;
                 });
+                if (size == 1000 && fixture != null)
+                    File.Copy(path, fixture);
                 Measure("open", () =>
                 {
                     using var db = Store.Read(path, default);
                     return db.Bytes;
                 });
+                string[]? reference = null;
                 foreach (
                     var (name, sql) in new Dictionary<string, string>
                     {
@@ -74,6 +91,13 @@ internal static class Matrix
                             "select TimestampUs from @ where ProcessId=2 order by TimestampUs desc take 10",
                         ["stack"] =
                             "select f.MethodName from @ a inner join #dotnet.stackFrames(?) f on a.StackId=f.StackId",
+                        ["rawExclusive"] =
+                            "select s.ProcessId, f.MethodName, Count(*) from #dotnet.threadSamples(?) s "
+                            + "left outer join #dotnet.stackFrames(?) f on s.StackId=f.StackId "
+                            + "where f.Depth=0 or f.Depth is null group by s.ProcessId, f.MethodName",
+                        ["derivedExclusive"] =
+                            "select ProcessId, MethodName, ExclusiveSamples from dotnet.hotspots(?) "
+                            + "where Measurement='threadSamples' and ExclusiveSamples>0",
                         ["heap"] =
                             "select TypeName, TotalBytes from #dotnet.types(?) order by TotalBytes desc",
                         ["retained"] =
@@ -121,6 +145,14 @@ internal static class Matrix
                         )
                     );
                     var expected = query.Run().Count();
+                    if (name is "rawExclusive" or "derivedExclusive")
+                    {
+                        var rows = query.Run().Select(r => string.Join("|", r.ReadValues())).Order().ToArray();
+                        if (name == "rawExclusive")
+                            reference = rows;
+                        if (expected != 4 || !rows.SequenceEqual(reference!))
+                            throw new InvalidDataException("Exclusive sample attribution differs.");
+                    }
                     for (int round = 1; round <= 3; round++)
                         Measure(
                             name,

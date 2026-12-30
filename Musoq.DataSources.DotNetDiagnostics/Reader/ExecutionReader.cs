@@ -4,7 +4,9 @@ using Microsoft.Diagnostics.Tracing.Parsers.Clr;
 
 namespace Musoq.DataSources.DotNetDiagnostics.Reader;
 
-internal sealed class ExecutionReader(string id, Store db)
+internal sealed record SourceEvidence(int StackId, int Depth, string Signature, int Age, int MethodToken, int IlOffset);
+
+internal sealed partial class ExecutionReader(string id, Store db)
 {
     private readonly HashSet<int> _stacks = [];
     private readonly HashSet<int> _methods = [];
@@ -21,6 +23,8 @@ internal sealed class ExecutionReader(string id, Store db)
             tid = e.ThreadID;
         if (expand)
             Expand(stack);
+        if (db.Target == null)
+            RecordOptimization(e, time);
         switch (e)
         {
             case Microsoft.Diagnostics.Tracing.Parsers.Kernel.SampledProfileTraceData:
@@ -64,7 +68,7 @@ internal sealed class ExecutionReader(string id, Store db)
                 );
                 break;
             case MethodLoadUnloadVerboseTraceData end when e.EventName == "Method/LoadVerbose":
-                Stop(pid, end.ClrInstanceID, end.MethodID, tid, end.ModuleID, time);
+                Stop(pid, end.ClrInstanceID, end.MethodID, tid, end.ModuleID, time, end);
                 break;
         }
     }
@@ -79,6 +83,10 @@ internal sealed class ExecutionReader(string id, Store db)
             {
                 var code = frame.CodeAddress;
                 int? methodId = code.Method == null ? null : (int)code.Method.MethodIndex;
+                if (!db.Profile && db.Target == null && code.Method is { } managed
+                    && managed.MethodModuleFile is { } module && module.PdbSignature != Guid.Empty)
+                    db.Evidence("sourceMapV1", new SourceEvidence(key, depth, module.PdbSignature.ToString("N"),
+                        module.PdbAge, managed.MethodToken, code.ILOffset));
                 Frame(key, depth++, methodId, code.ModuleName, code.FullMethodName, code.Address);
             }
             EndStack(key, depth);
@@ -125,7 +133,8 @@ internal sealed class ExecutionReader(string id, Store db)
         }
     }
 
-    internal void Stop(int pid, int runtime, long method, int tid, long module, long time)
+    internal void Stop(int pid, int runtime, long method, int tid, long module, long time,
+        MethodLoadUnloadVerboseTraceData? version = null)
     {
         // Module loads without a preceding JIT event can be precompiled methods.
         if (!_compilations.Remove((pid, runtime, method), out var jit))
@@ -135,6 +144,10 @@ internal sealed class ExecutionReader(string id, Store db)
             _incompleteJit = true;
             return;
         }
+        if (db.Target == null && version != null)
+            db.Evidence("jitDetailsV1", new Compilation(id, pid, tid, module,
+                _modules.GetValueOrDefault((pid, module)), jit.Name, jit.Start, time, time - jit.Start,
+                runtime, method, version.ReJITID, version.MethodToken, version.MethodSize, Tier(version)));
         db.Add(
             "jit",
             new JitRow(

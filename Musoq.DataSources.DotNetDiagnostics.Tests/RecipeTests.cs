@@ -74,6 +74,8 @@ public sealed class RecipeTests
                 db.Add("exceptions", new ExceptionRow("b", 1, 2, 3, "Exception", 1, null));
                 db.Add("threadPool", new WorkerRow("b", 1, 2, 4, "Start", 2, null));
             });
+            if (recipe == "compare")
+                VerifyAnalysis(trace, baseline);
             var export = Environment.GetEnvironmentVariable("MUSOQ_SYNTHETIC_INDEX_OUTPUT");
             if (recipe == "compare" && !string.IsNullOrEmpty(export))
             {
@@ -87,6 +89,25 @@ public sealed class RecipeTests
         finally
         {
             root.Delete(true);
+        }
+    }
+
+    private static void VerifyAnalysis(string trace, string baseline)
+    {
+        var image = typeof(RecipeTests).Assembly.Location;
+        var folder = Path.Combine(AppContext.BaseDirectory, "Analysis");
+        var files = Directory.GetFiles(folder, "*.sql");
+        Assert.AreEqual(13, files.Length);
+        foreach (var file in files)
+        {
+            var sql = string.Join("\n", File.ReadLines(file).Skip(1))
+                .Replace("$capture", $"r'{trace}'").Replace("$baseline", $"r'{baseline}'")
+                .Replace("$assembly", $"r'{image}'").Replace("$symbols", $"r'{Path.ChangeExtension(image, ".pdb")}'")
+                .Replace("$method", "'Sample'").Replace("$pid", "1")
+                .Replace("$startUs", "0").Replace("$endUs", "10");
+            var rows = Fixture.Query(sql);
+            if (Path.GetFileName(file) != "callers.sql")
+                Assert.IsTrue(rows.Length > 0, Path.GetFileName(file));
         }
     }
 }

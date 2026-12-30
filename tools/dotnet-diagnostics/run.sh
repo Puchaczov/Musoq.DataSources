@@ -15,6 +15,7 @@ verify() {
         grep -E '^METRIC [0-9]+ [0-9]+$' result >&3 || true
         exit 1
     fi
+    grep -E '^TRIAGE( [0-9]+){5}$' result >&3 || true
     scores=$(grep -E '^METRIC [0-9]+ [0-9]+$' result)
     echo "PASS $scenario $scores" >&3
 }
@@ -75,6 +76,7 @@ for p in test.nettrace baseline.midx; do
     dotnet "$bench" measure "$p" gcPauses > timing
     grep -E '^SCAN (raw|index)( [0-9]+){6}$' timing >&3
 done
+grep -E '^TRIAGE( [0-9]+){5}$' summary >&3
 stage=profile
 capture profile 12 --async
 dotnet "$bench" compare-profile profile.nettrace > profile.metrics

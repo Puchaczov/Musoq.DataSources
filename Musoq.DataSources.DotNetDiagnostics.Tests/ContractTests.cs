@@ -10,8 +10,11 @@ public sealed class ContractTests
     public void RelationNamesAreUnique()
     {
         var names = new DotNetSchema().GetConstructors().Select(c => c.MethodName).ToArray();
-        Assert.AreEqual(37, names.Length);
-        CollectionAssert.AllItemsAreUnique(names);
+        Assert.AreEqual(37, Relation.All.Length);
+        CollectionAssert.AreEquivalent(AnalysisCatalog.All.Select(r => r.Name).ToArray(), names.Distinct().ToArray());
+        CollectionAssert.AllItemsAreUnique(AnalysisCatalog.All.Select(r => r.Name).ToArray());
+        foreach (var entry in AnalysisCatalog.Entries)
+            CollectionAssert.AllItemsAreUnique(entry.Signatures.Select(s => s.Length).ToArray());
     }
 
     // i = Int32, l = Int64, s = string, t = UTC DateTime, b = bool, d = double.

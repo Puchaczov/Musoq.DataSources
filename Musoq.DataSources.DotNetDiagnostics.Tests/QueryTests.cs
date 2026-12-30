@@ -42,10 +42,10 @@ public class QueryTests
             .Xml.Linq.XDocument.Load(path)
             .Descendants("virtual-constructor")
             .ToArray();
-        Assert.AreEqual(Relation.All.Length, constructors.Length);
-        foreach (var r in Relation.All)
+        Assert.AreEqual(new DotNetSchema().GetConstructors().Length, constructors.Length);
+        foreach (var r in AnalysisCatalog.All)
         {
-            var item = constructors.Single(c =>
+            var item = constructors.First(c =>
                 c.Descendants("from").Single().Value.StartsWith("dotnet." + r.Name + "(")
             );
             var columns = item.Descendants("column").ToArray();

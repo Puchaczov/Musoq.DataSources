@@ -26,6 +26,7 @@
 
     <ItemGroup>
         <Compile Include="../Musoq.DataSources.DotNetDiagnostics.Benchmarks/Measurement.cs" Link="Measurement.cs"/>
+        <None Include="../examples/dotnet/analysis/*.sql" Link="Analysis/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
         <None Include="../examples/dotnet/*.sql" Link="Recipes/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 </Project>
