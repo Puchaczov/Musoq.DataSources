@@ -113,6 +113,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Musoq.DataSources.DotNetDia
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Musoq.DataSources.DotNetDiagnostics.CommandLineArguments.Tests", "Musoq.DataSources.DotNetDiagnostics.CommandLineArguments.Tests\Musoq.DataSources.DotNetDiagnostics.CommandLineArguments.Tests.csproj", "{A0C8BE23-EC98-4092-AF9F-CA24912C27D9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Musoq.DataSources.Os.Benchmarks", "Musoq.DataSources.Os.Benchmarks\Musoq.DataSources.Os.Benchmarks.csproj", "{61C6E1AD-25E9-4012-93B3-68088BAFECAE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -759,6 +761,18 @@ Global
 		{D43F4F06-18E2-4F83-B256-2E801E8E4BF9}.Release|x64.Build.0 = Release|Any CPU
 		{D43F4F06-18E2-4F83-B256-2E801E8E4BF9}.Release|x86.ActiveCfg = Release|Any CPU
 		{D43F4F06-18E2-4F83-B256-2E801E8E4BF9}.Release|x86.Build.0 = Release|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Debug|x64.Build.0 = Debug|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Debug|x86.Build.0 = Debug|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Release|x64.ActiveCfg = Release|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Release|x64.Build.0 = Release|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Release|x86.ActiveCfg = Release|Any CPU
+		{61C6E1AD-25E9-4012-93B3-68088BAFECAE}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

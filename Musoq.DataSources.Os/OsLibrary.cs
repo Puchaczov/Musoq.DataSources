@@ -460,17 +460,8 @@ public partial class OsLibrary : LibraryBase
     /// <param name="length">The length</param>
     /// <returns>Head bytes of a file</returns>
     [BindableMethod]
-    public byte[]? Head([InjectSpecificSource(typeof(FileEntity))] FileEntity file, int length)
-    {
-        try
-        {
-            return GetFileBytes(file, length);
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    public byte[]? Head([InjectSpecificSource(typeof(FileEntity))] FileEntity file, int length) =>
+        GetFileBytes(file, length);
 
     /// <summary>
     ///     Gets tail bytes of a file
@@ -479,30 +470,8 @@ public partial class OsLibrary : LibraryBase
     /// <param name="length">The length</param>
     /// <returns>Tail bytes of a file</returns>
     [BindableMethod]
-    public byte[]? Tail([InjectSpecificSource(typeof(FileEntity))] FileEntity file, int length)
-    {
-        try
-        {
-            if (file == null)
-                throw new InjectSourceNullReferenceException(typeof(FileInfo));
-
-            using var stream = file.OpenRead();
-            using var reader = new BinaryReader(stream);
-            var toRead = length < stream.Length ? length : stream.Length;
-
-            var bytes = new byte[toRead];
-
-            stream.Position = stream.Length - length;
-            for (var i = 0; i < toRead; ++i)
-                bytes[i] = reader.ReadByte();
-
-            return bytes;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    public byte[]? Tail([InjectSpecificSource(typeof(FileEntity))] FileEntity file, int length) =>
+        ReadFileBytes(file, length, 0, fromEnd: true);
 
     /// <summary>
     ///     Gets file bytes of a file
@@ -511,31 +480,49 @@ public partial class OsLibrary : LibraryBase
     /// <param name="bytesCount">The bytesCount</param>
     /// <param name="offset">The offset</param>
     /// <returns>Bytes of a file</returns>
-    [BindableMethod]
+    [BindableMethod(ExecutionPermissions = FunctionExecutionPermissions.ConcurrentInvocations)]
     public byte[]? GetFileBytes([InjectSpecificSource(typeof(FileEntity))] FileEntity file,
-        long bytesCount = long.MaxValue, long offset = 0)
+        long bytesCount = long.MaxValue, long offset = 0) =>
+        ReadFileBytes(file, bytesCount, offset, fromEnd: false);
+
+    private static byte[]? ReadFileBytes(FileEntity? file, long count, long offset, bool fromEnd)
     {
+        if (file is null || count < 0)
+            return null;
+
         try
         {
-            if (file == null)
-                throw new InjectSourceNullReferenceException(typeof(FileInfo));
-
             using var stream = file.OpenRead();
-            using var reader = new BinaryReader(stream);
-            if (offset > 0)
-                stream.Seek(offset, SeekOrigin.Begin);
-
-            var toRead = bytesCount < stream.Length ? bytesCount : stream.Length;
-
-            var bytes = new byte[toRead];
-
-            for (var i = 0; i < toRead; ++i)
-                bytes[i] = reader.ReadByte();
-
-            return bytes;
+            return ReadRange(stream, count, offset, fromEnd);
         }
         catch
         {
+            // File methods return SQL null on open, seek or read failures.
+            return null;
+        }
+    }
+
+    internal static byte[]? ReadRange(Stream stream, long count, long offset, bool fromEnd)
+    {
+        var length = stream.Length;
+        // The count is capped against the entire file. A short range after seeking is a failed read.
+        var size = Math.Min(count, length);
+        var start = fromEnd ? length - count : Math.Max(offset, 0);
+        if (start < 0 || size > Array.MaxLength || (size > 0 && start > length - size))
+            return null;
+
+        if (start != 0)
+            stream.Position = start;
+
+        var bytes = GC.AllocateUninitializedArray<byte>((int)size);
+        try
+        {
+            stream.ReadExactly(bytes);
+            return bytes;
+        }
+        catch (EndOfStreamException)
+        {
+            // The file shrank after the length check. Never expose a partial buffer.
             return null;
         }
     }

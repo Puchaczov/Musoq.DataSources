@@ -645,6 +645,9 @@ public class OsSchema : SchemaBase
         {
             Identity = context.Identity,
             Columns = table.Columns,
+            ExecutionPermissions = name.Equals(FilesTable, StringComparison.OrdinalIgnoreCase)
+                ? SourceExecutionPermissions.ConcurrentRowProcessing
+                : SourceExecutionPermissions.None,
             PredicateCapabilities = OsPatternColumns.Get(name)?.Capabilities(table.Columns) ?? SourcePredicateCapabilities.None,
             RowType = table.Metadata.TableEntityType,
             Diagnostics = [],
