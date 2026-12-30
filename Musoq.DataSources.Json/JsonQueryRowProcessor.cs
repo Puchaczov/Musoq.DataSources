@@ -28,6 +28,7 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
 
     private readonly IChunkWriter<TRow> _writer;
     private readonly StructuredComputedPlan<FieldReader>? _computed;
+    private readonly JsonElementBatch? _elements;
     private readonly JsonPropertyLookup? _lookup;
     private readonly JsonPredicateEvaluator _filter;
     private JsonPredicateEvaluator _predicate;
@@ -70,6 +71,10 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
             shape = computedLayout.Input;
         }
         _writer = writer;
+        if (_computed is null && snapshot.RowCount >= 32 && context.Plan.AcceptedTake is not < 32 &&
+            shape.Fields is [var projected] &&
+            projected.SourceReadType == (projected.IsNullable ? typeof(JsonElement?) : typeof(JsonElement)))
+            _elements = new JsonElementBatch();
         _diagnostics = context.Diagnostics;
         _reuse = JsonStringReuse.Create(shape, context.Plan.AcceptedPredicate);
         _progress = progress;
@@ -129,7 +134,8 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
 
         RowsRead++;
         _progress?.RowRead();
-        if (!_predicate.Matches(record, ReaderOptions, _predicate.CollectsFields ? _fields : default))
+        if (_predicate.HasTerms &&
+            !_predicate.Matches(record, ReaderOptions, _predicate.CollectsFields ? _fields : default))
             return true;
         if (_skipRemaining > 0)
         {
@@ -143,6 +149,29 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
         if (!_predicate.CollectsFields && _lookup is not null)
             ReadProjectedFields(record, _lookup);
 
+        if (_elements is null || !BufferElement(record, _elements))
+            Materialize(record);
+        _emitted++;
+        return !_take.HasValue || _emitted < _take.Value;
+    }
+
+    private bool BufferElement(ReadOnlySpan<byte> record, JsonElementBatch elements)
+    {
+        var field = _fields[0];
+        var value = field.Length == 0 ? "null"u8 : record.Slice(field.Start, field.Length);
+        if (!_nullable[0] && value.SequenceEqual("null"u8))
+        {
+            FlushElements();
+            return false;
+        }
+        if (elements.TryAppend(value))
+            return true;
+        FlushElements();
+        return elements.TryAppend(value);
+    }
+
+    private void Materialize(ReadOnlySpan<byte> record)
+    {
         var fields = new FieldReader(record, this);
         TRow row;
         if (_computed is null) row = TMaterializer.Materialize(ref fields);
@@ -151,12 +180,28 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
             var computedReader = new StructuredComputedReader<FieldReader>(fields, _computed);
             row = TMaterializer.Materialize(ref computedReader);
         }
+        AddRow(row);
+    }
+
+    private void AddRow(TRow row)
+    {
         _chunk ??= new List<TRow>(RowChunking.DefaultChunkSize);
         _chunk.Add(row);
-        _emitted++;
         if (_chunk.Count == RowChunking.DefaultChunkSize)
-            Complete();
-        return !_take.HasValue || _emitted < _take.Value;
+            WriteChunk();
+    }
+
+    private void FlushElements()
+    {
+        if (_elements is not { IsEmpty: false })
+            return;
+
+        _cancellationToken.ThrowIfCancellationRequested();
+        foreach (var value in _elements.Drain())
+        {
+            var reader = new JsonElementBatch.Reader(value);
+            AddRow(TMaterializer.Materialize(ref reader));
+        }
     }
 
     private void ReadProjectedFields(ReadOnlySpan<byte> record, JsonPropertyLookup lookup)
@@ -187,6 +232,12 @@ internal sealed class JsonQueryRowProcessor<TRow, TMaterializer> : IJsonRecordPr
     }
 
     public void Complete()
+    {
+        FlushElements();
+        WriteChunk();
+    }
+
+    private void WriteChunk()
     {
         if (_chunk is not { Count: > 0 })
             return;

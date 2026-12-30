@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Musoq.DataSources.Structured;
@@ -40,7 +41,16 @@ internal sealed class JsonPropertyLookup
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Find(ref Utf8JsonReader reader)
+    {
+        if (_names.Length == 1 && !reader.ValueIsEscaped)
+            return reader.ValueSpan.SequenceEqual(_names[0]) ? 0 : -1;
+
+        return FindGeneral(ref reader);
+    }
+
+    private int FindGeneral(ref Utf8JsonReader reader)
     {
         if (reader.ValueIsEscaped)
         {

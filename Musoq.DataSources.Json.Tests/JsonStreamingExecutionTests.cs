@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Moq;
 using Musoq.DataSources.Structured;
 using Musoq.DataSources.Tests.Common;
 using Musoq.Evaluator;
@@ -22,6 +23,126 @@ namespace Musoq.DataSources.Json.Tests;
 [TestClass]
 public class JsonStreamingExecutionTests
 {
+    [TestMethod]
+    [DataRow("1")]
+    [DataRow("4")]
+    public void StructuredValuesKeepTheirTextAndIdentityAcrossChunksAndOversizedRows(string parallelism)
+    {
+        const string repeated = """[{"city":"Łódź","escape":"\u0061"}, [], [null, 1.50e+2]]""";
+        var large = "[\"" + new string('x', 16_384) + "\"]";
+        var expected = Enumerable.Range(0, 5_000)
+            .Select(i => i == 288 ? large : i % 3 == 2 ? $"[{i}, true]" : repeated).ToArray();
+        var json = "[" + string.Join(",", expected.Select(value => $"{{\"Data\":{value}}}")) + "]";
+        JsonElement[] values = [];
+        WithJson(json, path =>
+        {
+            var plan = new JsonSchema().TryPlanSource("file", Request([new SourceColumnRef("Data")]), path)
+                .ExecutionPlan;
+            var context = RuntimeV2TestContexts.CreateExecutionContext(
+                CancellationToken.None, [new SchemaColumn("Data", 0, typeof(JsonElement))],
+                new Dictionary<string, string> { [JsonParallelScanOptions.MaximumParallelismSettingName] = parallelism },
+                executionPlan: plan);
+            values = new NativeJsonFixtureSource(path, context).Chunks.SelectMany(chunk => chunk)
+                .Select(row => row.GetValue<JsonElement>(0)).ToArray();
+        });
+
+        CollectionAssert.AreEqual(expected, values.Select(value => value.GetRawText()).ToArray());
+        Assert.AreNotEqual(values[0], values[1]);
+        Assert.AreEqual("a", values[0][0].GetProperty("escape").GetString());
+    }
+
+    [TestMethod]
+    public void SingleProjectionReadsOnlyTheExactNameAcrossMixedJsonKinds()
+    {
+        string[] records =
+        [
+            """{"Kind":true,"KindX":false}""",
+            """{"Other":{},"K\u0069nd":"a\u0062"}""",
+            """{"KindX":3,"Kind":-2.0e2}""",
+            """{"Kind":[1, 2],"Extra":{"Kind":false}}""",
+            """{"Other":0}"""
+        ];
+        string[] expected = ["true", @"""a\u0062""", "-2.0e2", "[1, 2]", null];
+        var json = "[" + string.Join(",", Enumerable.Range(0, 257).Select(i => records[i % records.Length])) + "]";
+        WithJson(json, path =>
+        {
+            using var query = Compile($"select JsonText(Kind) from json.file('{QueryPath(path)}')");
+            var actual = query.Run().Select(row => row.GetValue<string>(0)).ToArray();
+            CollectionAssert.AreEqual(Enumerable.Range(0, 257).Select(i => expected[i % expected.Length]).ToArray(),
+                actual);
+        });
+    }
+
+    [TestMethod]
+    public void StructuredProjectionChecksCancellationBeforeEmittingPendingRows()
+    {
+        var json = "[" + string.Join(",", Enumerable.Repeat("{\"Data\":[1]}", 100)) + "]";
+        WithJson(json, path =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            var plan = new JsonSchema().TryPlanSource("file", Request([new SourceColumnRef("Data")]), path)
+                .ExecutionPlan;
+            var context = RuntimeV2TestContexts.CreateExecutionContext(
+                cancellation.Token, [new SchemaColumn("Data", 0, typeof(JsonElement))], executionPlan: plan);
+            var writer = new Mock<IChunkWriter<JsonElement>>(MockBehavior.Strict);
+            using var processor = new JsonQueryRowProcessor<JsonElement, ElementMaterializer>(
+                JsonSchemaDiscovery.GetSnapshot(path), context,
+                new QueryRowShape([new QueryRowField(0, 0, "Data", typeof(JsonElement), false)]),
+                writer.Object, null, cancellation.Token);
+
+            Assert.IsTrue(processor.Process("{\"Data\":[1]}"u8));
+            cancellation.Cancel();
+            Assert.ThrowsExactly<OperationCanceledException>(processor.Complete);
+            writer.VerifyNoOtherCalls();
+        });
+    }
+
+    private readonly struct ElementMaterializer : IQueryRowMaterializer<JsonElement>
+    {
+        public static JsonElement Materialize<TReader>(scoped ref TReader reader)
+            where TReader : IQuerySourceFieldReader, allows ref struct => reader.Read<JsonElement>(0);
+    }
+
+    [TestMethod]
+    public void ProjectedArraysPreserveNullsAndOrderAfterFilteringAndSlicing()
+    {
+        var json = "[" + string.Join(",", Enumerable.Range(0, 600).Select(i => (i % 5) switch
+        {
+            0 => $"{{\"Id\":{i}}}",
+            1 => $"{{\"Id\":{i},\"Payload\":null}}",
+            2 => $"{{\"Id\":{i},\"Payload\":[]}}",
+            _ => $"{{\"Id\":{i},\"Pay\\u006coad\":[{i},[\"x\",null]]}}"
+        })) + "]";
+        WithJson(json, path =>
+        {
+            using var query = Compile($"select Length(Payload), JsonText(Payload) from json.file('{QueryPath(path)}') " +
+                "where Id > 9 skip 9 take 277");
+            var rows = query.Run().ToArray();
+            Assert.AreEqual(277, rows.Length);
+            for (var n = 0; n < rows.Length; n++)
+            {
+                var id = n + 19;
+                int? expected = id % 5 < 2 ? null : id % 5 == 2 ? 0 : 2;
+                var text = expected == null ? null : expected == 0 ? "[]" : $"[{id},[\"x\",null]]";
+                Assert.AreEqual(expected, rows[n].GetValue<int?>(0));
+                Assert.AreEqual(text, rows[n].GetValue<string>(1));
+            }
+        });
+    }
+
+    [TestMethod]
+    public void StructuredProjectionDoesNotConvertAnObjectToAnArray()
+    {
+        var json = "[" + string.Join(",", Enumerable.Repeat("{\"Data\":[1]}", 150)) + ",{\"Data\":{}}]";
+        WithJson(json, path =>
+        {
+            using var query = Compile($"select Sum(Length(Data)) from json.file('{QueryPath(path)}')");
+            var error = Assert.ThrowsExactly<Musoq.Runtime.Exceptions.QueryExecutionException>(
+                () => query.Run().ToArray());
+            Assert.IsInstanceOfType<InvalidOperationException>(error.GetBaseException());
+        });
+    }
+
     [TestMethod]
     public void FilteredProjectionResetsMissingFieldsAndChecksAllTermsBeforeSlicing()
     {
