@@ -24,7 +24,7 @@
     {
       "slug": "dotnet",
       "packageId": "Musoq.DataSources.DotNetDiagnostics",
-      "version": "1.0.0-alpha.2",
+      "version": "1.0.0-alpha.3",
       "projectPath": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
       "publishToNuGet": true
     },

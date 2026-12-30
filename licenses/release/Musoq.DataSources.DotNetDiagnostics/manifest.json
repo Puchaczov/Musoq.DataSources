@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "packageId": "Musoq.DataSources.DotNetDiagnostics",
   "slug": "dotnet",
-  "version": "1.0.0-alpha.2",
+  "version": "1.0.0-alpha.3",
   "projectPath": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
   "entryProject": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
   "ownPackageId": "Musoq.DataSources.DotNetDiagnostics",
@@ -25,7 +25,7 @@
     },
     {
       "path": "Directory.Build.props",
-      "sha256": "099e7f05916741625a343ea7056a3af5c26ee64e738d1ea49b75898e307601ed"
+      "sha256": "74e53db365ab9da3121fb094be418f539627a0b3d86c1f4381ef27e907cbf6d7"
     },
     {
       "path": "Directory.Build.targets",
@@ -65,11 +65,11 @@
     },
     {
       "path": "Musoq.DataSources.DotNetDiagnostics/Musoq.DataSources.DotNetDiagnostics.csproj",
-      "sha256": "20d70c6163832b6ae65085d905a692d1dd124aab87d66768918e0e30bd1f0805"
+      "sha256": "2ed229fd36577006e0eb8b0df32a85122dde6e5970b5cc2dd6ac8b8b28107e6e"
     },
     {
       "path": "scripts/release/packages.json",
-      "sha256": "6692e98da630c83f5b577a01eb72825f579a6092e2f4ed617a0c20ae6bec279c"
+      "sha256": "9e1fdd659663c550a8bd5bb77790690b8503c3fa579294f17da540fec16f0c8c"
     }
   ],
   "packageGraph": [
@@ -185,17 +185,17 @@
     },
     {
       "id": "Musoq.Abstractions",
-      "version": "18.0.0-alpha.2",
+      "version": "18.0.0-alpha.4",
       "direct": false
     },
     {
       "id": "Musoq.Plugins",
-      "version": "18.0.0-alpha.2",
+      "version": "18.0.0-alpha.4",
       "direct": true
     },
     {
       "id": "Musoq.Schema",
-      "version": "18.0.0-alpha.2",
+      "version": "18.0.0-alpha.4",
       "direct": true
     },
     {
@@ -373,7 +373,7 @@
     {
       "path": "third-party-notices/report.json",
       "size": 3874,
-      "sha256": "ec667b513f1b054dd509580157dce9f55e570e72af34a9add0c7be9a23043c20"
+      "sha256": "2c34addc8bc943e9ef4562b8d1d9068ef7e65a1f8e03a766ed5d3ff384ea6958"
     },
     {
       "path": "third-party-notices/SQLitePCLRaw.bundle_e_sqlite3/license.txt",

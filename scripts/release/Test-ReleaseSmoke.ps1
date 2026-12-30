@@ -13,6 +13,7 @@ param(
 
 $release = Resolve-DatasourceReleaseTag -Tag $Tag
 $repositoryRoot = Get-ReleaseRepositoryRoot
+$expectedCompatibility = Get-MusoqPluginCompatibility -ProjectPath $release.FullProjectPath
 $resolvedArtifactDirectory = if ([System.IO.Path]::IsPathRooted($ArtifactDirectory)) {
     [System.IO.Path]::GetFullPath($ArtifactDirectory)
 }
@@ -204,8 +205,8 @@ function Test-PluginPackage {
         $compatibility = Read-MusoqPluginCompatibilityManifest -Path $compatibilityPath
         $schemaRange = $compatibility.hostPackages.'Musoq.Schema'
         $pluginsRange = $compatibility.hostPackages.'Musoq.Plugins'
-        if ($schemaRange.minimumVersionInclusive -ne "18.0.0-alpha.2" -or
-            $pluginsRange.minimumVersionInclusive -ne "18.0.0-alpha.2" -or
+        if ($schemaRange.minimumVersionInclusive -ne $expectedCompatibility.hostPackages.'Musoq.Schema'.minimumVersionInclusive -or
+            $pluginsRange.minimumVersionInclusive -ne $expectedCompatibility.hostPackages.'Musoq.Plugins'.minimumVersionInclusive -or
             $schemaRange.maximumVersionExclusive -ne "19.0.0" -or
             $pluginsRange.maximumVersionExclusive -ne "19.0.0") {
             throw "Plugin compatibility manifest does not match the supported runtime-v2 ABI: $PackagePath"
