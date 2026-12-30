@@ -35,6 +35,22 @@ public partial class SeparatedValuesParallelExecutionTests
     }
 
     [TestMethod]
+    public void StringPool_SimilarLongValuesRetainExactBytesAcrossGrowth()
+    {
+        var pool = new StructuredStringPool(1);
+        var common = new string('a', 91);
+        var first = Encoding.UTF8.GetBytes(common + "é");
+        var original = pool.GetOrAddUtf8(0, first);
+        for (var index = 0; index < 5000; index++)
+            pool.GetOrAddUtf8(0, Encoding.UTF8.GetBytes(common + index));
+
+        var distinct = pool.GetOrAddUtf8(0, Encoding.UTF8.GetBytes(common + "e\u0301"));
+        Assert.AreNotEqual(original, distinct);
+        Assert.AreSame(original, pool.GetOrAddUtf8(0, first, null, out var slot));
+        Assert.IsTrue(slot >= 0);
+    }
+
+    [TestMethod]
     public void StringPool_DiscardedEntriesDoNotLeakSlots()
     {
         var pool = new StructuredStringPool(1);

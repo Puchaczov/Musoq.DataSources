@@ -41,7 +41,7 @@ public class SeparatedValuesReadStrategySelectorTests
     [DataRow(1024L * 1024L, 4_096, 512)]
     [DataRow(1024L * 1024L + 1L, 4_096, 4_096)]
     [DataRow(100L, 16, 16)]
-    public void SequentialQueryChunkSize_CapsOnlySmallSources(
+    public void SequentialQueryChunkSize_WithoutStringsCapsOnlySmallSources(
         long fileLength,
         int plannedChunkSize,
         int expected)
@@ -49,6 +49,14 @@ public class SeparatedValuesReadStrategySelectorTests
         Assert.AreEqual(
             expected,
             SeparatedValuesScanPipeline.SelectSequentialQueryChunkSize(fileLength, plannedChunkSize));
+    }
+
+    [TestMethod]
+    public void SequentialQueryChunkSize_StringPayloadsBoundRetainedRowsOnStreamingScans()
+    {
+        const long length = 8L * 1024 * 1024;
+        Assert.AreEqual(512, SeparatedValuesScanPipeline.SelectSequentialQueryChunkSize(length, 16384, true));
+        Assert.AreEqual(40, SeparatedValuesScanPipeline.SelectSequentialQueryChunkSize(length, 40, true));
     }
 
     [TestMethod]

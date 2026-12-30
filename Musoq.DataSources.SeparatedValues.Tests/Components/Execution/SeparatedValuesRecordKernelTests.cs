@@ -114,6 +114,34 @@ public class SeparatedValuesRecordKernelTests
     }
 
     [TestMethod]
+    public void SparseRepeatedProjectionsResetQuotedAndMissingLocations()
+    {
+        var fields = new SeparatedValuesPhysicalFieldTraversal([0, 2, 2], new StructuredStringPool(3),
+            CultureInfo.InvariantCulture);
+        fields.CaptureUnquotedProjection("one,x,last"u8, (byte)',');
+        var quoted = "\"a\"\"b\",x,\"\""u8;
+        var record = new SeparatedValuesUtf8Record(quoted, (byte)',', 0, quoted.Length);
+        fields.BeginRecord();
+        var binding = 0;
+        var index = 0;
+        foreach (var field in record)
+            fields.CaptureField(index++, field, default, ref binding);
+        Assert.IsTrue(fields.GetLocation(0).NeedsUnescaping);
+        Assert.IsTrue(fields.GetLocation(2).WasQuoted);
+
+        Assert.AreEqual(2, fields.CaptureUnquotedProjection("short,x"u8, (byte)','));
+        Assert.AreEqual(SeparatedValuesFieldLocation.Unquoted(0, 5), fields.GetLocation(0));
+        Assert.IsFalse(fields.GetLocation(1).Present);
+        Assert.IsFalse(fields.GetLocation(2).Present);
+
+        Assert.AreEqual(3, fields.CaptureUnquotedProjection("a,x,"u8, (byte)','));
+        Assert.AreEqual(SeparatedValuesFieldLocation.Unquoted(4, 0), fields.GetLocation(1));
+        Assert.AreEqual(fields.GetLocation(1), fields.GetLocation(2));
+        Assert.AreEqual(4, fields.CaptureUnquotedProjection("b,y,ok,"u8, (byte)','));
+        Assert.AreEqual(SeparatedValuesFieldLocation.Unquoted(4, 2), fields.GetLocation(2));
+    }
+
+    [TestMethod]
     public void UnprojectedTailStillCountsEmptyFields()
     {
         var pool = new StructuredStringPool(5);

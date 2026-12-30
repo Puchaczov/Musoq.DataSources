@@ -269,8 +269,14 @@ internal readonly struct SeparatedValuesQueryRowProjector<TRow, TMaterializer>
                 decoded = reused;
             if (location.NeedsUnescaping)
                 return decoded ?? location.CreateField(_recordBytes).Decode();
-            return _fields.StringPool.GetOrAddUtf8(
-                ordinal, location.GetEncodedValue(_recordBytes), decoded, out _fields.StringKeyHint);
+            var encoded = location.GetEncodedValue(_recordBytes);
+            if (_fields.StringPool.IsDisabled)
+            {
+                _fields.StringKeyHint = -1;
+                return decoded ?? Encoding.UTF8.GetString(encoded);
+            }
+
+            return _fields.StringPool.GetOrAddUtf8(ordinal, encoded, decoded, out _fields.StringKeyHint);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

@@ -80,7 +80,7 @@ internal sealed class StructuredStringPool
         if (existingColumn == Saturated)
             return decodedValue ?? Encoding.UTF8.GetString(utf8);
 
-        var hash = StructuredUtf8Hash.Hash(utf8);
+        var hash = GetPoolHash(utf8);
         if (existingColumn?.TryGet(hash, utf8, out var existing, out slot) == true)
             return existing;
 
@@ -132,6 +132,19 @@ internal sealed class StructuredStringPool
             _retainedValueCount++;
             return decoded;
         }
+    }
+
+    private static ulong GetPoolHash(ReadOnlySpan<byte> utf8)
+    {
+        // Keep short keys cheap. For longer values let the runtime mix blocks
+        // instead of depending on the result of every previous byte. Slots
+        // are process-local hints and a hit still requires full byte equality.
+        if (utf8.Length < 16)
+            return StructuredUtf8Hash.Hash(utf8);
+
+        var hash = new HashCode();
+        hash.AddBytes(utf8);
+        return unchecked((uint)hash.ToHashCode());
     }
 
     private void DiscardColumn(int ordinal, ColumnPool column)

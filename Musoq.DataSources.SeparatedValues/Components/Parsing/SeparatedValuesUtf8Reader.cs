@@ -12,6 +12,7 @@ namespace Musoq.DataSources.SeparatedValues.Components.Parsing;
 
 internal sealed class SeparatedValuesUtf8Reader : IDisposable
 {
+    private static readonly ReaderBufferPool Buffers = new();
     private const int SequentialInitialBufferSize = 1024 * 1024;
     private const int PartitionInitialBufferSize = 256 * 1024;
     private const int MaximumBufferSize = 256 * 1024 * 1024;
@@ -27,6 +28,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
     private readonly byte _separator;
     private readonly int _skipLines;
     private byte[] _buffer;
+    private bool _cacheInitialBuffer;
     private int _recordStart;
     private int _scanOffset;
     private int _bufferedLength;
@@ -76,7 +78,12 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
         _skipLines = skipLines;
         _cancellationToken = cancellationToken;
         _rangeEndOffset = _stream.Length;
-        _buffer = ArrayPool<byte>.Shared.Rent(initialBufferSize);
+        // Whole-file scans run on short-lived query workers. For streaming
+        // and partition reads keep the shared pool's ordinary lifecycle.
+        _cacheInitialBuffer = _rangeEndOffset <= initialBufferSize;
+        _buffer = _cacheInitialBuffer
+            ? Buffers.Rent(initialBufferSize)
+            : ArrayPool<byte>.Shared.Rent(initialBufferSize);
         _maximumBytesRead = long.MaxValue;
         _deadlineTimestamp = long.MaxValue;
     }
@@ -214,6 +221,8 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
         _useStrictFramingFastPath = useStrictFramingFastPath;
     }
 
+    internal bool HasPlainBuffer { get; private set; }
+
     public long BytesRead => _bytesRead;
 
     public bool BudgetExhausted => _budgetExhausted;
@@ -263,6 +272,37 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                 identity.CanonicalPath,
                 "the file identity changed after planning");
         }
+
+        // Prove the whole remaining region is plain before skipping per-record
+        // validation. An invalid suffix must still fail only when it is reached.
+        var remaining = _buffer.AsSpan(_recordStart, _bufferedLength - _recordStart);
+        HasPlainBuffer = _useStrictFramingFastPath && _dialect.IsStrict &&
+                       _state == ScanState.FieldStart && _scanOffset == _recordStart &&
+                       _bufferedLength <= _dialect.MaximumRecordBytes &&
+                       !remaining.Contains((byte)'"') && System.Text.Unicode.Utf8.IsValid(remaining);
+    }
+
+    internal bool TryReadPlain(out SeparatedValuesUtf8Record record)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _cancellationToken.ThrowIfCancellationRequested();
+        if (HasPlainBuffer)
+        {
+            var start = _recordStart;
+            var bytes = _buffer.AsSpan(start, _bufferedLength - start);
+            var length = bytes.IndexOfAny((byte)'\r', (byte)'\n');
+            if (length > 0 && (bytes[length] == (byte)'\n' ||
+                               length + 1 < bytes.Length && bytes[length + 1] == (byte)'\n'))
+            {
+                _scanOffset = start + length + (bytes[length] == (byte)'\r' ? 2 : 1);
+                _recordStart = _scanOffset;
+                record = new SeparatedValuesUtf8Record(
+                    bytes[..length], _separator, start, _recordStart, _dialect, knownUnquoted: true);
+                return true;
+            }
+        }
+
+        return TryRead(out record);
     }
 
     public bool TryRead(out SeparatedValuesUtf8Record record)
@@ -287,6 +327,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                 _dialect.IsStrict &&
                 _state is ScanState.FieldStart or ScanState.Unquoted)
             {
+                var scannedFromStart = _scanOffset == _recordStart;
                 var remaining = _buffer.AsSpan(_scanOffset, _bufferedLength - _scanOffset);
                 var relativeSpecial = remaining.IndexOfAny((byte)'"', (byte)'\r', (byte)'\n');
                 if (relativeSpecial < 0)
@@ -307,7 +348,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                         continue;
                     }
 
-                    if (TryCompleteRecord(special, out record))
+                    if (TryCompleteRecord(special, out record, scannedFromStart))
                         return true;
                     if (_budgetExhausted)
                         return false;
@@ -491,7 +532,10 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
 
         _disposed = true;
         _stream.Dispose();
-        ArrayPool<byte>.Shared.Return(_buffer);
+        if (_cacheInitialBuffer)
+            Buffers.Return(_buffer);
+        else
+            ArrayPool<byte>.Shared.Return(_buffer);
         _buffer = [];
     }
 
@@ -591,7 +635,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
         }
     }
 
-    private bool TryCompleteRecord(byte terminator, out SeparatedValuesUtf8Record record)
+    private bool TryCompleteRecord(byte terminator, out SeparatedValuesUtf8Record record, bool knownUnquoted = false)
     {
         var terminatorLength = terminator == (byte)'\n' ? 1 : GetRecordEndingLength();
         if (terminatorLength == 0)
@@ -622,7 +666,8 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
             _separator,
             _bufferStartOffset + start,
             _bufferStartOffset + end,
-            _dialect);
+            _dialect,
+            knownUnquoted);
         return true;
     }
 
@@ -752,6 +797,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                 var replacement = ArrayPool<byte>.Shared.Rent(Math.Min(_buffer.Length * 2, MaximumBufferSize));
                 _buffer.AsSpan(0, _bufferedLength).CopyTo(replacement);
                 ArrayPool<byte>.Shared.Return(_buffer);
+                _cacheInitialBuffer = false;
                 _buffer = replacement;
             }
         }
@@ -836,14 +882,20 @@ internal readonly ref struct SeparatedValuesUtf8Record
         byte separator,
         long startOffset,
         long endOffset,
-        SeparatedValuesDialect? dialect = null)
+        SeparatedValuesDialect? dialect = null,
+        bool knownUnquoted = false)
     {
         _bytes = bytes;
         _separator = separator;
         _dialect = dialect ?? SeparatedValuesDialect.Strict(separator);
         StartOffset = startOffset;
         EndOffset = endOffset;
+        KnownUnquoted = knownUnquoted;
     }
+
+    // Only the strict framing scan of an entire record can establish this.
+    // Split records, quoted fields and custom dialects retain the normal check.
+    public bool KnownUnquoted { get; }
 
     public long StartOffset { get; }
 

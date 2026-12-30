@@ -720,14 +720,7 @@ internal sealed class SeparatedValuesPhysicalFieldTraversal
     // missing suffix must not inherit fields from the prefix or the previous record.
     internal int CaptureValidatedProjection(ReadOnlySpan<byte> bytes, byte separator)
     {
-        // An ordinary unquoted field has no escape flags or cached parsed value. Reuse
-        // that state across complete records, writing only the slice that changed.
-        if (!_hasPlainLocations)
-        {
-            Array.Fill(_locations, SeparatedValuesFieldLocation.Unquoted(0, 0));
-            _hasPlainLocations = true;
-        }
-
+        PreparePlainLocations();
         var start = 0;
         var last = _locations.Length - 1;
         for (var index = 0; index < last; index++)
@@ -752,11 +745,22 @@ internal sealed class SeparatedValuesPhysicalFieldTraversal
         return _locations.Length;
     }
 
+    // Ordinary unquoted fields share their flags and have no cached parsed value.
+    // BeginRecord and short rows invalidate this state before the next projection.
+    private void PreparePlainLocations()
+    {
+        if (_hasPlainLocations)
+            return;
+
+        Array.Fill(_locations, SeparatedValuesFieldLocation.Unquoted(0, 0));
+        _hasPlainLocations = true;
+    }
+
     // The bindings are ordered by physical ordinal, including repeated projections.
     // Every present slot is overwritten. Only a ragged row needs to clear the missing suffix.
     public int CaptureUnquotedProjection(ReadOnlySpan<byte> bytes, byte separator)
     {
-        _hasPlainLocations = false;
+        PreparePlainLocations();
         var binding = 0;
         var ordinal = 0;
         var start = 0;
@@ -766,10 +770,11 @@ internal sealed class SeparatedValuesPhysicalFieldTraversal
             if (_sourceOrdinals[binding] == ordinal)
             {
                 var length = next < 0 ? bytes.Length - start : next;
-                var location = SeparatedValuesFieldLocation.Unquoted(start, length);
                 do
                 {
-                    _locations[binding++] = location;
+                    _locations[binding].Offset = start;
+                    _locations[binding].Length = length;
+                    binding++;
                 }
                 while (binding < _sourceOrdinals.Length && _sourceOrdinals[binding] == ordinal);
             }
@@ -778,7 +783,10 @@ internal sealed class SeparatedValuesPhysicalFieldTraversal
             if (next < 0)
             {
                 if (binding < _locations.Length)
+                {
+                    _hasPlainLocations = false;
                     Array.Clear(_locations, binding, _locations.Length - binding);
+                }
                 return ordinal;
             }
 

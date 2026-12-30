@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using Musoq.DataSources.Common;
@@ -170,13 +171,15 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                 request.ExecutionContext.Plan.AcceptedTake,
                 readPlan.HasResidualWork,
                 readPlan.ProjectionAccepted));
-            var sequentialChunkSize = SelectSequentialQueryChunkSize(
-                snapshot.Identity.Length,
-                strategy.RowChunkSize);
-            progress.SetRowsReadReportInterval(sequentialChunkSize);
             var maximumParallelism = ResolveParallelism(request, contract);
             if (writer is SeparatedValuesPartitionWriter<TRow> partitions)
                 maximumParallelism = Math.Min(maximumParallelism, partitions.MaximumParallelism);
+            var sequentialChunkSize = SelectSequentialQueryChunkSize(
+                snapshot.Identity.Length,
+                strategy.RowChunkSize,
+                maximumParallelism == 1 && snapshot.Identity.Length > SequentialInputBufferSize &&
+                shape.Fields.Any(static field => field.FieldType == typeof(string)));
+            progress.SetRowsReadReportInterval(sequentialChunkSize);
             if (maximumParallelism > 1)
             {
                 EnsureContractFingerprint(request, contract, cancellationToken);
@@ -420,12 +423,14 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                 rowNumberOffset,
                 skipOverride);
             var completedInput = true;
+            var plain = reader.HasPlainBuffer;
             while (true)
             {
                 SeparatedValuesUtf8Record record;
                 try
                 {
-                    if (!reader.TryRead(out record))
+                    var hasRecord = plain ? reader.TryReadPlain(out record) : reader.TryRead(out record);
+                    if (!hasRecord)
                         break;
                 }
                 catch (InvalidDataException exception) when
@@ -438,7 +443,8 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                 }
 
                 summaryBuilder?.ObserveRecord(record.StartOffset, record.EndOffset);
-                var shouldContinue = dialect.IsStrict && record.Bytes.IndexOf((byte)'"') < 0
+                var shouldContinue = plain ||
+                    dialect.IsStrict && (record.KnownUnquoted || record.Bytes.IndexOf((byte)'"') < 0)
                     ? processor.ProcessUnquoted(record, request.SeparatorByte)
                     : processor.Process(record);
                 if (shouldContinue)
@@ -490,11 +496,14 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
         return checked((int)BitOperations.RoundUpToPowerOf2(requested));
     }
 
-    internal static int SelectSequentialQueryChunkSize(long fileLength, int plannedChunkSize)
+    internal static int SelectSequentialQueryChunkSize(
+        long fileLength, int plannedChunkSize, bool projectsStrings = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(fileLength);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(plannedChunkSize);
-        return fileLength <= SequentialInputBufferSize
+        // The fixed-width estimate excludes the strings retained through every
+        // view of the same list. Publish smaller lists to release them sooner.
+        return projectsStrings || fileLength <= SequentialInputBufferSize
             ? Math.Min(plannedChunkSize, SmallSequentialQueryChunkRows)
             : plannedChunkSize;
     }

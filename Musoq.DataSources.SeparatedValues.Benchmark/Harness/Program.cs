@@ -12,6 +12,16 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
+        if (args is ["text-sequence", var root, var samples, var order])
+            return TextEventProbe.RunSequence(root, int.Parse(samples, System.Globalization.CultureInfo.InvariantCulture), order);
+
+        if (args is ["text-events", var output, var repetitions, var workload, var size])
+            return TextEventProbe.Run(output, int.Parse(repetitions, System.Globalization.CultureInfo.InvariantCulture),
+                workload, int.Parse(size, System.Globalization.CultureInfo.InvariantCulture));
+
+        if (args is ["text-events", var directory, var rounds])
+            return TextEventProbe.Run(directory, int.Parse(rounds, System.Globalization.CultureInfo.InvariantCulture));
+
         if (args is ["observations", var folder, var iterations])
             return ObservationProbe.Run(folder, int.Parse(iterations));
 
