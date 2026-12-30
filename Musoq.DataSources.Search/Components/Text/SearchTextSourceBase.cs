@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Musoq.DataSources.Common;
+using Musoq.DataSources.Search.Sources;
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
 
@@ -137,6 +138,10 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
             var completeScan = typeof(TRow) == typeof(Musoq.DataSources.Search.Entities.SearchCount);
             var earlyDelivery = !_sharedPrefix && !completeScan && acceptedWindow?.HasTake == true;
 
+            var lineLimit = earlyDelivery && acceptedRow is null && typeof(TRow) == typeof(Musoq.DataSources.Search.Entities.SearchLine)
+                ? acceptedWindow!.EarlyChunkSize
+                : null;
+
             void ProcessFile(
                 string file,
                 IChunkWriter<TRow> fileWriter,
@@ -160,7 +165,9 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                     Func<string, TextReader> readerFactory = shared is null
                         ? _readerFactory
                         : _ => shared.OpenReader(_executionContext.WarningReporter);
-                    using var scan = needle is null ? null : new Utf8LiteralScan(needle, _request.Literal, typeof(TRow), projection.RetainLineText);
+                    using var scan = needle is null ? null : new Utf8LiteralScan(
+                        needle, _request.Literal, typeof(TRow), projection.RetainLineText,
+                        _request.CaseMode == SearchCaseMode.Insensitive, lineLimit);
                     if (_classifyBinaryFiles)
                     {
                         scopeCounters.IncrementContentOpenAttempts();
@@ -192,7 +199,7 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                             return;
                         }
 
-                        if (smallInput is not null)
+                        if (smallInput is not null && scan?.Complete != true)
                         {
                             readerFactory = _ => SearchTextReader.Open(
                                 smallInput.Array,
@@ -204,6 +211,19 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                     if (smallInput is null && scan?.Complete != true)
                         scopeCounters.IncrementContentOpenAttempts();
                     accounting.RecordFileOpened();
+                    // A completed literal total has no path, context or output row.
+                    // Preserve the same file accounting and identity check before merging it.
+                    if (writer is SearchTotalWriter reduction && scan?.Complete == true)
+                    {
+                        accounting.RecordFileRead();
+                        VerifySource();
+                        fileCancellationToken.ThrowIfCancellationRequested();
+                        var (occurrences, lines) = scan.Totals;
+                        reduction.CompleteFile(occurrences, lines);
+                        accounting.RecordFileCompleted(fileBudget.ReservedBytes, occurrences, lines, occurrences > 0);
+                        return;
+                    }
+
                     var relativePath = SearchTextPath.GetRelativePath(relativeRoot, file);
                     var evidence = projection.RetainContext &&
                                    _request.Context.IsEnabled &&
@@ -284,9 +304,14 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                     if (sink.HasPublishedWindow) return;
                     VerifySource();
                     fileCancellationToken.ThrowIfCancellationRequested();
-                    sink.CompleteFile(file);
-                    fileCancellationToken.ThrowIfCancellationRequested();
-                    sink.Flush();
+                    if (writer is SearchTotalWriter totals)
+                        totals.CompleteFile(sink.OccurrencesObserved, sink.MatchingLinesObserved);
+                    else
+                    {
+                        sink.CompleteFile(fileBudget.ReservedBytes);
+                        fileCancellationToken.ThrowIfCancellationRequested();
+                        sink.Flush();
+                    }
                     accounting.RecordFileCompleted(
                         fileBudget.ReservedBytes,
                         sink.OccurrencesObserved,
@@ -325,17 +350,31 @@ internal abstract class SearchTextSourceBase<TRow> : RowSourceBase<TRow>
                     progress.RowsRead(rowsRead);
                 }
 
-                SearchFileParallelCoordinator.Run(
-                    token => EnumerateEligibleFiles(rootPath, token),
-                    writer,
-                    ProcessFile,
-                    acceptedWindow,
-                    ReportRowsRead,
-                    cancellationToken,
-                    _parallelOptions,
-                    estimateChunkBytes: SearchRowSizeEstimator.EstimateChunk,
-                    completeScan: completeScan,
-                    stopWhenSliceSatisfied: !_sharedPrefix);
+                if (writer is SearchTotalWriter && _parallelOptions.MaxInFlightFiles > _parallelOptions.WorkerCount)
+                {
+                    SearchFileParallelCoordinator.Reduce(
+                        token => EnumerateEligibleFiles(rootPath, token),
+                        (file, token) => ProcessFile(file, writer, token),
+                        _parallelOptions,
+                        cancellationToken);
+                }
+                else
+                {
+                    SearchFileParallelCoordinator.Run(
+                        token => EnumerateEligibleFiles(rootPath, token),
+                        writer,
+                        ProcessFile,
+                        acceptedWindow,
+                        ReportRowsRead,
+                        cancellationToken,
+                        _parallelOptions,
+                        estimateChunkBytes: SearchRowSizeEstimator.EstimateChunk,
+                        completeScan: completeScan,
+                        stopWhenSliceSatisfied: !_sharedPrefix);
+                }
+
+                if (writer is SearchTotalWriter totals)
+                    ReportRowsRead(totals.Count);
 
                 IEnumerable<string> EnumerateEligibleFiles(
                     string searchRoot,

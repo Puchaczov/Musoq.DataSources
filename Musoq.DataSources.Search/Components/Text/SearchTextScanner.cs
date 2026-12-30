@@ -171,7 +171,7 @@ internal abstract class SearchTextRowSink<TRow> : ISearchTextScanSink, IDisposab
 
     public abstract void CompleteLine(long lineNumber, string? lineText, long? byteOffset);
 
-    public virtual void CompleteFile(string filePath)
+    public virtual void CompleteFile(long bytesScanned)
     {
     }
 

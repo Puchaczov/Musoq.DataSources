@@ -18,6 +18,8 @@ internal static class Program
     {
         try
         {
+            if (args is ["measure-workloads", .. var parameters])
+                return SearchWorkloads.Run(parameters);
             if (args is ["measure-native-predicates", var output])
                 return NativePredicateMeasurement.Run(output);
             return args.FirstOrDefault()?.ToLowerInvariant() switch

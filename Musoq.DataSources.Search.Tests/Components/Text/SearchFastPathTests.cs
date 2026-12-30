@@ -1,7 +1,14 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using Musoq.Schema.DataSources;
+using Musoq.DataSources.Search.Components.Contracts;
+using Musoq.DataSources.Search.Components.Execution;
+using Musoq.DataSources.Search.Components.Text;
+using Musoq.DataSources.Search.Entities;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Tests.Common;
@@ -13,6 +20,34 @@ namespace Musoq.DataSources.Search.Tests.Components.Text;
 [TestClass]
 public sealed class SearchFastPathTests
 {
+    private sealed class LineWriter : IChunkWriter<SearchLine>
+    {
+        public CancellationToken CancellationToken => default;
+        public List<SearchLine> Rows { get; } = [];
+        public void Write(IReadOnlyList<SearchLine> rows) => Rows.AddRange(rows);
+    }
+
+    [TestMethod]
+    public void LineSinkKeepsOccurrencesAcrossOverlappingBatches()
+    {
+        var writer = new LineWriter();
+        using var sink = new SearchLineSink("file", true, writer, null, static _ => { },
+            new SearchResourceBudget(SearchResourceLimits.Default));
+        sink.AcceptMatches([new MatchSpan(0, 1, 1, 0), new MatchSpan(1, 1, 1, 1)]);
+        sink.CompleteLine(1, "aa", 0);
+        Assert.IsFalse(sink.HasMatchesOnLine(1));
+        sink.AcceptMatches([new MatchSpan(3, 1, 2, 0), new MatchSpan(5, 1, 3, 0)]);
+        sink.AcceptMatch(new MatchSpan(6, 1, 3, 1));
+        Assert.IsTrue(sink.HasMatchesOnLine(2));
+        sink.CompleteLine(3, "aa", 5);
+        sink.CompleteLine(2, "a", 3);
+        sink.CompleteLine(2, "a", 3);
+        sink.Flush();
+        Assert.AreEqual(3L, sink.MatchingLinesObserved);
+        Assert.AreEqual(5L, sink.OccurrencesObserved);
+        CollectionAssert.AreEqual(new long[] { 2, 2, 1 }, writer.Rows.Select(row => row.OccurrenceCount).ToArray());
+    }
+
     [TestMethod]
     public void SearchSource_ShouldResetReusableMatcherBetweenFiles()
     {

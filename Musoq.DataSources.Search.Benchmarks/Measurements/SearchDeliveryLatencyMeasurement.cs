@@ -466,7 +466,7 @@ internal static class SearchDeliveryLatencyMeasurement
         string ResultHash,
         string TerminalState);
 
-    private sealed class SearchSchemaProvider : ISchemaProvider
+    internal sealed class SearchSchemaProvider : ISchemaProvider
     {
         public ISchema GetSchema(string schema)
         {
@@ -484,7 +484,7 @@ internal static class SearchDeliveryLatencyMeasurement
         }
     }
 
-    private sealed class BenchmarkLoggerResolver : ILoggerResolver
+    internal sealed class BenchmarkLoggerResolver : ILoggerResolver
     {
         public static BenchmarkLoggerResolver Instance { get; } = new();
 

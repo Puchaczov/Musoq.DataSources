@@ -4,6 +4,7 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Unicode;
 using System.Threading;
@@ -18,13 +19,17 @@ namespace Musoq.DataSources.Search.Components.Text;
 
 // Provisional results belong to a single file. Only a fully validated file
 // can publish them. A malformed tail leaves the normal reader in charge.
-internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowType, bool retainLineText) : IDisposable
+internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowType, bool retainLineText,
+    bool ignoreCase = false, int? lineLimit = null) : IDisposable
 {
     internal static byte[]? Compile<TRow>(SearchRequest request)
     {
         if (request.Limits.MaxInFlightOutputBytes != SearchResourceLimits.Unlimited ||
             request.PatternMode != SearchPatternMode.Literal || request.EncodingMode != SearchEncodingMode.Auto ||
-            request.CaseMode != SearchCaseMode.Sensitive || request.WholeWord ||
+            request.WholeWord ||
+            (request.CaseMode != SearchCaseMode.Sensitive &&
+             (request.CaseMode != SearchCaseMode.Insensitive || typeof(TRow) != typeof(SearchCount) ||
+              !Ascii.IsValid(request.Literal))) ||
             request.HasExplicitMaxRecordBytes || request.Context.IsEnabled ||
             request.Limits.MaxMatchCount != SearchResourceLimits.Unlimited ||
             request.Literal.Contains('\n') || !IsWellFormed(request.Literal))
@@ -73,6 +78,8 @@ internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowTyp
     private long _continuedColumn;
     private long _lineOffset;
     private bool _pendingLine;
+    private int? _remainingLines = lineLimit;
+    private bool _prefixComplete;
     private int _textBytes;
     private long _occurrences;
     private long _lines;
@@ -80,6 +87,7 @@ internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowTyp
     private Stream? _replay;
     private long _dataOffset;
     internal bool Complete { get; private set; }
+    internal (long Occurrences, long Lines) Totals => (_occurrences, _lines);
     internal bool NeedsReplay => _replay is not null;
 
     public void Dispose() => Interlocked.Exchange(ref _replay, null)?.Dispose();
@@ -97,7 +105,7 @@ internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowTyp
         _lineOffset = _offset;
         _continuedColumn = 0;
         var validateOnly = false;
-        var singleStart = _many is null || _many.SingleStart.HasValue;
+        var singleStart = !ignoreCase && (_many is null || _many.SingleStart.HasValue);
         var first = _many is null ? needle[0] : _many.SingleStart.GetValueOrDefault();
         // The small-file snapshot is already immutable and owned by the
         // caller. A complete block can be inspected in place, including replay.
@@ -119,14 +127,14 @@ internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowTyp
                 token.ThrowIfCancellationRequested();
                 var inspect = valid && AsciiBlock.Width != 0 && data.Length >= 512;
                 var info = inspect
-                    ? AsciiBlock.Inspect(data, first, _positions && singleStart && !validateOnly, AsciiBlock.Width)
+                    ? AsciiBlock.Inspect(data, first, _positions && singleStart && !validateOnly && !_prefixComplete, AsciiBlock.Width)
                     : default;
                 if (!info.Plain && data.Contains((byte)0))
                     return true;
 
                 // Keep possible cross-block starts and never bisect a UTF-8 scalar.
                 var end = data.Length;
-                if (_positions && read != 0 && valid)
+                if (_positions && read != 0 && valid && !_prefixComplete)
                 {
                     end = data.LastIndexOf((byte)'\n') + 1;
                     if (data.Length - end > BlockBytes)
@@ -143,8 +151,10 @@ internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowTyp
                 }
                 else if (read != 0 && valid)
                     end = SafeEnd(data);
-                valid = valid && (info.Plain || Utf8.IsValid(data[..end]));
-                if (valid && !validateOnly)
+                // Invariant case folding agrees with ASCII only when both inputs are ASCII.
+                // Discard all provisional totals if a later block requires the Unicode matcher.
+                valid = valid && (info.Plain || (ignoreCase ? Ascii.IsValid(data) : Utf8.IsValid(data[..end])));
+                if (valid && !validateOnly && !_prefixComplete)
                     ProcessBlock(data, ref end, info, singleStart, sink, token, ref validateOnly);
 
                 if (read == 0)
@@ -219,12 +229,33 @@ internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowTyp
             end = Consume(data, end);
     }
 
+    // A single block can visit thousands of hits before tier promotion.
+    // Optimize the three inner match loops on their first invocation.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private int IndexOfIgnoreCase(ReadOnlySpan<byte> data)
+    {
+        var first = needle[0];
+        var alternate = (uint)((first | 32) - 'a') <= 'z' - 'a' ? (byte)(first ^ 32) : first;
+        var last = data.Length - needle.Length;
+        for (var start = 0; start <= last; start++)
+        {
+            var skip = data[start..(last + 1)].IndexOfAny(first, alternate);
+            if (skip < 0)
+                break;
+            start += skip;
+            if (Ascii.EqualsIgnoreCase(data.Slice(start, needle.Length), needle))
+                return start;
+        }
+        return -1;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int Consume(ReadOnlySpan<byte> data, int end)
     {
         var position = 0;
         while (position < end)
         {
-            var skip = data[position..].IndexOf(needle);
+            var skip = ignoreCase ? IndexOfIgnoreCase(data[position..]) : data[position..].IndexOf(needle);
             var hit = skip < 0 ? end : Math.Min(end, position + skip);
             if (data[position..hit].Contains((byte)'\n'))
                 _matchedLine = false;
@@ -293,6 +324,7 @@ internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowTyp
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private bool Collect(ReadOnlySpan<byte> block, ref int end, bool partial, bool ascii,
         ISearchTextScanSink? sink, CancellationToken token)
     {
@@ -324,6 +356,18 @@ internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowTyp
                 _lineOffset = _offset + lineStart;
                 column = 0;
                 prefix = prefix[(last + 1)..];
+            }
+            // Keep every occurrence on the final requested line. Once another line
+            // begins, finish classifying the file without staging any further hits.
+            if (sink is null && _remainingLines.HasValue &&
+                (_hits is null || _hits[^1].Span.LineNumber != _line))
+            {
+                if (_remainingLines == 0)
+                {
+                    _prefixComplete = true;
+                    return true;
+                }
+                _remainingLines--;
             }
             column += ascii ? prefix.Length : Encoding.UTF8.GetCharCount(prefix);
             if (sink is null && _hits?.Count == MaxProvisionalHits)
@@ -375,6 +419,8 @@ internal sealed class Utf8LiteralScan(byte[] needle, string literal, Type rowTyp
             _pendingLine = false;
             _continuedColumn = 0;
             _lineOffset = _offset + end;
+            if (sink is null && _remainingLines == 0)
+                _prefixComplete = true;
         }
         if (delivered != 0)
             SearchTestHooks.Measure("spans", delivered);

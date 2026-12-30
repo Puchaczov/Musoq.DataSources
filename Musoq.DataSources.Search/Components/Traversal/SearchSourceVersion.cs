@@ -192,7 +192,8 @@ internal readonly record struct SearchSourceObservation(
         ArgumentException.ThrowIfNullOrEmpty(path);
 
         var canonicalPath = Path.GetFullPath(path);
-        var before = SearchSourceMetadata.Read(canonicalPath);
+        var metadata = new FileInfo(canonicalPath);
+        var before = SearchSourceMetadata.Read(metadata);
         if (!before.Exists)
             throw new SearchSourceChangedException(canonicalPath);
 
@@ -224,7 +225,7 @@ internal readonly record struct SearchSourceObservation(
         try
         {
             var fileIdentity = SearchFileIdentity.TryCapture(stream.SafeFileHandle);
-            var after = SearchSourceMetadata.Read(canonicalPath);
+            var after = SearchSourceMetadata.Read(metadata);
             if (!SameMetadata(before, after))
                 throw new SearchSourceChangedException(canonicalPath);
 
@@ -269,16 +270,15 @@ internal readonly record struct SearchSourceObservation(
             if (FileIdentity is null)
                 return true;
 
-            using var stream = new FileStream(
+            using var handle = File.OpenHandle(
                 CanonicalPath,
                 FileMode.Open,
                 FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete,
-                bufferSize: 1,
                 FileOptions.SequentialScan);
             return string.Equals(
                 FileIdentity,
-                SearchFileIdentity.TryCapture(stream.SafeFileHandle),
+                SearchFileIdentity.TryCapture(handle),
                 StringComparison.Ordinal);
         }
         catch (FileNotFoundException)
@@ -326,9 +326,10 @@ internal readonly record struct SearchFileMetadata(
 
 internal static class SearchSourceMetadata
 {
-    public static SearchFileMetadata Read(string path)
+    public static SearchFileMetadata Read(string path) => Read(new FileInfo(path));
+
+    internal static SearchFileMetadata Read(FileInfo file)
     {
-        var file = new FileInfo(path);
         file.Refresh();
         return new SearchFileMetadata(
             file.Exists,

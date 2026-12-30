@@ -91,6 +91,7 @@ internal static class SearchRegexScanner
                     : new SearchRecordByteBudget(recordBudgetBytes, encodingMode);
                 var useSpans = sink is SearchCountSink or SearchFileSink ||
                     (skipCoordinates && !sink.NeedsCaptures && sink is SearchOccurrenceSink or SearchLineSink);
+                var candidate = sink is SearchCountSink ? SearchRegexCandidate.Create(regex) : default;
                 var pending = useSpans ? new ArrayBufferWriter<char>() : null;
                 var line = new StringBuilder();
                 var lineNumber = 1L;
@@ -118,7 +119,7 @@ internal static class SearchRegexScanner
 
                     if (pending is not null)
                     {
-                        if (ScanBlock(bufferArray.AsSpan(0, charsRead), pending, regex,
+                        if (ScanBlock(bufferArray.AsSpan(0, charsRead), pending, regex, candidate,
                                 wholeWord, sink, matchSpans, ref lineStart, ref lineNumber, cancellationToken))
                             return;
                         sink.CompleteBlock();
@@ -189,7 +190,7 @@ internal static class SearchRegexScanner
                     if (sink.HasPublishedWindow) return;
                 }
 
-                if (pending is { WrittenCount: > 0 })
+                if (pending is { WrittenCount: > 0 } && candidate.MayMatch(pending.WrittenSpan))
                     ScanRecord(pending.WrittenSpan, false, regex, wholeWord, sink, matchSpans, lineStart, lineNumber, cancellationToken);
 
                 if (line.Length > 0)
@@ -230,6 +231,7 @@ internal static class SearchRegexScanner
         ReadOnlySpan<char> block,
         ArrayBufferWriter<char> pending,
         Regex regex,
+        SearchRegexCandidate candidate,
         bool wholeWord,
         ISearchTextScanSink sink,
         List<MatchSpan> spans,
@@ -254,7 +256,8 @@ internal static class SearchRegexScanner
                 fragment = pending.WrittenSpan;
             }
 
-            if (ScanRecord(fragment, true, regex, wholeWord, sink, spans, lineStart, lineNumber, token))
+            if (candidate.MayMatch(fragment) &&
+                ScanRecord(fragment, true, regex, wholeWord, sink, spans, lineStart, lineNumber, token))
                 return true;
             lineStart = checked(lineStart + fragment.Length + 1);
             pending.ResetWrittenCount();

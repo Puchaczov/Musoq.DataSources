@@ -555,10 +555,78 @@ internal static class SearchFileParallelCoordinator
             progress.Add(item.TakeDrainedRows());
     }
 
+    // A verified, commutative reduction produces no row chunks. Queue only paths
+    // and reserve one in-flight slot for each worker, including a busy consumer.
+    internal static void Reduce(
+        Func<CancellationToken, IEnumerable<string>> enumerateFiles,
+        Action<string, CancellationToken> processFile,
+        SearchFileParallelOptions options,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var work = Channel.CreateBounded<string>(new BoundedChannelOptions(
+            options.MaxInFlightFiles - options.WorkerCount)
+        {
+            SingleWriter = true,
+            SingleReader = options.WorkerCount == 1
+        });
+        ExceptionDispatchInfo? firstFailure = null;
+        var workers = new Task[options.WorkerCount];
+        for (var index = 0; index < workers.Length; index++)
+            workers[index] = Task.Run(() => RunQueue(work.Reader, path =>
+            {
+                processFile(path, stop.Token);
+                return false;
+            }, null, stop, cancellationToken, ref firstFailure), CancellationToken.None);
+
+        try
+        {
+            foreach (var file in enumerateFiles(stop.Token))
+            {
+                stop.Token.ThrowIfCancellationRequested();
+                if (!work.Writer.TryWrite(file))
+                    work.Writer.WriteAsync(file, stop.Token).AsTask().GetAwaiter().GetResult();
+            }
+        }
+        catch (Exception exception)
+        {
+            RecordFailure(exception, cancellationToken, stop.Token, ref firstFailure);
+            stop.Cancel();
+        }
+        finally
+        {
+            work.Writer.TryComplete();
+            WaitForWorkers(workers);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        firstFailure?.Throw();
+    }
+
     private static void RunWorker<T>(
         ChannelReader<WorkItem<T>> reader,
         Action<string, IChunkWriter<T>, CancellationToken> processFile,
         int? windowSize,
+        CancellationTokenSource stop,
+        CancellationToken callerCancellationToken,
+        ref ExceptionDispatchInfo? firstFailure)
+    {
+        RunQueue(reader, item =>
+        {
+            var writer = new ChannelChunkWriter<T>(item, stop.Token);
+            processFile(item.FilePath, writer, stop.Token);
+            item.Complete();
+            // The item alone covers the full window, including SKIP. Earlier files
+            // are already assigned. Leave the global slice decision to the drain.
+            return windowSize.HasValue && writer.Published >= windowSize.Value;
+        }, static (item, error) => item.Complete(error), stop, callerCancellationToken, ref firstFailure);
+    }
+
+    private static void RunQueue<T>(
+        ChannelReader<T> reader,
+        Func<T, bool> process,
+        Action<T, Exception>? fail,
         CancellationTokenSource stop,
         CancellationToken callerCancellationToken,
         ref ExceptionDispatchInfo? firstFailure)
@@ -575,12 +643,8 @@ internal static class SearchFileParallelCoordinator
                     try
                     {
                         stop.Token.ThrowIfCancellationRequested();
-                        var writer = new ChannelChunkWriter<T>(item, stop.Token);
-                        processFile(item.FilePath, writer, stop.Token);
-                        item.Complete();
-                        // This item alone covers the full window, including SKIP. Earlier files
-                        // are already assigned. Leave the global slice decision to the drain.
-                        if (windowSize.HasValue && writer.Published >= windowSize.Value) return;
+                        if (process(item))
+                            return;
                     }
                     catch (Exception exception)
                     {
@@ -589,7 +653,7 @@ internal static class SearchFileParallelCoordinator
                             callerCancellationToken,
                             stop.Token,
                             ref firstFailure);
-                        item.Complete(exception);
+                        fail?.Invoke(item, exception);
                         stop.Cancel();
                         return;
                     }

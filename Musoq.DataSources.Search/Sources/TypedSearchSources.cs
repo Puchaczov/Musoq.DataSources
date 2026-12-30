@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Collections.Generic;
+using System.Threading;
 
 using Musoq.Schema.DataSources;
 using Musoq.Schema.Optimization;
@@ -14,9 +15,9 @@ using Musoq.DataSources.Search.Entities;
 namespace Musoq.DataSources.Search.Sources;
 
 /// <summary>Typed structural-input adapter for the matches source.</summary>
-public sealed class SearchMatchesTypedSource : RowSource<SearchMatch>
+public sealed class SearchMatchesTypedSource : RowSource<SearchMatch>, IExactCountSource
 {
-    private readonly RowSource<SearchMatch> _inner;
+    private readonly CountableSearchSource<SearchMatch> _inner;
 
     /// <summary>Creates the default two-argument matches source.</summary>
     public SearchMatchesTypedSource(string root, string pattern, SourceExecutionContext context)
@@ -43,27 +44,30 @@ public sealed class SearchMatchesTypedSource : RowSource<SearchMatch>
         _inner = SearchSchema.Reports.Run(() =>
         {
             SearchSchema.ValidateRoot(root);
-            return SearchSchema.Reports.Wrap(new SearchMatchesSource(
-                SearchTypedInputNormalizer.CreateSingle(
-                    root,
-                    pattern,
-                    options?.Text,
-                    options?.Records,
-                    options?.Context,
-                    options?.Scope,
-                    options?.Limits),
-                context), context.EndWorkToken);
+            var request = SearchTypedInputNormalizer.CreateSingle(
+                root,
+                pattern,
+                options?.Text,
+                options?.Records,
+                options?.Context,
+                options?.Scope,
+                options?.Limits);
+            return new CountableSearchSource<SearchMatch>(
+                new SearchMatchesSource(request, context), request, context, SearchTotal.Occurrences);
         }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
     public override IEnumerable<IReadOnlyList<SearchMatch>> Chunks => _inner.Chunks;
+
+    /// <inheritdoc />
+    public bool TryGetExactCount(CancellationToken token, out long count) => _inner.TryGetExactCount(token, out count);
 }
 
 /// <summary>Typed structural-input adapter for the lines source.</summary>
-public sealed class SearchLinesTypedSource : RowSource<SearchLine>
+public sealed class SearchLinesTypedSource : RowSource<SearchLine>, IExactCountSource
 {
-    private readonly RowSource<SearchLine> _inner;
+    private readonly CountableSearchSource<SearchLine> _inner;
 
     /// <summary>Creates the default two-argument lines source.</summary>
     public SearchLinesTypedSource(string root, string pattern, SourceExecutionContext context)
@@ -90,27 +94,30 @@ public sealed class SearchLinesTypedSource : RowSource<SearchLine>
         _inner = SearchSchema.Reports.Run(() =>
         {
             SearchSchema.ValidateRoot(root);
-            return SearchSchema.Reports.Wrap(new SearchLinesSource(
-                SearchTypedInputNormalizer.CreateSingle(
-                    root,
-                    pattern,
-                    options?.Text,
-                    options?.Records,
-                    context: null,
-                    scope: options?.Scope,
-                    limits: options?.Limits),
-                context), context.EndWorkToken);
+            var request = SearchTypedInputNormalizer.CreateSingle(
+                root,
+                pattern,
+                options?.Text,
+                options?.Records,
+                context: null,
+                scope: options?.Scope,
+                limits: options?.Limits);
+            return new CountableSearchSource<SearchLine>(
+                new SearchLinesSource(request, context), request, context, SearchTotal.Lines);
         }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
     public override IEnumerable<IReadOnlyList<SearchLine>> Chunks => _inner.Chunks;
+
+    /// <inheritdoc />
+    public bool TryGetExactCount(CancellationToken token, out long count) => _inner.TryGetExactCount(token, out count);
 }
 
 /// <summary>Typed structural-input adapter for the files source.</summary>
-public sealed class SearchFilesTypedSource : RowSource<SearchFile>
+public sealed class SearchFilesTypedSource : RowSource<SearchFile>, IExactCountSource
 {
-    private readonly RowSource<SearchFile> _inner;
+    private readonly CountableSearchSource<SearchFile> _inner;
 
     /// <summary>Creates the default two-argument files source.</summary>
     public SearchFilesTypedSource(string root, string pattern, SourceExecutionContext context)
@@ -137,21 +144,24 @@ public sealed class SearchFilesTypedSource : RowSource<SearchFile>
         _inner = SearchSchema.Reports.Run(() =>
         {
             SearchSchema.ValidateRoot(root);
-            return SearchSchema.Reports.Wrap(new SearchFilesSource(
-                SearchTypedInputNormalizer.CreateSingle(
-                    root,
-                    pattern,
-                    options?.Text,
-                    options?.Records,
-                    context: null,
-                    scope: options?.Scope,
-                    limits: options?.Limits),
-                context), context.EndWorkToken);
+            var request = SearchTypedInputNormalizer.CreateSingle(
+                root,
+                pattern,
+                options?.Text,
+                options?.Records,
+                context: null,
+                scope: options?.Scope,
+                limits: options?.Limits);
+            return new CountableSearchSource<SearchFile>(
+                new SearchFilesSource(request, context), request, context, SearchTotal.Files);
         }, context.EndWorkToken);
     }
 
     /// <inheritdoc />
     public override IEnumerable<IReadOnlyList<SearchFile>> Chunks => _inner.Chunks;
+
+    /// <inheritdoc />
+    public bool TryGetExactCount(CancellationToken token, out long count) => _inner.TryGetExactCount(token, out count);
 }
 
 /// <summary>Typed structural-input adapter for the counts source.</summary>

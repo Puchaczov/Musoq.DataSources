@@ -396,6 +396,9 @@ public sealed class SearchSchema : SchemaBase
         return new SourceDescriptor
         {
             Identity = context.Identity,
+            ExecutionPermissions = name.ToLowerInvariant() is "lines" or "matches" or "files"
+                ? SourceExecutionPermissions.ExactCount
+                : SourceExecutionPermissions.None,
             Columns = table.Columns,
             PredicateCapabilities = SearchPatternColumns.Get(name)?.Capabilities(table.Columns) ?? SourcePredicateCapabilities.None,
             RowType = table.Metadata.TableEntityType,

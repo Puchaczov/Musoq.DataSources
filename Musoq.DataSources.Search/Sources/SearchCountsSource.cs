@@ -38,6 +38,13 @@ internal sealed class SearchCountsSource : SearchTextSourceBase<SearchCount>
     {
     }
 
+    internal long Reduce(SearchTotal total, System.Threading.CancellationToken token)
+    {
+        var writer = new SearchTotalWriter(total, token);
+        CollectChunks(writer);
+        return writer.Count;
+    }
+
     protected override SearchTextRowSink<SearchCount> CreateSink(
         string relativePath,
         string literal,

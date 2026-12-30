@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using Musoq.Schema.DataSources;
 
@@ -194,7 +193,7 @@ internal sealed class SearchOccurrenceSink : SearchTextRowSink<SearchMatch>
         FlushReady(lineNumber);
     }
 
-    public override void CompleteFile(string filePath)
+    public override void CompleteFile(long bytesScanned)
     {
         if (!_retainContext)
             return;
@@ -302,7 +301,11 @@ internal sealed class SearchLineSink : SearchTextRowSink<SearchLine>
 {
     private readonly string _relativePath;
     private readonly bool _retainLineText;
-    private readonly Dictionary<long, long> _occurrencesByLine = [];
+    // Physical lines normally complete before the next match. Batches that
+    // span several pending lines promote the inline counter to a map.
+    private long _pendingLine;
+    private long _pendingOccurrences;
+    private Dictionary<long, long>? _occurrencesByLine;
     private long _occurrencesObserved;
     private long _matchingLinesObserved;
 
@@ -358,21 +361,44 @@ internal sealed class SearchLineSink : SearchTextRowSink<SearchLine>
     private void AcceptMatchCore(MatchSpan span)
     {
         _occurrencesObserved = checked(_occurrencesObserved + 1);
-        if (!_occurrencesByLine.ContainsKey(span.LineNumber))
-            _matchingLinesObserved = checked(_matchingLinesObserved + 1);
+        if (_occurrencesByLine is null)
+        {
+            if (_pendingOccurrences == 0)
+            {
+                _pendingLine = span.LineNumber;
+                _matchingLinesObserved = checked(_matchingLinesObserved + 1);
+            }
+            if (_pendingLine == span.LineNumber)
+            {
+                _pendingOccurrences = checked(_pendingOccurrences + 1);
+                return;
+            }
 
-        _occurrencesByLine.TryGetValue(span.LineNumber, out var occurrenceCount);
+            _occurrencesByLine = new() { [_pendingLine] = _pendingOccurrences };
+        }
+
+        if (!_occurrencesByLine.TryGetValue(span.LineNumber, out var occurrenceCount))
+            _matchingLinesObserved = checked(_matchingLinesObserved + 1);
         _occurrencesByLine[span.LineNumber] = checked(occurrenceCount + 1);
     }
 
     public override bool HasMatchesOnLine(long lineNumber)
     {
-        return _occurrencesByLine.ContainsKey(lineNumber);
+        return _occurrencesByLine?.ContainsKey(lineNumber) ??
+               (_pendingOccurrences != 0 && _pendingLine == lineNumber);
     }
 
     public override void CompleteLine(long lineNumber, string? lineText, long? byteOffset)
     {
-        if (!_occurrencesByLine.Remove(lineNumber, out var occurrenceCount))
+        long occurrenceCount;
+        if (_occurrencesByLine is null)
+        {
+            if (_pendingOccurrences == 0 || _pendingLine != lineNumber)
+                return;
+            occurrenceCount = _pendingOccurrences;
+            _pendingOccurrences = 0;
+        }
+        else if (!_occurrencesByLine.Remove(lineNumber, out occurrenceCount))
             return;
 
         Emit(new SearchLine(
@@ -519,11 +545,8 @@ internal sealed class SearchCountSink : SearchTextRowSink<SearchCount>
     {
     }
 
-    public override void CompleteFile(string filePath)
+    public override void CompleteFile(long bytesScanned)
     {
-        ArgumentException.ThrowIfNullOrEmpty(filePath);
-
-        var bytesScanned = new FileInfo(filePath).Length;
         _counts.AddBytes(bytesScanned);
         Emit(new SearchCount(
             _relativePath,

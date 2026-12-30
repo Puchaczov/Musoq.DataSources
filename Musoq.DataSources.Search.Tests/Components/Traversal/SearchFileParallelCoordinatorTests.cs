@@ -19,6 +19,29 @@ namespace Musoq.DataSources.Search.Tests.Components.Traversal;
 public sealed class SearchFileParallelCoordinatorTests
 {
     [TestMethod]
+    public void ReductionJoinsWorkersAndPreservesTheOriginalFailure()
+    {
+        var options = SearchFileParallelOptions.FromRuntimeSettings(
+            new Dictionary<string, string> { ["search.max_parallelism"] = "2" });
+        var files = Enumerable.Range(0, 100).Select(i => i.ToString()).ToArray();
+        var visits = new int[files.Length];
+        SearchFileParallelCoordinator.Reduce(_ => files,
+            (path, _) => Interlocked.Increment(ref visits[int.Parse(path)]), options, default);
+        Assert.IsTrue(visits.All(count => count == 1));
+
+        var failure = new IOException("scan");
+        Assert.AreSame(failure, Assert.ThrowsException<IOException>(() =>
+            SearchFileParallelCoordinator.Reduce(_ => files, (_, _) => throw failure, options, default)));
+        Assert.AreSame(failure, Assert.ThrowsException<IOException>(() =>
+            SearchFileParallelCoordinator.Reduce(_ => throw failure, (_, _) => { }, options, default)));
+
+        using var stop = new CancellationTokenSource();
+        var cancellation = Assert.ThrowsException<OperationCanceledException>(() =>
+            SearchFileParallelCoordinator.Reduce(_ => files, (_, _) => stop.Cancel(), options, stop.Token));
+        Assert.AreEqual(stop.Token, cancellation.CancellationToken);
+    }
+
+    [TestMethod]
     public void RuntimeSettings_ShouldUseDocumentedDefaultsAndRejectInvalidValues()
     {
         var defaults = SearchFileParallelOptions.FromRuntimeSettings(
