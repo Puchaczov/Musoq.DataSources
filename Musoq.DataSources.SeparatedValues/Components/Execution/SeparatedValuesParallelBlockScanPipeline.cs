@@ -194,6 +194,8 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                     }
                     finally
                     {
+                        if (ready.RetainedBlock is { } retained)
+                            partitions!.EndBlock(retained.SelectedRowCount);
                         ready.Dispose();
                         reorderSlots.Release();
                     }
@@ -249,7 +251,9 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             // Bind the output mode to the lease before dispatch. Direct blocks retain input bytes
             // for possible replay. Core budgets the partial groups separately. Once serial, reserve
             // space for the ordinary output chunks again, including their decoded strings.
-            var partition = partitions?.BeginBlock();
+            var partition = partitions is null
+                ? null
+                : await partitions.BeginBlockAsync(block.SelectedRowCount, cancellationToken).ConfigureAwait(false);
             var bytes = partition is null
                 ? materialization.EstimateRetainedOutputBytes(block.SelectedRowCount, encodedBytes)
                 : Math.Max(1L, encodedBytes);

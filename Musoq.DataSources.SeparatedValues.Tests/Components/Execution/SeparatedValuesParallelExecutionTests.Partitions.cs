@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.SeparatedValues.Components.Execution;
 using Musoq.DataSources.SeparatedValues.Sources;
@@ -17,6 +18,70 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Execution;
 
 public partial class SeparatedValuesParallelExecutionTests
 {
+    [TestMethod]
+    public async Task PartitionWindow_MergeableStatesKeepTheOriginalBlockDepth()
+    {
+        var sink = new IndexConsumer(-1);
+        using var writer = new SeparatedValuesPartitionWriter<IndexRow>(sink, 8, CancellationToken.None, false);
+        for (var index = 0; index < 8; index++)
+        {
+            var result = writer.BeginBlockAsync(long.MaxValue, CancellationToken.None);
+            Assert.IsTrue(result.IsCompletedSuccessfully);
+            Assert.IsNotNull(await result);
+        }
+        Assert.AreEqual(8, sink.Created);
+        for (var index = 0; index < 8; index++)
+            writer.EndBlock(long.MaxValue);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task PartitionWindow_WaitsBeforeCreatingMorePartialState(bool reject)
+    {
+        var sink = new IndexConsumer(reject ? 0 : -1);
+        using var writer = new SeparatedValuesPartitionWriter<IndexRow>(sink, 24, CancellationToken.None, true);
+        const int half = SeparatedValuesPartitionWriter<IndexRow>.MaximumPendingRows / 2;
+        var first = await writer.BeginBlockAsync(half, CancellationToken.None);
+        Assert.IsNotNull(first);
+        Assert.AreEqual(!reject, first.TryAdd(new IndexRow(0)));
+        var second = await writer.BeginBlockAsync(half, CancellationToken.None);
+        Assert.IsNotNull(second);
+        var waiting = writer.BeginBlockAsync(1, CancellationToken.None).AsTask();
+
+        Assert.IsFalse(waiting.IsCompleted);
+        Assert.AreEqual(2, sink.Created);
+        Assert.AreEqual(!reject, writer.TryCommit(first));
+        writer.EndBlock(half);
+        var next = await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.AreEqual(!reject, next is not null);
+        Assert.AreEqual(reject ? 2 : 3, sink.Created);
+        writer.EndBlock(half);
+        if (next is not null)
+            writer.EndBlock(1);
+    }
+
+    [TestMethod]
+    public async Task PartitionWindow_CancellationReturnsPartiallyAcquiredPermits()
+    {
+        var sink = new IndexConsumer(-1);
+        using var writer = new SeparatedValuesPartitionWriter<IndexRow>(sink, 8, CancellationToken.None, true);
+        using var stop = new CancellationTokenSource();
+        _ = await writer.BeginBlockAsync(1, stop.Token);
+        var blocked = writer.BeginBlockAsync(long.MaxValue, stop.Token).AsTask();
+        Assert.IsFalse(blocked.IsCompleted);
+        stop.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => blocked);
+        writer.EndBlock(1);
+
+        var exclusive = await writer.BeginBlockAsync(long.MaxValue, CancellationToken.None)
+            .AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsNotNull(exclusive);
+        Assert.AreEqual(2, sink.Created);
+        writer.EndBlock(long.MaxValue);
+    }
+
     [TestMethod]
     [DataRow(0, -1)]
     [DataRow(10, -1)]

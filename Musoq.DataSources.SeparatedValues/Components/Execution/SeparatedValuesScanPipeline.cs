@@ -74,7 +74,11 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
         context.EndWorkToken.ThrowIfCancellationRequested();
         // Both initial consumption and replay run the same record kernel. It applies
         // accepted predicates before emitting a row, independently of physical block offsets.
-        var writer = new SeparatedValuesPartitionWriter<TRow>(consumer, maximumParallelism, token);
+        // An ordered double reduction may buffer each value. Other aggregates can merge
+        // small partial states and benefit from the full byte-based read-ahead window.
+        var mayBufferValues = shape.Fields.Any(static field =>
+            field.FieldType == typeof(double) || field.FieldType == typeof(double?));
+        using var writer = new SeparatedValuesPartitionWriter<TRow>(consumer, maximumParallelism, token, mayBufferValues);
         Execute<TRow, TMaterializer>(request, shape, writer);
         token.ThrowIfCancellationRequested();
         context.EndWorkToken.ThrowIfCancellationRequested();
