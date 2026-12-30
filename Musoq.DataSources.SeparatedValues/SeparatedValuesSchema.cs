@@ -189,7 +189,8 @@ public class SeparatedValuesSchema : SchemaBase, IQueryScopedRowSourceSchema
         where TArguments : struct, ISourceArguments
     {
         PathValidator.Validate(name, parameters);
-        var token = request?.ExecutionContext?.EndWorkToken ?? default;
+        ArgumentNullException.ThrowIfNull(request);
+        var token = request.ExecutionContext.EndWorkToken;
         return Reports.Run(() =>
         {
             var rows = GetQueryScopedRowSourceCore<TRow, TMaterializer, TArguments>(name, request, parameters);
@@ -200,7 +201,7 @@ public class SeparatedValuesSchema : SchemaBase, IQueryScopedRowSourceSchema
                 property is SeparatedValuesSourceContract contract &&
                 SeparatedValuesSourcePlanner.ProbeColumn(contract, plan.AcceptedColumns) is { } key)
                 return new SeparatedValuesProbeSource<TRow, TMaterializer>(rows, key, token);
-            return Reports.Wrap(rows, token);
+            return new SeparatedValuesPartitionSource<TRow, TMaterializer>(rows, token);
         }, token);
     }
 
@@ -290,6 +291,7 @@ public class SeparatedValuesSchema : SchemaBase, IQueryScopedRowSourceSchema
             Diagnostics = contract.Diagnostics,
             ContractDiagnostics = [],
             ComputedProjectionCapabilities = SourceComputedProjectionCapabilities.AllPortable,
+            ExecutionPermissions = SourceExecutionPermissions.OrderedPartitions,
             TransferCapabilities = SourceTransferCapabilities.QueryScopedRows |
                                     SourceTransferCapabilities.LogicalScalarReads
         };

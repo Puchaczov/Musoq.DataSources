@@ -2,6 +2,9 @@
 
 using System;
 using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using Musoq.DataSources.SeparatedValues.Components.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -127,6 +130,65 @@ public sealed class SeparatedValuesQueryRowInspectionTests
             StringAssert.Contains(scanCode, "private readonly struct QueryRow_");
             StringAssert.Contains(joinCode, "private sealed class QueryRow_");
         });
+    }
+
+    [TestMethod]
+    [DataRow("", 1)]
+    [DataRow("group by d.Area", 2)]
+    [DataRow("group by d.Area, d.Product", 3)]
+    public void PartitionConsumer_CompiledDecimalAggregatesMatchSequentialResults(string groups, int count)
+    {
+        WithCsv("Area,Product,Amount\nŁódź,Tea,10.25\nParis,Coffee,3.55\nŁódź,Tea,-1.05\nŁódź,Juice,7.40", path =>
+        {
+            var sql = "table Sales { Area: string, Product: string, Amount: decimal }; " +
+                      "couple separatedvalues.comma with table Sales as Purchases; " +
+                      "select Min(d.Amount), Avg(d.Amount), Max(d.Amount), Sum(d.Amount), Count(*) " +
+                      $"from Purchases('{QueryPath(path)}', true, 0) d {groups}";
+            StringAssert.Contains(Inspect(sql).ExecutionPlanText, "PartitionedAggregate");
+            var serial = ProfileSales(sql, "1");
+            var parallel = ProfileSales(sql, "3");
+            Assert.AreEqual(count, parallel.Length);
+            CollectionAssert.AreEqual(serial, parallel);
+        });
+    }
+
+    [TestMethod]
+    public void PartitionConsumer_MixedScaleDecimalReplaysWithoutLosingPrecision()
+    {
+        WithCsv("Area,Amount\nEast,10000000000000000000000000000\n" +
+                "East,-10000000000000000000000000000\nEast,0.1\nWest,0.2\n", path =>
+        {
+            var sql = "table Sales { Area: string, Amount: decimal }; " +
+                      "couple separatedvalues.comma with table Sales as Purchases; " +
+                      $"select d.Area, Sum(d.Amount), Avg(d.Amount), Count(*) from Purchases('{QueryPath(path)}', true, 0) d " +
+                      "group by d.Area";
+            var serial = ProfileSales(sql, "1");
+            var parallel = ProfileSales(sql, "3", SeparatedValuesDiagnostics.ReplayedBlocks);
+            CollectionAssert.AreEqual(serial, parallel);
+            Assert.AreEqual($"East|{0.1m}|{0.1m / 3m}|3", parallel[0]);
+        });
+    }
+
+    private static string[] ProfileSales(
+        string sql, string degree, string metric = SeparatedValuesDiagnostics.CommittedBlocks)
+    {
+        var result = InstanceCreator.Profile(
+            sql, $"Sales_{Guid.NewGuid():N}", new CsvSchemaProvider(), LoggerResolver,
+            new CompilationOptions(ParallelizationMode.Full, usePrimitiveTypeValidation: true,
+                maxDegreeOfParallelismOverride: 3, sourceRuntimeSettingsResolver: new ScanSettings(degree)));
+        var rows = result.Rows.Select(row =>
+            string.Join("|", Enumerable.Range(0, row.Count).Select(index => row.ReadValue(index)))).ToArray();
+        var profile = result.Profile.Sources.Single();
+        Assert.AreEqual(4L, profile.RowsRead);
+        profile.Metrics.TryGetValue(metric, out var blocks);
+        Assert.AreEqual(degree != "1", blocks > 0);
+        return rows;
+    }
+
+    private sealed class ScanSettings(string degree) : ISourceRuntimeSettingsResolver
+    {
+        public IReadOnlyDictionary<string, string> Resolve(SourceRuntimeSettingsResolutionRequest request) =>
+            new Dictionary<string, string> { ["separatedvalues.max_parallelism"] = degree };
     }
 
     private static QueryInspectionResult Inspect(string query)

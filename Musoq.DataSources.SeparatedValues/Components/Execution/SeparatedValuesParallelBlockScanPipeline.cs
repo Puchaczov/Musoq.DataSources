@@ -10,6 +10,7 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using Musoq.DataSources.Common;
 using Musoq.DataSources.SeparatedValues.Components.Contracts;
+using Musoq.DataSources.SeparatedValues.Components.Diagnostics;
 using Musoq.DataSources.SeparatedValues.Components.Parsing;
 using Musoq.DataSources.SeparatedValues.Components.Planning;
 using Musoq.Schema;
@@ -105,7 +106,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         using var reorderSlots = new SemaphoreSlim(
             Math.Clamp(workerCount * 2, 4, MaximumReorderDepth),
             Math.Clamp(workerCount * 2, 4, MaximumReorderDepth));
-        var work = Channel.CreateBounded<SeparatedValuesBlockWorkItem>(new BoundedChannelOptions(
+        var work = Channel.CreateBounded<BlockJob<TRow>>(new BoundedChannelOptions(
             Math.Clamp(workerCount, 2, MaximumReadAhead))
         {
             SingleWriter = true,
@@ -122,10 +123,12 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         var framingOptions = new SeparatedValuesFramingAnalysisOptions(
             request.SeparatorByte,
             contract.Snapshot.Columns.Length);
+        var partitions = writer as SeparatedValuesPartitionWriter<TRow>;
         var producer = ProduceAsync<TRow, TMaterialization>(
             contract,
             dialect,
             work.Writer,
+            partitions,
             workerCount,
             reorderSlots,
             useCompactAnalysis,
@@ -166,8 +169,25 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                             ExceptionDispatchInfo.Capture(ready.Exception).Throw();
                         }
 
-                        foreach (var chunk in ready.Chunks)
-                            writer.Write(chunk);
+                        if (ready.Partition is { } partition)
+                        {
+                            if (!partitions!.TryCommit(partition))
+                            {
+                                // Replay precisely this uncommitted block without reopening the file or
+                                // accounting for input a second time. No later block can commit first.
+                                using var executor = materialization.RecordProgram.CreateExecutor();
+                                using var replay = materialization.ProcessWorkItem(
+                                    request, contract, ready.RetainedBlock!, chunkSize, executor, partitions, stop.Token);
+                                request.ExecutionContext.Diagnostics.AddMetric(SeparatedValuesDiagnostics.ReplayedBlocks, 1);
+                            }
+                            else
+                                request.ExecutionContext.Diagnostics.AddMetric(SeparatedValuesDiagnostics.CommittedBlocks, 1);
+                        }
+                        else
+                        {
+                            foreach (var chunk in ready.Chunks)
+                                writer.Write(chunk);
+                        }
                         progress.RowsRead(ready.RowsRead);
                         emitted += ready.RowsEmitted;
                         nextSequence++;
@@ -199,7 +219,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             }
 
             while (work.Reader.TryRead(out var item))
-                item.Dispose();
+                item.Block.Dispose();
             foreach (var result in pending.Values)
                 result.Dispose();
             while (results.Reader.TryRead(out var result))
@@ -207,10 +227,14 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         }
     }
 
+    private readonly record struct BlockJob<TRow>(
+        SeparatedValuesBlockWorkItem Block, IRowPartition<TRow>? Partition);
+
     private async Task<SeparatedValuesStructuralSummary?> ProduceAsync<TRow, TMaterialization>(
         SeparatedValuesSourceContract contract,
         SeparatedValuesDialect dialect,
-        ChannelWriter<SeparatedValuesBlockWorkItem> writer,
+        ChannelWriter<BlockJob<TRow>> writer,
+        SeparatedValuesPartitionWriter<TRow>? partitions,
         int workerCount,
         SemaphoreSlim reorderSlots,
         bool useCompactAnalysis,
@@ -220,6 +244,20 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         CancellationToken cancellationToken)
         where TMaterialization : struct, IParallelMaterialization<TRow>
     {
+        async ValueTask QueueBlockAsync(SeparatedValuesBlockWorkItem block, long encodedBytes)
+        {
+            // Bind the output mode to the lease before dispatch. Direct blocks retain input bytes
+            // for possible replay. Core budgets the partial groups separately. Once serial, reserve
+            // space for the ordinary output chunks again, including their decoded strings.
+            var partition = partitions?.BeginBlock();
+            var bytes = partition is null
+                ? materialization.EstimateRetainedOutputBytes(block.SelectedRowCount, encodedBytes)
+                : Math.Max(1L, encodedBytes);
+            block.AttachOutputMemoryLease(
+                await _outputMemoryBudget.AcquireAsync(bytes, cancellationToken).ConfigureAwait(false));
+            await writer.WriteAsync(new BlockJob<TRow>(block, partition), cancellationToken).ConfigureAwait(false);
+        }
+
         var snapshot = contract.Snapshot;
         var pending = new Queue<Task<SeparatedValuesBlockAnalysis>>();
         var finalized = new Queue<Task<SeparatedValuesFinalizedBlock>>();
@@ -362,15 +400,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                         var tailEncodedBytes = finalizedBlock.TailRowCount == 0
                             ? 0L
                             : finalizedBlock.LastTailRecordEndOffset - finalizedBlock.FirstTailRecordOffset;
-                        var estimatedOutputBytes = materialization.EstimateRetainedOutputBytes(
-                            selectedRowCount,
-                            prefix.Length + tailEncodedBytes);
-                        workItem.AttachOutputMemoryLease(
-                            await _outputMemoryBudget.AcquireAsync(
-                                    estimatedOutputBytes,
-                                    cancellationToken)
-                                .ConfigureAwait(false));
-                        await writer.WriteAsync(workItem, cancellationToken).ConfigureAwait(false);
+                        await QueueBlockAsync(workItem, prefix.Length + tailEncodedBytes).ConfigureAwait(false);
                         workItem = null;
                         reorderSlotOwned = false;
                         workSequence++;
@@ -452,12 +482,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                     {
                         await reorderSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
                         reorderSlotOwned = true;
-                        finalItem.AttachOutputMemoryLease(
-                            await _outputMemoryBudget.AcquireAsync(
-                                    materialization.EstimateRetainedOutputBytes(1, finalRecord.Length),
-                                    cancellationToken)
-                                .ConfigureAwait(false));
-                        await writer.WriteAsync(finalItem, cancellationToken).ConfigureAwait(false);
+                        await QueueBlockAsync(finalItem, finalRecord.Length).ConfigureAwait(false);
                         reorderSlotOwned = false;
                     }
                     catch
@@ -657,7 +682,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
     private static async Task WorkerAsync<TRow, TMaterialization>(
         SeparatedValuesScanRequest request,
         SeparatedValuesSourceContract contract,
-        ChannelReader<SeparatedValuesBlockWorkItem> work,
+        ChannelReader<BlockJob<TRow>> work,
         ChannelWriter<SeparatedValuesBlockWorkResult<TRow>> results,
         int chunkSize,
         TMaterialization materialization,
@@ -667,8 +692,9 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         using var recordExecutor = materialization.RecordProgram.CreateExecutor(request.ExecutionContext.Diagnostics);
         try
         {
-            await foreach (var item in work.ReadAllAsync(stop.Token).ConfigureAwait(false))
+            await foreach (var (item, partition) in work.ReadAllAsync(stop.Token).ConfigureAwait(false))
             {
+                var retained = false;
                 try
                 {
                     using var lease = await SeparatedValuesCpuBudget.AcquireAsync(stop.Token).ConfigureAwait(false);
@@ -678,8 +704,14 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                         item,
                         chunkSize,
                         recordExecutor,
+                        partition,
                         stop.Token);
                     result.AttachOutputMemoryLease(item.DetachOutputMemoryLease());
+                    if (partition is not null)
+                    {
+                        result.Retain(item, partition);
+                        retained = true;
+                    }
                     if (!results.TryWrite(result))
                         result.Dispose();
                 }
@@ -699,7 +731,8 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                 }
                 finally
                 {
-                    item.Dispose();
+                    if (!retained)
+                        item.Dispose();
                 }
             }
         }
@@ -715,6 +748,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         int chunkSize,
         SeparatedValuesRecordKernel recordExecutor,
         TProjector projector,
+        IRowPartition<TRow>? partition,
         CancellationToken cancellationToken)
         where TProjector : struct, ISeparatedValuesRowProjector<TRow>
     {
@@ -726,12 +760,16 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             request.ExecutionContext,
             output,
             null,
-            chunkSize,
+            // A block flushes independently, so no chunk can grow beyond its selected rows.
+            (int)Math.Clamp(item.SelectedRowCount, 1L, chunkSize),
             cancellationToken,
             recordExecutor,
             projector,
             item.StartRow + item.SelectedRowOffset,
-            sliceAlreadyApplied: true);
+            sliceAlreadyApplied: true,
+            partition: partition,
+            widthValidated: item.CompactTailValidated &&
+                            item.CompactValidationError == SeparatedValuesCompactValidationError.None);
 
         var selectedEnd = checked(item.SelectedRowOffset + item.SelectedRowCount);
         var prefixRows = item.Prefix.Length > 0 ? 1L : 0L;
@@ -776,6 +814,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                     item.CompactTailIsAscii,
                     tailSkip,
                     tailTake,
+                    tailSkip == 0 && tailTake == item.RowCount - prefixRows,
                     contract.Snapshot.Identity.CanonicalPath,
                     item.StartRow + item.SelectedRowOffset + 1);
             }
@@ -857,26 +896,13 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         _ = processor.Process(record);
     }
 
-    private static void ProcessUnquotedTerminatedRecords<TRow, TProjector>(
+    private static (int Start, int End) LocateSelectedRecords(
         ReadOnlySpan<byte> bytes,
         int start,
         int end,
-        long blockOffset,
-        byte separator,
-        SeparatedValuesDialect dialect,
-        SeparatedValuesProjectedRowProcessor<TRow, TProjector> processor,
-        bool recordsAreAscii,
         long skipRecords,
-        long takeRecords,
-        string sourcePath,
-        long firstRowNumber)
-        where TProjector : struct, ISeparatedValuesRowProjector<TRow>
+        long takeRecords)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(skipRecords);
-        ArgumentOutOfRangeException.ThrowIfNegative(takeRecords);
-        if (takeRecords == 0)
-            return;
-
         var selectedStart = -1;
         var selectedEnd = -1;
         var recordStart = start;
@@ -913,6 +939,36 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                 $"{selectedRecords:N0}.");
         }
 
+        return (selectedStart, selectedEnd);
+    }
+
+    private static void ProcessUnquotedTerminatedRecords<TRow, TProjector>(
+        ReadOnlySpan<byte> bytes,
+        int start,
+        int end,
+        long blockOffset,
+        byte separator,
+        SeparatedValuesDialect dialect,
+        SeparatedValuesProjectedRowProcessor<TRow, TProjector> processor,
+        bool recordsAreAscii,
+        long skipRecords,
+        long takeRecords,
+        bool completeTail,
+        string sourcePath,
+        long firstRowNumber)
+        where TProjector : struct, ISeparatedValuesRowProjector<TRow>
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skipRecords);
+        ArgumentOutOfRangeException.ThrowIfNegative(takeRecords);
+        if (takeRecords == 0)
+            return;
+
+        // Framing has already counted nonempty records and located both block boundaries.
+        // Narrow the byte range before UTF-8 validation only when the slice cuts this tail.
+        var (selectedStart, selectedEnd) = completeTail
+            ? (start, end)
+            : LocateSelectedRecords(bytes, start, end, skipRecords, takeRecords);
+
         if (!recordsAreAscii)
         {
             try
@@ -929,7 +985,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             }
         }
 
-        recordStart = selectedStart;
+        var recordStart = selectedStart;
         while (recordStart < selectedEnd)
         {
             var relativeNewline = bytes[recordStart..selectedEnd].IndexOf((byte)'\n');
@@ -1026,6 +1082,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             SeparatedValuesBlockWorkItem item,
             int chunkSize,
             SeparatedValuesRecordKernel recordExecutor,
+            IRowPartition<TRow>? partition,
             CancellationToken cancellationToken);
     }
 
@@ -1056,6 +1113,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             SeparatedValuesBlockWorkItem item,
             int chunkSize,
             SeparatedValuesRecordKernel recordExecutor,
+            IRowPartition<TRow>? partition,
             CancellationToken cancellationToken)
         {
             return ProcessProjectedWorkItem<
@@ -1067,6 +1125,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                 chunkSize,
                 recordExecutor,
                 recordExecutor.CreateQueryProjector<TRow, TMaterializer>(),
+                partition,
                 cancellationToken);
         }
     }
@@ -1274,6 +1333,16 @@ internal sealed class SeparatedValuesBlockWorkResult<TRow> : IDisposable
 
     public Exception? Exception { get; }
 
+    public SeparatedValuesBlockWorkItem? RetainedBlock { get; private set; }
+
+    public IRowPartition<TRow>? Partition { get; private set; }
+
+    public void Retain(SeparatedValuesBlockWorkItem block, IRowPartition<TRow> partition)
+    {
+        RetainedBlock = block;
+        Partition = partition;
+    }
+
     public void AttachOutputMemoryLease(ISeparatedValuesOutputMemoryLease? lease)
     {
         if (lease is null)
@@ -1287,6 +1356,9 @@ internal sealed class SeparatedValuesBlockWorkResult<TRow> : IDisposable
 
     public void Dispose()
     {
+        RetainedBlock?.Dispose();
+        RetainedBlock = null;
+        Partition = null;
         Interlocked.Exchange(ref _outputMemoryLease, null)?.Dispose();
     }
 

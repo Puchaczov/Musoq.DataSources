@@ -1,7 +1,7 @@
 # Musoq.DataSources.SeparatedValues
 
 The SeparatedValues plugin streams UTF-8 delimited files through a bounded,
-byte-native pipeline. Use SeparatedValues 12.0.0-alpha.2 with Core 18.0.0-alpha.2.
+byte-native pipeline. Use SeparatedValues 12.0.0-alpha.3 with Core 18.0.0-alpha.4.
 For Core 17.2.0 keep SeparatedValues 11.0.14. Follow the
 [host migration guide](../MIGRATION.md) when changing major versions.
 
@@ -191,6 +191,19 @@ the process-wide CPU permit pool and keeps I/O depth independent from worker
 count. Set `separatedvalues.max_parallelism=1` for rotational, network,
 heavily contended, or otherwise latency-sensitive storage. A positive value
 caps workers, while a missing value or `0` selects automatically.
+
+With full query parallelism, eligible global aggregates and single or multi-column
+`GROUP BY` queries can accumulate typed rows directly on scan workers. Use stable
+source columns and supported counts, minimums, maximums, decimal sums or averages.
+Check the source profile for `SeparatedValues.CommittedAggregateBlocks`. Source
+slices, filter offers and computed projections keep the ordinary chunk path.
+
+If a partial sum could change decimal rounding or overflow, or if partial groups
+exhaust the query budget, the coordinator replays the pending block from its
+retained bytes and continues in input order. Check
+`SeparatedValues.ReplayedAggregateBlocks` for this fallback. The scan does
+not reopen the file. The final groups still require memory proportional to
+the number and size of distinct keys.
 
 The strict quote-free path recognizes LF and CRLF records for every supported
 ASCII delimiter. Blocks containing quotes, escaped quotes, multiline fields,

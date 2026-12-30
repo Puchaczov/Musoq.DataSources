@@ -405,6 +405,28 @@ public class SeparatedValuesParallelBlockPipelineTests
     }
 
     [TestMethod]
+    public void EmptyProjectionBoundsChunkCapacityByRowsAvailableInEachBlock()
+    {
+        WithCsv("A,B\n" + string.Concat(Enumerable.Repeat("x,y\n", 127)) + "last,row", path =>
+        {
+            var scan = new SeparatedValuesScanPipeline(
+                new SeparatedValuesParallelBlockScanPipeline(blockSize: 64),
+                forceParallel: true);
+            var chunks = ReadZeroColumnChunks(path, DeclaredZeroColumnPlan(path), scan).ToArray();
+
+            Assert.AreEqual(128, chunks.Sum(chunk => chunk.Count));
+            Assert.IsTrue(chunks.Length > 1);
+            foreach (var chunk in chunks)
+            {
+                var buffer = chunk is RowChunk<TestRow0> slice ? slice.Source : chunk;
+                Assert.IsInstanceOfType<List<TestRow0>>(buffer);
+                var rows = (List<TestRow0>)buffer;
+                Assert.AreEqual(rows.Count, rows.Capacity);
+            }
+        });
+    }
+
+    [TestMethod]
     public void DeclaredZeroColumnKernel_RejectsMalformedConsumedRecords()
     {
         string[] malformed =
@@ -631,6 +653,12 @@ public class SeparatedValuesParallelBlockPipelineTests
     private static long ReadZeroColumnCount(
         string path,
         SourceExecutionPlan plan,
+        ISeparatedValuesQueryScanPipeline pipeline) =>
+        ReadZeroColumnChunks(path, plan, pipeline).Sum(chunk => (long)chunk.Count);
+
+    private static IEnumerable<IReadOnlyList<TestRow0>> ReadZeroColumnChunks(
+        string path,
+        SourceExecutionPlan plan,
         ISeparatedValuesQueryScanPipeline pipeline)
     {
         var context = RuntimeV2TestContexts.CreateExecutionContext(
@@ -641,7 +669,7 @@ public class SeparatedValuesParallelBlockPipelineTests
             },
             executionPlan: plan);
         var source = SeparatedValuesNativeTestSource.Create(path, ",", true, 0, context, pipeline);
-        return source.Chunks.Sum(chunk => (long)chunk.Count);
+        return source.Chunks;
     }
 
     private static TestRow2<long?, string>[] ReadRows(

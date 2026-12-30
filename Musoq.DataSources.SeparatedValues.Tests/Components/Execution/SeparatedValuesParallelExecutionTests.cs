@@ -23,7 +23,7 @@ using Musoq.DataSources.SeparatedValues.Tests.Infrastructure;
 namespace Musoq.DataSources.SeparatedValues.Tests.Components.Execution;
 
 [TestClass]
-public class SeparatedValuesParallelExecutionTests
+public partial class SeparatedValuesParallelExecutionTests
 {
     [TestMethod]
     public void FileRowsSource_WhenParallelismIsForced_MatchesSequentialRowsAndOrder()

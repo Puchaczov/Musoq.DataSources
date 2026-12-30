@@ -8,10 +8,13 @@ namespace Musoq.DataSources.Structured;
 
 internal sealed class StructuredStringPool
 {
-    public const int MaximumValuesPerColumn = 4096;
+    private const int InitialCapacity = 8192;
+    public const int MaximumValuesPerColumn = 16384;
     public const long MaximumRetainedBytes = 8L * 1024 * 1024;
 
+    private static readonly ColumnPool Saturated = new(0);
     private readonly ColumnPool?[] _columns;
+    private int _saturatedColumns;
     private readonly object _sync = new();
     private int _disabled;
     private int _retainedValueCount;
@@ -56,16 +59,29 @@ internal sealed class StructuredStringPool
         => GetOrAddUtf8(sourceOrdinal, utf8, null);
 
     internal string GetOrAddUtf8(int sourceOrdinal, ReadOnlySpan<byte> utf8, string? decodedValue)
+        => GetOrAddUtf8(sourceOrdinal, utf8, decodedValue, out _);
+
+    // A hint is local to the current table. Rehashing can change it, but the canonical
+    // string remains the same and callers verify identity before using a hint.
+    internal string GetOrAddUtf8(
+        int sourceOrdinal,
+        ReadOnlySpan<byte> utf8,
+        string? decodedValue,
+        out int slot)
     {
+        slot = -1;
         ArgumentOutOfRangeException.ThrowIfNegative(sourceOrdinal);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(sourceOrdinal, _columns.Length);
 
         if (IsDisabled)
             return decodedValue ?? Encoding.UTF8.GetString(utf8);
 
-        var hash = StructuredUtf8Hash.Hash(utf8);
         var existingColumn = Volatile.Read(ref _columns[sourceOrdinal]);
-        if (existingColumn?.TryGet(hash, utf8, out var existing) == true)
+        if (existingColumn == Saturated)
+            return decodedValue ?? Encoding.UTF8.GetString(utf8);
+
+        var hash = StructuredUtf8Hash.Hash(utf8);
+        if (existingColumn?.TryGet(hash, utf8, out var existing, out slot) == true)
             return existing;
 
         var decoded = decodedValue ?? Encoding.UTF8.GetString(utf8);
@@ -77,34 +93,54 @@ internal sealed class StructuredStringPool
                 return decoded;
 
             var column = _columns[sourceOrdinal];
-            if (column is null)
-            {
-                if (ColumnPool.EstimatedRetainedBytes > MaximumRetainedBytes - _retainedBytes)
-                {
-                    DisableAndDiscard();
-                    return decoded;
-                }
-
-                column = new ColumnPool();
-                Volatile.Write(ref _columns[sourceOrdinal], column);
-                _retainedBytes += ColumnPool.EstimatedRetainedBytes;
-            }
-
-            if (column.TryGet(hash, utf8, out var cached))
+            if (column == Saturated)
+                return decoded;
+            if (column is not null && column.TryGet(hash, utf8, out var cached, out slot))
                 return cached;
 
-            if (column.Count >= MaximumValuesPerColumn ||
-                retainedSize > MaximumRetainedBytes - _retainedBytes)
+            if (column?.Count == MaximumValuesPerColumn)
+            {
+                DiscardColumn(sourceOrdinal, column);
+                return decoded;
+            }
+
+            var capacity = column is null ? InitialCapacity : column.NextCapacity;
+            // Keep space for both tables until the new one can be published.
+            var tableBytes = capacity == 0 ? 0 : ColumnPool.TableBytes(capacity);
+            if (retainedSize + tableBytes > MaximumRetainedBytes - _retainedBytes)
             {
                 DisableAndDiscard();
                 return decoded;
             }
 
-            column.Add(hash, utf8.ToArray(), decoded);
+            if (column is null || capacity != 0)
+            {
+                var replacement = new ColumnPool(capacity);
+                if (column is not null)
+                {
+                    replacement.CopyFrom(column);
+                    _retainedBytes -= column.RetainedBytes;
+                }
+
+                _retainedBytes += replacement.RetainedBytes;
+                Volatile.Write(ref _columns[sourceOrdinal], replacement);
+                column = replacement;
+            }
+
+            slot = column.Add(new Entry(hash, utf8.ToArray(), decoded), retainedSize);
             _retainedBytes += retainedSize;
             _retainedValueCount++;
             return decoded;
         }
+    }
+
+    private void DiscardColumn(int ordinal, ColumnPool column)
+    {
+        _retainedValueCount -= column.Count;
+        _retainedBytes -= column.RetainedBytes;
+        Volatile.Write(ref _columns[ordinal], Saturated);
+        if (++_saturatedColumns == _columns.Length)
+            DisableAndDiscard();
     }
 
     private static long EstimateRetainedSize(int utf8Length, int characterCount)
@@ -121,18 +157,34 @@ internal sealed class StructuredStringPool
         Volatile.Write(ref _disabled, 1);
     }
 
-    private sealed class ColumnPool
+    private sealed class ColumnPool(int capacity)
     {
-        private const int Capacity = MaximumValuesPerColumn * 2;
-        private readonly Entry?[] _entries = new Entry[Capacity];
-
-        public const long EstimatedRetainedBytes = Capacity * sizeof(long) + 32L;
+        private readonly Entry?[] _entries = new Entry[capacity];
 
         public int Count { get; private set; }
 
-        public bool TryGet(ulong hash, ReadOnlySpan<byte> utf8, out string value)
+        public long RetainedBytes { get; private set; } = TableBytes(capacity);
+
+        public int NextCapacity => Count == _entries.Length / 2 ? _entries.Length * 2 : 0;
+
+        public static long TableBytes(int size) => size * sizeof(long) + 80L;
+
+        // Only the writer holding the pool lock mutates tables. Readers already in flight
+        // can finish probing the old one without seeing a partially relocated chain.
+        public void CopyFrom(ColumnPool previous)
         {
-            var slot = (int)hash & (Capacity - 1);
+            foreach (var entry in previous._entries)
+            {
+                if (entry is not null)
+                    Add(entry, 0);
+            }
+
+            RetainedBytes += previous.RetainedBytes - TableBytes(previous._entries.Length);
+        }
+
+        public bool TryGet(ulong hash, ReadOnlySpan<byte> utf8, out string value, out int slot)
+        {
+            slot = (int)hash & (_entries.Length - 1);
             while (true)
             {
                 var entry = Volatile.Read(ref _entries[slot]);
@@ -144,21 +196,24 @@ internal sealed class StructuredStringPool
                     return true;
                 }
 
-                slot = (slot + 1) & (Capacity - 1);
+                slot = (slot + 1) & (_entries.Length - 1);
             }
 
+            slot = -1;
             value = null!;
             return false;
         }
 
-        public void Add(ulong hash, byte[] utf8, string value)
+        public int Add(Entry entry, long retainedSize)
         {
-            var slot = (int)hash & (Capacity - 1);
+            var slot = (int)entry.Hash & (_entries.Length - 1);
             while (Volatile.Read(ref _entries[slot]) is not null)
-                slot = (slot + 1) & (Capacity - 1);
+                slot = (slot + 1) & (_entries.Length - 1);
 
-            Volatile.Write(ref _entries[slot], new Entry(hash, utf8, value));
+            Volatile.Write(ref _entries[slot], entry);
+            RetainedBytes += retainedSize;
             Count++;
+            return slot;
         }
     }
 

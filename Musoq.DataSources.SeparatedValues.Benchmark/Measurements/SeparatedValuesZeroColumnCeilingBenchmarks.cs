@@ -7,14 +7,13 @@ using Musoq.DataSources.SeparatedValues.Benchmark.Harness;
 namespace Musoq.DataSources.SeparatedValues.Benchmark.Measurements;
 
 [MemoryDiagnoser]
-[ShortRunJob]
 public class SeparatedValuesZeroColumnCeilingBenchmarks
 {
     private readonly byte[] _fileBuffer = new byte[1024 * 1024];
     private SourceExecutionContext _context = null!;
     private string _path = null!;
 
-    [Params(2_000_000)]
+    [Params(2_000_000, 8_000_000)]
     public int RowCount { get; set; }
 
     [GlobalSetup]
@@ -37,7 +36,8 @@ public class SeparatedValuesZeroColumnCeilingBenchmarks
         _context = RuntimeV2TestContexts.CreateExecutionContext(
             allColumns: [],
             executionPlan: plan);
-        _ = ZeroColumnSourceScan();
+        if (ZeroColumnSourceScan() != RowCount)
+            throw new InvalidOperationException("The empty projection lost records.");
     }
 
     [Benchmark(Baseline = true)]

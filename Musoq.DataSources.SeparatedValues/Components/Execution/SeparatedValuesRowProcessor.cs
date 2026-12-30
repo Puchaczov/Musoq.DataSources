@@ -39,8 +39,12 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
     private readonly DataSourceProgressReporter? _progress;
     private readonly long _rowNumberOffset;
     private readonly bool _skipBeforeEvaluation;
+    private readonly bool _denseTail;
     private readonly long? _take;
     private readonly IChunkWriter<TRow> _writer;
+    private readonly IRowPartition<TRow>? _partition;
+    private readonly IStringKeyPartition<TRow>? _stringPartition;
+    private bool _rejected;
     private TProjector _projector;
     private List<TRow>? _chunk;
     private long _emittedRows;
@@ -58,7 +62,9 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         TProjector projector,
         long rowNumberOffset = 0,
         long? skipOverride = null,
-        bool sliceAlreadyApplied = false)
+        bool sliceAlreadyApplied = false,
+        IRowPartition<TRow>? partition = null,
+        bool widthValidated = false)
     {
         ArgumentNullException.ThrowIfNull(contract);
         var snapshot = contract.Snapshot;
@@ -68,6 +74,11 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         _cancellationToken = cancellationToken;
         _rowNumberOffset = rowNumberOffset;
         _projector = projector;
+        _kernel = kernel ?? throw new ArgumentNullException(nameof(kernel));
+        _partition = partition;
+        _denseTail = widthValidated && _kernel.HasDenseProjection;
+        if (partition is IStringKeyPartition<TRow> { AcceptsStringKeyHints: true } strings && _kernel.HasSingleString)
+            _stringPartition = strings;
         _skipRemaining = sliceAlreadyApplied ? 0 : skipOverride ?? executionContext.Plan.AcceptedSkip ?? 0;
         _take = sliceAlreadyApplied ? null : executionContext.Plan.AcceptedTake;
         var readPlan = SeparatedValuesReadPlan.From(executionContext.Plan);
@@ -75,7 +86,6 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
                                 executionContext.Plan.AcceptedPredicate is null &&
                                 readPlan.AcceptedPredicate is null &&
                                 !readPlan.HasResidualWork;
-        _kernel = kernel ?? throw new ArgumentNullException(nameof(kernel));
     }
 
     public long RowsRead { get; private set; }
@@ -118,7 +128,7 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         }
 
         var accepted = unquoted
-            ? _kernel.PrepareUnquoted(record, separator, rowNumber)
+            ? _kernel.PrepareUnquoted(record, separator, rowNumber, _denseTail)
             : _kernel.Prepare(record, rowNumber);
         if (!accepted)
             return true;
@@ -132,7 +142,18 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         if (_take is not null && _emittedRows >= _take.Value)
             return false;
 
-        if (!_projector.CanRepeatRow)
+        if (_partition is not null)
+        {
+            // Complete validation in source order even when this block must be replayed.
+            var row = _projector.CanRepeatRow ? _projector.RepeatedRow : _projector.Materialize(record, rowNumber);
+            if (!_rejected)
+            {
+                _rejected = _stringPartition is not null
+                    ? !_stringPartition.TryAdd(in row, _kernel.StringKeyHint)
+                    : !_partition.TryAdd(in row);
+            }
+        }
+        else if (!_projector.CanRepeatRow)
         {
             _chunk ??= new List<TRow>(_chunkSize);
             _chunk.Add(_projector.Materialize(record, rowNumber));
@@ -177,6 +198,7 @@ internal sealed class SeparatedValuesRecordProgram
     private readonly int[] _captureSourceOrdinals;
     private readonly int[] _reuseSourceOrdinals;
     private readonly int _valueFieldCount;
+    private readonly bool _projectionOnly;
     private readonly IFormatProvider _culture;
     private readonly SeparatedValuesPredicateEvaluator _predicate;
     private readonly SeparatedValuesQueryProjectionPlan _queryProjection;
@@ -194,6 +216,8 @@ internal sealed class SeparatedValuesRecordProgram
     {
         _actions = actions;
         _valueFieldCount = Array.FindLastIndex(actions, static action => action.NeedsValue) + 1;
+        _projectionOnly = !predicate.HasTerms && Array.TrueForAll(actions,
+            static action => action.ParseConversion is null && action.Probe is null);
         _captureSourceOrdinals = captureSourceOrdinals;
         _reuseSourceOrdinals = actions.Select((action, ordinal) => (action, ordinal)).Where(pair => pair.action.ReuseSlot >= 0).Select(pair => pair.ordinal).ToArray();
         _stringPool = stringPool;
@@ -258,6 +282,7 @@ internal sealed class SeparatedValuesRecordProgram
         return new SeparatedValuesRecordKernel(
             _actions,
             _valueFieldCount,
+            _projectionOnly,
             new SeparatedValuesPhysicalFieldTraversal(
                 _captureSourceOrdinals,
                 _stringPool,
@@ -287,6 +312,7 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
     private readonly SourceDiagnostics? _diagnostics;
     private readonly SeparatedValuesFieldAction[] _actions;
     private readonly int _valueFieldCount;
+    private readonly bool _projectionOnly;
     private readonly SeparatedValuesPhysicalFieldTraversal _fields;
     private readonly SeparatedValuesPredicateEvaluator _predicate;
     private readonly SeparatedValuesQueryProjectionPlan _queryProjection;
@@ -295,6 +321,7 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
     internal SeparatedValuesRecordKernel(
         SeparatedValuesFieldAction[] actions,
         int valueFieldCount,
+        bool projectionOnly,
         SeparatedValuesPhysicalFieldTraversal fields,
         SeparatedValuesQueryProjectionPlan queryProjection,
         SeparatedValuesPredicateEvaluator predicate,
@@ -303,12 +330,15 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
         _diagnostics = diagnostics;
         _actions = actions;
         _valueFieldCount = valueFieldCount;
+        _projectionOnly = projectionOnly;
         _fields = fields;
         _queryProjection = queryProjection;
         _predicate = predicate;
         _schemaValidator = schemaValidator;
     }
 
+    public bool HasSingleString => _queryProjection.HasSingleString;
+    public int StringKeyHint => _fields.StringKeyHint;
     public bool HasDecodedReuse => _fields.DecodedStrings is not null;
     public int ReuseSlots => _fields.DecodedStrings?.Slots ?? 0;
     public int RetainedDecodedStrings => _fields.DecodedStrings?.Retained ?? 0;
@@ -333,7 +363,28 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
     }
 
     public bool Prepare(SeparatedValuesUtf8Record record, long rowNumber) => PrepareRecord(record, rowNumber, false, default);
-    public bool PrepareUnquoted(SeparatedValuesUtf8Record record, byte separator, long rowNumber) => PrepareRecord(record, rowNumber, true, separator);
+
+    internal bool HasDenseProjection => _projectionOnly && _fields.CoversEveryField(_actions.Length);
+
+    public bool PrepareUnquoted(
+        SeparatedValuesUtf8Record record, byte separator, long rowNumber, bool denseTail = false)
+    {
+        if (denseTail)
+        {
+            FieldsVisited += _fields.CaptureValidatedProjection(record.Bytes, separator);
+            return true;
+        }
+
+        if (!_projectionOnly)
+            return PrepareRecord(record, rowNumber, true, separator);
+
+        var width = _fields.CaptureUnquotedProjection(record.Bytes, separator);
+        FieldsVisited += width;
+        if (width > _actions.Length)
+            _schemaValidator.ThrowWidthDrift(rowNumber);
+        return true;
+    }
+
     private bool PrepareRecord(SeparatedValuesUtf8Record record, long rowNumber, bool unquoted, byte separator)
     {
         if (!HasDecodedReuse) return unquoted ? PrepareUnquotedCore(record, separator, rowNumber) : PrepareCore(record, rowNumber);
@@ -608,6 +659,7 @@ internal sealed class SeparatedValuesPhysicalFieldTraversal
 {
     private readonly int[] _sourceOrdinals;
     private readonly SeparatedValuesFieldLocation[] _locations;
+    private bool _hasPlainLocations;
     private readonly int[] _reuseOrdinals;
     internal RecordStringCache? DecodedStrings { get; }
 
@@ -624,6 +676,9 @@ internal sealed class SeparatedValuesPhysicalFieldTraversal
         Culture = culture ?? throw new ArgumentNullException(nameof(culture));
     }
 
+    // Set only by a pooled read during the current materialization.
+    public int StringKeyHint = -1;
+
     public int BindingCount => _sourceOrdinals.Length;
 
     public StructuredStringPool StringPool { get; }
@@ -634,8 +689,95 @@ internal sealed class SeparatedValuesPhysicalFieldTraversal
 
     public void BeginRecord()
     {
+        _hasPlainLocations = false;
         Array.Clear(_locations);
         DecodedStrings?.Clear();
+    }
+
+    internal bool CoversEveryField(int width)
+    {
+        if (width <= 0 || _sourceOrdinals.Length != width)
+            return false;
+        for (var index = 0; index < width; index++)
+        {
+            if (_sourceOrdinals[index] != index)
+                return false;
+        }
+
+        return true;
+    }
+
+    // Only the compact tail has a width proof. A short record is still valid and its
+    // missing suffix must not inherit fields from the prefix or the previous record.
+    internal int CaptureValidatedProjection(ReadOnlySpan<byte> bytes, byte separator)
+    {
+        // An ordinary unquoted field has no escape flags or cached parsed value. Reuse
+        // that state across complete records, writing only the slice that changed.
+        if (!_hasPlainLocations)
+        {
+            Array.Fill(_locations, SeparatedValuesFieldLocation.Unquoted(0, 0));
+            _hasPlainLocations = true;
+        }
+
+        var start = 0;
+        var last = _locations.Length - 1;
+        for (var index = 0; index < last; index++)
+        {
+            var next = bytes[start..].IndexOf(separator);
+            if (next < 0)
+            {
+                _locations[index].Offset = start;
+                _locations[index].Length = bytes.Length - start;
+                _hasPlainLocations = false;
+                Array.Clear(_locations, index + 1, last - index);
+                return index + 1;
+            }
+
+            _locations[index].Offset = start;
+            _locations[index].Length = next;
+            start += next + 1;
+        }
+
+        _locations[last].Offset = start;
+        _locations[last].Length = bytes.Length - start;
+        return _locations.Length;
+    }
+
+    // The bindings are ordered by physical ordinal, including repeated projections.
+    // Every present slot is overwritten. Only a ragged row needs to clear the missing suffix.
+    public int CaptureUnquotedProjection(ReadOnlySpan<byte> bytes, byte separator)
+    {
+        _hasPlainLocations = false;
+        var binding = 0;
+        var ordinal = 0;
+        var start = 0;
+        while (binding < _sourceOrdinals.Length)
+        {
+            var next = bytes[start..].IndexOf(separator);
+            if (_sourceOrdinals[binding] == ordinal)
+            {
+                var length = next < 0 ? bytes.Length - start : next;
+                var location = SeparatedValuesFieldLocation.Unquoted(start, length);
+                do
+                {
+                    _locations[binding++] = location;
+                }
+                while (binding < _sourceOrdinals.Length && _sourceOrdinals[binding] == ordinal);
+            }
+
+            ordinal++;
+            if (next < 0)
+            {
+                if (binding < _locations.Length)
+                    Array.Clear(_locations, binding, _locations.Length - binding);
+                return ordinal;
+            }
+
+            start += next + 1;
+        }
+
+        // Include a final empty field and check even unprojected columns for width drift.
+        return ordinal + bytes[start..].Count(separator) + 1;
     }
 
     public void CaptureField(
@@ -667,11 +809,12 @@ internal sealed class SeparatedValuesPhysicalFieldTraversal
 
     public void RecordMaterializedRow()
     {
+        StringKeyHint = -1;
         MaterializedRowCount++;
     }
 }
 
-internal readonly record struct SeparatedValuesFieldLocation(
+internal record struct SeparatedValuesFieldLocation(
     int Offset,
     int Length,
     bool WasQuoted,
@@ -682,7 +825,10 @@ internal readonly record struct SeparatedValuesFieldLocation(
     SeparatedValuesParsedValue Parsed,
     bool Present)
 {
-    public bool IsNull => !WasQuoted && (Length == 0 || IsNullToken);
+    public readonly bool IsNull => !WasQuoted && (Length == 0 || IsNullToken);
+
+    internal static SeparatedValuesFieldLocation Unquoted(int offset, int length) =>
+        new(offset, length, false, false, SeparatedValuesEscapeMode.Double, false, (byte)'"', default, true);
 
     public static SeparatedValuesFieldLocation Capture(
         SeparatedValuesUtf8Field field,
@@ -702,14 +848,14 @@ internal readonly record struct SeparatedValuesFieldLocation(
 
     [System.Runtime.CompilerServices.MethodImpl(
         System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    public ReadOnlySpan<byte> GetEncodedValue(ReadOnlySpan<byte> recordBytes)
+    public readonly ReadOnlySpan<byte> GetEncodedValue(ReadOnlySpan<byte> recordBytes)
     {
         return recordBytes.Slice(Offset, Length);
     }
 
     [System.Runtime.CompilerServices.MethodImpl(
         System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    public SeparatedValuesUtf8Field CreateField(ReadOnlySpan<byte> recordBytes)
+    public readonly SeparatedValuesUtf8Field CreateField(ReadOnlySpan<byte> recordBytes)
     {
         return new SeparatedValuesUtf8Field(
             GetEncodedValue(recordBytes),

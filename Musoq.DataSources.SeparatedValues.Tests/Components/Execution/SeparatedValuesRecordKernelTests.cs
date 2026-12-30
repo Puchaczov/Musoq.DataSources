@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -21,6 +22,109 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Execution;
 [TestClass]
 public class SeparatedValuesRecordKernelTests
 {
+    [TestMethod]
+    public void UnquotedProjectionMatchesRecordTraversalAcrossChangingWidths()
+    {
+        int[] ordinals = [0, 2, 2, 5];
+        var pool = new StructuredStringPool(6);
+        var projected = new SeparatedValuesPhysicalFieldTraversal(ordinals, pool, CultureInfo.InvariantCulture);
+        var enumerated = new SeparatedValuesPhysicalFieldTraversal(ordinals, pool, CultureInfo.InvariantCulture);
+        const byte separator = (byte)'|';
+
+        foreach (var text in new[] { "é|b|猫|d|e|f", "a||", "||c", "a", "", "a|b|c|||f||", "||" })
+        {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            var record = new SeparatedValuesUtf8Record(bytes, separator, 0, bytes.Length);
+            enumerated.BeginRecord();
+            var width = 0;
+            var binding = 0;
+            foreach (var field in record)
+                enumerated.CaptureField(width++, field, default, ref binding);
+
+            Assert.AreEqual(width, projected.CaptureUnquotedProjection(bytes, separator), text);
+            for (var index = 0; index < ordinals.Length; index++)
+            {
+                ref readonly var expected = ref enumerated.GetLocation(index);
+                ref readonly var actual = ref projected.GetLocation(index);
+                Assert.AreEqual(expected.Present, actual.Present, text);
+                Assert.AreEqual(expected.IsNull, actual.IsNull, text);
+                Assert.AreEqual(expected.Offset, actual.Offset, text);
+                Assert.AreEqual(expected.Length, actual.Length, text);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void DenseProjectionRequiresEveryOrdinalOnceInPhysicalOrder()
+    {
+        var pool = new StructuredStringPool(3);
+        foreach (var ordinals in new int[][] { [], [0, 1], [0, 0, 2], [1, 0, 2] })
+        {
+            var fields = new SeparatedValuesPhysicalFieldTraversal(ordinals, pool, CultureInfo.InvariantCulture);
+            Assert.IsFalse(fields.CoversEveryField(3));
+        }
+    }
+
+    [TestMethod]
+    public void ValidatedProjectionClearsMissingFieldsAndRestoresEmptyAndUtf8Values()
+    {
+        var pool = new StructuredStringPool(4);
+        foreach (var width in new[] { 1, 2, 4 })
+        {
+            var ordinals = System.Linq.Enumerable.Range(0, width);
+            var expected = new SeparatedValuesPhysicalFieldTraversal([.. ordinals], pool, CultureInfo.InvariantCulture);
+            var actual = new SeparatedValuesPhysicalFieldTraversal([.. ordinals], pool, CultureInfo.InvariantCulture);
+            Assert.IsTrue(actual.CoversEveryField(width));
+            foreach (var text in new[] { "one|Łódź|three|4", "missing", "|", "a|||", "a|b|c|d" })
+            {
+                var values = text.Split('|');
+                var bytes = Encoding.UTF8.GetBytes(string.Join("|", values, 0, Math.Min(width, values.Length)));
+                Assert.AreEqual(expected.CaptureUnquotedProjection(bytes, (byte)'|'),
+                    actual.CaptureValidatedProjection(bytes, (byte)'|'));
+                for (var index = 0; index < width; index++)
+                    Assert.AreEqual(expected.GetLocation(index), actual.GetLocation(index));
+            }
+        }
+    }
+
+    [TestMethod]
+    public void DenseRecordsAfterQuotedAndRaggedRowsDoNotReuseStaleMetadata()
+    {
+        var fields = new SeparatedValuesPhysicalFieldTraversal([0, 1], new StructuredStringPool(2),
+            CultureInfo.InvariantCulture);
+        fields.CaptureValidatedProjection("first,1"u8, (byte)',');
+
+        var quoted = "\"a\"\"b\",2"u8;
+        var record = new SeparatedValuesUtf8Record(quoted, (byte)',', 0, quoted.Length);
+        fields.BeginRecord();
+        var binding = 0;
+        var index = 0;
+        foreach (var field in record)
+            fields.CaptureField(index++, field, default, ref binding);
+        Assert.IsTrue(fields.GetLocation(0).NeedsUnescaping);
+
+        fields.CaptureValidatedProjection("plain,3"u8, (byte)',');
+        Assert.AreEqual(SeparatedValuesFieldLocation.Unquoted(0, 5), fields.GetLocation(0));
+        Assert.AreEqual(SeparatedValuesFieldLocation.Unquoted(6, 1), fields.GetLocation(1));
+
+        fields.CaptureUnquotedProjection("short"u8, (byte)',');
+        Assert.IsFalse(fields.GetLocation(1).Present);
+        fields.CaptureValidatedProjection("ok,42"u8, (byte)',');
+        Assert.AreEqual(SeparatedValuesFieldLocation.Unquoted(3, 2), fields.GetLocation(1));
+    }
+
+    [TestMethod]
+    public void UnprojectedTailStillCountsEmptyFields()
+    {
+        var pool = new StructuredStringPool(5);
+        var none = new SeparatedValuesPhysicalFieldTraversal([], pool, CultureInfo.InvariantCulture);
+        var prefix = new SeparatedValuesPhysicalFieldTraversal([0], pool, CultureInfo.InvariantCulture);
+
+        Assert.AreEqual(5, none.CaptureUnquotedProjection("a,b,c,,"u8, (byte)','));
+        Assert.AreEqual(5, prefix.CaptureUnquotedProjection("a,b,c,,"u8, (byte)','));
+        Assert.AreEqual(1, none.CaptureUnquotedProjection(""u8, (byte)','));
+    }
+
     [TestMethod]
     public void StructuralFieldsPreserveProjectedOrdinalsAndDetectExcessEmptyFields()
     {

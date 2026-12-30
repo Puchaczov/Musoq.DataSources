@@ -33,6 +33,7 @@ internal sealed class SeparatedValuesQueryProjectionPlan
         SourceOrdinals = sourceOrdinals;
         _diagnostics = diagnostics;
         _slotBindings = slotBindings;
+        HasSingleString = slotBindings.Count(static binding => binding.Conversion == SeparatedValuesConversion.String) == 1;
         _enumPlans = enumPlans;
     }
 
@@ -43,6 +44,8 @@ internal sealed class SeparatedValuesQueryProjectionPlan
     public string Fingerprint { get; }
 
     public int[] SourceOrdinals { get; }
+
+    public bool HasSingleString { get; }
 
     public bool HasOutputColumns => _slotBindings.Length > 0;
 
@@ -243,11 +246,15 @@ internal readonly struct SeparatedValuesQueryRowProjector<TRow, TMaterializer>
                 {
                     string value;
                     if (_fields.TryReadDecoded(slotBinding.PhysicalSourceOrdinal, out var decoded))
-                        value = location.NeedsUnescaping ? decoded : _fields.StringPool.GetOrAddUtf8(slotBinding.PhysicalSourceOrdinal, location.GetEncodedValue(_recordBytes), decoded);
+                        value = location.NeedsUnescaping
+                            ? decoded
+                            : _fields.StringPool.GetOrAddUtf8(slotBinding.PhysicalSourceOrdinal,
+                                location.GetEncodedValue(_recordBytes), decoded, out _fields.StringKeyHint);
                     else
                         value = location.NeedsUnescaping
                             ? location.CreateField(_recordBytes).Decode()
-                            : _fields.StringPool.GetOrAddUtf8(slotBinding.PhysicalSourceOrdinal, location.GetEncodedValue(_recordBytes));
+                            : _fields.StringPool.GetOrAddUtf8(slotBinding.PhysicalSourceOrdinal,
+                                location.GetEncodedValue(_recordBytes), null, out _fields.StringKeyHint);
                     return Unsafe.As<string, T>(ref value);
                 }
 

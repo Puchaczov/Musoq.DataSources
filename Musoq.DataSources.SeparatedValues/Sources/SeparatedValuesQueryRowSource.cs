@@ -8,6 +8,7 @@ using Musoq.DataSources.Common;
 using Musoq.Schema.Optimization;
 using Musoq.DataSources.SeparatedValues.Components.Contracts;
 using Musoq.DataSources.SeparatedValues.Components.Parsing;
+using Musoq.DataSources.SeparatedValues.Components.Execution;
 using Musoq.Schema;
 using Musoq.Schema.DataSources;
 
@@ -51,16 +52,38 @@ internal sealed class SeparatedValuesQueryRowSource<TRow, TMaterializer> : RowSo
 
     public Int32ProbeFilter? Probe { get; set; }
 
+    internal bool TryConsumePartitions(
+        IOrderedPartitionConsumer<TRow> consumer, int maximumParallelism, CancellationToken token)
+    {
+        return Probe is null && _scanPipeline is SeparatedValuesScanPipeline pipeline &&
+               pipeline.TryConsumePartitions<TRow, TMaterializer>(_request, _shape, consumer, maximumParallelism, token);
+    }
+
     protected override void CollectChunks(IChunkWriter<TRow> writer)
     {
         _scanPipeline.Execute<TRow, TMaterializer>(_request with { Probe = Probe }, _shape, writer);
     }
 }
 
+internal class SeparatedValuesPartitionSource<TRow, TMaterializer>(
+    SeparatedValuesQueryRowSource<TRow, TMaterializer> rows, CancellationToken token)
+    : ProviderRowSource<TRow>(rows, SeparatedValuesSchema.Reports, token), IPartitionedRowSource<TRow>
+    where TMaterializer : struct, IQueryRowMaterializer<TRow>
+{
+    protected SeparatedValuesQueryRowSource<TRow, TMaterializer> Rows { get; } = rows;
+
+    public virtual bool TryConsumePartitions(
+        IOrderedPartitionConsumer<TRow> consumer, int maximumParallelism, CancellationToken cancellationToken)
+    {
+        return Diagnostics.Run(
+            () => Rows.TryConsumePartitions(consumer, maximumParallelism, cancellationToken), QueryToken);
+    }
+}
+
 // Core can request Chunks before the build index exists. Delay producer creation until MoveNext.
 internal sealed class SeparatedValuesProbeSource<TRow, TMaterializer>(
     SeparatedValuesQueryRowSource<TRow, TMaterializer> rows, string column, CancellationToken token)
-    : ProviderRowSource<TRow>(rows, SeparatedValuesSchema.Reports, token), IInt32ProbeFilterSource
+    : SeparatedValuesPartitionSource<TRow, TMaterializer>(rows, token), IInt32ProbeFilterSource
     where TMaterializer : struct, IQueryRowMaterializer<TRow>
 {
     private static readonly object Started = new();
@@ -71,18 +94,29 @@ internal sealed class SeparatedValuesProbeSource<TRow, TMaterializer>(
     public bool TryAccept(Int32ProbeFilter filter) =>
         filter.ColumnName == column && Interlocked.CompareExchange(ref _offer, filter, null) is null;
 
+    public override bool TryConsumePartitions(
+        IOrderedPartitionConsumer<TRow> consumer, int maximumParallelism, CancellationToken cancellationToken)
+    {
+        if (Interlocked.CompareExchange(ref _offer, Started, null) is not null)
+            return false;
+        if (base.TryConsumePartitions(consumer, maximumParallelism, cancellationToken))
+            return true;
+        Interlocked.Exchange(ref _offer, null);
+        return false;
+    }
+
     public override IEnumerable<IReadOnlyList<TRow>> Chunks
     {
         get
         {
             var offer = Interlocked.Exchange(ref _offer, Started);
             if (ReferenceEquals(offer, Started)) throw new InvalidOperationException("CSV probe sources are single use.");
-            rows.Probe = offer as Int32ProbeFilter;
+            Rows.Probe = offer as Int32ProbeFilter;
             try
             {
                 foreach (var chunk in base.Chunks) yield return chunk;
             }
-            finally { rows.Probe = null; }
+            finally { Rows.Probe = null; }
         }
     }
 }

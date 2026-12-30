@@ -37,6 +37,47 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
         _forceParallel = forceParallel;
     }
 
+    private int ResolveParallelism(SeparatedValuesScanRequest request, SeparatedValuesSourceContract contract)
+    {
+        var maximumParallelism = SeparatedValuesParallelScanOptions.Resolve(contract, request.ExecutionContext);
+        if (_forceParallel &&
+            SeparatedValuesParallelScanOptions.IsParallelShapeSupported(request.ExecutionContext))
+            maximumParallelism = Math.Max(2, maximumParallelism);
+        if (!(request.Dialect ?? contract.Dialect).IsParallelFramingCompatible)
+            maximumParallelism = 1;
+        return maximumParallelism;
+    }
+
+    internal bool TryConsumePartitions<TRow, TMaterializer>(
+        SeparatedValuesScanRequest request,
+        QueryRowShape shape,
+        IOrderedPartitionConsumer<TRow> consumer,
+        int maximumParallelism,
+        CancellationToken token)
+        where TMaterializer : struct, IQueryRowMaterializer<TRow>
+    {
+        var context = request.ExecutionContext;
+        var plan = context.Plan;
+        if (maximumParallelism <= 1 || shape.Fields.Count == 0 || request.Probe is not null ||
+            plan.AcceptedTake.HasValue || plan.AcceptedSkip.GetValueOrDefault() != 0 ||
+            plan.AcceptedPredicate is not null || _parallelPipeline is not SeparatedValuesParallelBlockScanPipeline ||
+            plan.Properties is null ||
+            !plan.Properties.TryGetValue(SeparatedValuesSourceContract.PropertyName, out var value) ||
+            value is not SeparatedValuesSourceContract contract || ResolveParallelism(request, contract) <= 1)
+            return false;
+        foreach (var field in shape.Fields)
+            if (field.ComputedProjection is not null)
+                return false;
+
+        token.ThrowIfCancellationRequested();
+        context.EndWorkToken.ThrowIfCancellationRequested();
+        var writer = new SeparatedValuesPartitionWriter<TRow>(consumer, maximumParallelism, token);
+        Execute<TRow, TMaterializer>(request, shape, writer);
+        token.ThrowIfCancellationRequested();
+        context.EndWorkToken.ThrowIfCancellationRequested();
+        return true;
+    }
+
     public void Execute<TRow, TMaterializer>(
         SeparatedValuesScanRequest request,
         QueryRowShape shape,
@@ -131,12 +172,9 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                 snapshot.Identity.Length,
                 strategy.RowChunkSize);
             progress.SetRowsReadReportInterval(sequentialChunkSize);
-            var maximumParallelism = SeparatedValuesParallelScanOptions.Resolve(contract, request.ExecutionContext);
-            if (_forceParallel &&
-                SeparatedValuesParallelScanOptions.IsParallelShapeSupported(request.ExecutionContext))
-                maximumParallelism = Math.Max(2, maximumParallelism);
-            if (!(request.Dialect ?? contract.Dialect).IsParallelFramingCompatible)
-                maximumParallelism = 1;
+            var maximumParallelism = ResolveParallelism(request, contract);
+            if (writer is SeparatedValuesPartitionWriter<TRow> partitions)
+                maximumParallelism = Math.Min(maximumParallelism, partitions.MaximumParallelism);
             if (maximumParallelism > 1)
             {
                 EnsureContractFingerprint(request, contract, cancellationToken);
