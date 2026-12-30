@@ -31,6 +31,7 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
 {
     private readonly CancellationToken _cancellationToken;
     private readonly int _chunkSize;
+    private readonly long _rowLimit;
     private readonly SeparatedValuesRecordKernel _kernel;
     private readonly DataSourceProgressReporter? _progress;
     private readonly long _rowNumberOffset;
@@ -59,12 +60,14 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         long? skipOverride = null,
         bool sliceAlreadyApplied = false,
         IRowPartition<TRow>? partition = null,
-        bool widthValidated = false)
+        bool widthValidated = false,
+        long rowLimit = long.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(contract);
         _writer = writer;
         _progress = progress;
         _chunkSize = chunkSize;
+        _rowLimit = rowLimit;
         _cancellationToken = cancellationToken;
         _rowNumberOffset = rowNumberOffset;
         _projector = projector;
@@ -173,7 +176,8 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
 
     private void AppendToChunk(in TRow row)
     {
-        _chunk ??= new List<TRow>(_chunkSize);
+        // Even with a predicate, the remaining physical rows bound the next allocation.
+        _chunk ??= new List<TRow>((int)Math.Clamp(_rowLimit - RowsRead + 1, 1L, _chunkSize));
         _chunk.Add(row);
         if (_chunk.Count == _chunkSize)
             Flush();

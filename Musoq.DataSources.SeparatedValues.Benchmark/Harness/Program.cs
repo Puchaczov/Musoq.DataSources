@@ -12,6 +12,9 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
+        if (args is ["observations", var folder, var iterations])
+            return ObservationProbe.Run(folder, int.Parse(iterations));
+
         if (args is ["partition-probe", var rows, var probeShape, var depth, var repeats])
             return PartitionScanProbe.Run(int.Parse(rows), probeShape, int.Parse(depth), int.Parse(repeats));
 

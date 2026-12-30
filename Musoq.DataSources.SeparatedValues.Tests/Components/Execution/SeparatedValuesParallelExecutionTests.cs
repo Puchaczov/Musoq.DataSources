@@ -26,6 +26,29 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Execution;
 public partial class SeparatedValuesParallelExecutionTests
 {
     [TestMethod]
+    public void ParallelProjection_DoesNotReserveUnusedRowsInFinalChunkOfEachBlock()
+    {
+        WithGeneratedCsv(100000, path =>
+        {
+            var plan = Plan(path, null, [new SourceColumnRef("Index")]);
+            var context = Context(plan, MaximumParallelism("4"));
+            var pipeline = new SeparatedValuesScanPipeline(new SeparatedValuesParallelBlockScanPipeline(
+                blockSize: 768 * 1024));
+            var source = SeparatedValuesNativeTestSource.Create<long>(path, ",", true, 0, context, pipeline);
+            var chunks = source.Chunks.ToArray();
+
+            Assert.IsTrue(chunks.Length > 3);
+            Assert.AreEqual(100000, chunks.Sum(chunk => chunk.Count));
+            foreach (var chunk in chunks)
+            {
+                var rows = chunk is RowChunk<TestRow1<long>> view ? view.Source : chunk;
+                Assert.IsInstanceOfType<List<TestRow1<long>>>(rows);
+                Assert.AreEqual(rows.Count, ((List<TestRow1<long>>)rows).Capacity);
+            }
+        });
+    }
+
+    [TestMethod]
     public void FileRowsSource_WhenParallelismIsForced_MatchesSequentialRowsAndOrder()
     {
         WithGeneratedCsv(20_000, path =>

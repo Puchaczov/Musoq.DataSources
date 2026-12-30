@@ -18,6 +18,30 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Execution;
 public partial class SeparatedValuesParallelExecutionTests
 {
     [TestMethod]
+    [DataRow(0, -1)]
+    [DataRow(10, -1)]
+    [DataRow(5, -1)]
+    [DataRow(5, 1500)]
+    [DataRow(5, 1505)]
+    [DataRow(5, 19999)]
+    public void FilteredPartitions_ApplyNonProjectedPredicateInOrderIncludingReplay(int minimum, int rejectAt)
+    {
+        WithGeneratedCsv(20000, path =>
+        {
+            var budget = new SeparatedValuesOutputMemoryBudget(128 * 1024, 1024);
+            var source = PartitionSource(path, budget, predicate: GreaterThanOrEqual("Group", minimum));
+            var sink = new IndexConsumer(rejectAt);
+            Assert.IsTrue(source.TryConsumePartitions(sink, 3, CancellationToken.None));
+
+            var expected = Enumerable.Range(0, 20000).Where(i => i % 10 >= minimum).Select(i => (long)i).ToArray();
+            CollectionAssert.AreEqual(expected, sink.Values);
+            Assert.IsTrue(sink.Committed > 1);
+            Assert.AreEqual(expected.Contains(rejectAt), sink.Replayed > 0);
+            Assert.AreEqual(0L, budget.CurrentReservedBytes);
+        });
+    }
+
+    [TestMethod]
     [DataRow(-1)]
     [DataRow(0)]
     [DataRow(1500)]
@@ -68,12 +92,15 @@ public partial class SeparatedValuesParallelExecutionTests
     }
 
     [TestMethod]
-    public void PartitionConsumer_CancellationAndCallbackFailureReleaseAllPermits()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void PartitionConsumer_CancellationAndCallbackFailureReleaseAllPermits(bool filtered)
     {
         WithGeneratedCsv(20000, path =>
         {
             var budget = new SeparatedValuesOutputMemoryBudget(128 * 1024, 1024);
-            var source = PartitionSource(path, budget);
+            var predicate = filtered ? GreaterThanOrEqual("Group", 5) : null;
+            var source = PartitionSource(path, budget, predicate: predicate);
             using var stop = new CancellationTokenSource();
             var cancel = new IndexConsumer(-1, stop.Cancel);
             Assert.Throws<OperationCanceledException>(() => source.TryConsumePartitions(cancel, 3, stop.Token));
@@ -82,16 +109,17 @@ public partial class SeparatedValuesParallelExecutionTests
             var error = new OverflowException();
             var fail = new IndexConsumer(-1, () => throw error);
             var thrown = Assert.ThrowsExactly<OverflowException>(() =>
-                PartitionSource(path, budget).TryConsumePartitions(fail, 3, CancellationToken.None));
+                PartitionSource(path, budget, predicate: predicate).TryConsumePartitions(fail, 3, CancellationToken.None));
             Assert.AreSame(error, thrown);
             Assert.AreEqual(0L, budget.CurrentReservedBytes);
         });
     }
 
     private static SeparatedValuesPartitionSource<IndexRow, IndexMaterializer> PartitionSource(
-        string path, SeparatedValuesOutputMemoryBudget budget, string degree = "4", long? take = null)
+        string path, SeparatedValuesOutputMemoryBudget budget, string degree = "4", long? take = null,
+        SourcePredicateExpression? predicate = null)
     {
-        var plan = Plan(path, null, [new SourceColumnRef("Index")], take);
+        var plan = Plan(path, predicate, [new SourceColumnRef("Index")], take);
         var context = Context(plan, MaximumParallelism(degree));
         var pipeline = new SeparatedValuesScanPipeline(new SeparatedValuesParallelBlockScanPipeline(
             blockSize: 4096, outputMemoryBudget: budget));

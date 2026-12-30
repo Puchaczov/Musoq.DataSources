@@ -760,8 +760,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             request.ExecutionContext,
             output,
             null,
-            // A block flushes independently, so no chunk can grow beyond its selected rows.
-            (int)Math.Clamp(item.SelectedRowCount, 1L, chunkSize),
+            chunkSize,
             cancellationToken,
             recordExecutor,
             projector,
@@ -769,7 +768,8 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             sliceAlreadyApplied: true,
             partition: partition,
             widthValidated: item.CompactTailValidated &&
-                            item.CompactValidationError == SeparatedValuesCompactValidationError.None);
+                            item.CompactValidationError == SeparatedValuesCompactValidationError.None,
+            rowLimit: item.SelectedRowCount);
 
         var selectedEnd = checked(item.SelectedRowOffset + item.SelectedRowCount);
         var prefixRows = item.Prefix.Length > 0 ? 1L : 0L;

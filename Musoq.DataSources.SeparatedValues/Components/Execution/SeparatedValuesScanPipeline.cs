@@ -60,7 +60,7 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
         var plan = context.Plan;
         if (maximumParallelism <= 1 || shape.Fields.Count == 0 || request.Probe is not null ||
             plan.AcceptedTake.HasValue || plan.AcceptedSkip.GetValueOrDefault() != 0 ||
-            plan.AcceptedPredicate is not null || _parallelPipeline is not SeparatedValuesParallelBlockScanPipeline ||
+            _parallelPipeline is not SeparatedValuesParallelBlockScanPipeline ||
             plan.Properties is null ||
             !plan.Properties.TryGetValue(SeparatedValuesSourceContract.PropertyName, out var value) ||
             value is not SeparatedValuesSourceContract contract || ResolveParallelism(request, contract) <= 1)
@@ -71,6 +71,8 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
 
         token.ThrowIfCancellationRequested();
         context.EndWorkToken.ThrowIfCancellationRequested();
+        // Both initial consumption and replay run the same record kernel. It applies
+        // accepted predicates before emitting a row, independently of physical block offsets.
         var writer = new SeparatedValuesPartitionWriter<TRow>(consumer, maximumParallelism, token);
         Execute<TRow, TMaterializer>(request, shape, writer);
         token.ThrowIfCancellationRequested();
