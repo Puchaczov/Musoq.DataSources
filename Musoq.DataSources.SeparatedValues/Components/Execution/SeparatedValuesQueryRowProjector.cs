@@ -178,25 +178,33 @@ internal readonly struct SeparatedValuesQueryRowProjector<TRow, TMaterializer>
         _computed = projection.Computed is { } layout ? new StructuredComputedPlan<SeparatedValuesFieldReader>(layout) : null;
     }
 
-    public bool CanRepeatRow => false;
+    internal TRow Materialize(SeparatedValuesUtf8Record record, long rowNumber) =>
+        Materialize(record.Bytes, rowNumber);
 
-    public TRow RepeatedRow => throw new InvalidOperationException(
-        "Query-scoped rows must be materialized for each accepted source row.");
-
-    public TRow Materialize(SeparatedValuesUtf8Record record, long rowNumber)
+    public TRow Materialize(ReadOnlySpan<byte> bytes, long rowNumber)
     {
         _fields.RecordMaterializedRow();
-        var reader = new SeparatedValuesFieldReader(record.Bytes, _fields, _projection, rowNumber);
-        if (_fields.DecodedStrings is null) return Materialize(ref reader);
-        try { return Materialize(ref reader); }
-        finally { _fields.DecodedStrings.Clear(); }
+        var reader = new SeparatedValuesFieldReader(bytes, _fields, _projection, rowNumber);
+        if (_fields.DecodedStrings is null && _computed is null)
+            return TMaterializer.Materialize<SeparatedValuesFieldReader>(ref reader);
+        return MaterializeWithContext(ref reader);
     }
 
-    private TRow Materialize(ref SeparatedValuesFieldReader reader)
+    // Keep exception handling and computed reader storage out of ordinary projections.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private TRow MaterializeWithContext(ref SeparatedValuesFieldReader reader)
     {
-        if (_computed is null) return TMaterializer.Materialize<SeparatedValuesFieldReader>(ref reader);
-        var computedReader = new StructuredComputedReader<SeparatedValuesFieldReader>(reader, _computed);
-        return TMaterializer.Materialize(ref computedReader);
+        try
+        {
+            if (_computed is null)
+                return TMaterializer.Materialize<SeparatedValuesFieldReader>(ref reader);
+            var computedReader = new StructuredComputedReader<SeparatedValuesFieldReader>(reader, _computed);
+            return TMaterializer.Materialize(ref computedReader);
+        }
+        finally
+        {
+            _fields.DecodedStrings?.Clear();
+        }
     }
 
     private ref struct SeparatedValuesFieldReader : IQuerySourceFieldReader
@@ -221,63 +229,77 @@ internal readonly struct SeparatedValuesQueryRowProjector<TRow, TMaterializer>
         public T Read<T>(int slot)
         {
             if ((uint)slot >= (uint)_projection.SlotCount)
-                throw CreateShapeError($"requested out-of-range slot {slot}");
+                throw InvalidSlot(slot);
 
-            ref readonly var slotBinding = ref _projection.GetSlotBinding(slot);
-            if (!SeparatedValuesTypedValueReader.IsExact<T>(
-                    slotBinding.Conversion,
-                    slotBinding.IsNullable))
-            {
-                ref readonly var diagnostic = ref _projection.GetDiagnostic(slot);
-                throw CreateShapeError(
-                    $"slot {slot} ('{diagnostic.Name}') requested '{typeof(T)}' instead of '{diagnostic.FieldType}'");
-            }
+            ref readonly var binding = ref _projection.GetSlotBinding(slot);
+            if (!SeparatedValuesTypedValueReader.IsExact<T>(binding.Conversion, binding.IsNullable))
+                throw WrongType<T>(slot);
 
-            ref readonly var location = ref _fields.GetLocation(slotBinding.CaptureIndex);
-            if (!location.Present)
-                return ReadMissing<T>(slot, slotBinding, "is missing from the physical record");
-
-            if (location.IsNull)
-                return ReadMissing<T>(slot, slotBinding, "contains a null token");
+            ref readonly var location = ref _fields.GetLocation(binding.CaptureIndex);
+            if (!location.Present || location.IsNull)
+                return ReadMissing<T>(slot, binding, location.Present
+                    ? "contains a null token"
+                    : "is missing from the physical record");
 
             try
             {
-                if (slotBinding.Conversion == SeparatedValuesConversion.String)
+                // IsExact has validated the requested CLR type. The JIT can now
+                // discard string decoding entirely for value-type readers.
+                if (typeof(T) == typeof(string))
                 {
-                    string value;
-                    if (_fields.TryReadDecoded(slotBinding.PhysicalSourceOrdinal, out var decoded))
-                        value = location.NeedsUnescaping
-                            ? decoded
-                            : _fields.StringPool.GetOrAddUtf8(slotBinding.PhysicalSourceOrdinal,
-                                location.GetEncodedValue(_recordBytes), decoded, out _fields.StringKeyHint);
-                    else
-                        value = location.NeedsUnescaping
-                            ? location.CreateField(_recordBytes).Decode()
-                            : _fields.StringPool.GetOrAddUtf8(slotBinding.PhysicalSourceOrdinal,
-                                location.GetEncodedValue(_recordBytes), null, out _fields.StringKeyHint);
+                    var value = ReadString(in location, binding.PhysicalSourceOrdinal);
                     return Unsafe.As<string, T>(ref value);
                 }
 
                 return SeparatedValuesTypedValueReader.Read<T>(
                     _recordBytes,
                     in location,
-                    slotBinding.PhysicalSourceOrdinal,
-                    _fields.Culture,
-                    _fields.StringPool);
+                    _fields.Culture);
             }
             catch (Exception exception) when (exception is FormatException or OverflowException)
             {
-                ref readonly var diagnostic = ref _projection.GetDiagnostic(slot);
-                throw SeparatedValuesFieldConversionFailure.Create(
-                    $"Separated-values row {_rowNumber:N0} column '{diagnostic.Name}' " +
-                    $"cannot be converted as {slotBinding.Conversion}.",
-                    _rowNumber,
-                    slotBinding.PhysicalSourceOrdinal,
-                    typeof(T),
-                    exception);
+                throw ConversionError<T>(slot, exception);
             }
         }
 
+        private string ReadString(in SeparatedValuesFieldLocation location, int ordinal)
+        {
+            string? decoded = null;
+            if (_fields.DecodedStrings is not null && _fields.TryReadDecoded(ordinal, out var reused))
+                decoded = reused;
+            if (location.NeedsUnescaping)
+                return decoded ?? location.CreateField(_recordBytes).Decode();
+            return _fields.StringPool.GetOrAddUtf8(
+                ordinal, location.GetEncodedValue(_recordBytes), decoded, out _fields.StringKeyHint);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private InvalidOperationException InvalidSlot(int slot) =>
+            CreateShapeError($"requested out-of-range slot {slot}");
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private InvalidOperationException WrongType<T>(int slot)
+        {
+            ref readonly var diagnostic = ref _projection.GetDiagnostic(slot);
+            return CreateShapeError(
+                $"slot {slot} ('{diagnostic.Name}') requested '{typeof(T)}' instead of '{diagnostic.FieldType}'");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private FormatException ConversionError<T>(int slot, Exception exception)
+        {
+            ref readonly var diagnostic = ref _projection.GetDiagnostic(slot);
+            ref readonly var binding = ref _projection.GetSlotBinding(slot);
+            return SeparatedValuesFieldConversionFailure.Create(
+                $"Separated-values row {_rowNumber:N0} column '{diagnostic.Name}' " +
+                $"cannot be converted as {binding.Conversion}.",
+                _rowNumber,
+                binding.PhysicalSourceOrdinal,
+                typeof(T),
+                exception);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private T ReadMissing<T>(int slot, SeparatedValuesQuerySlotBinding binding, string reason)
         {
             if (binding.IsNullable)
@@ -353,12 +375,25 @@ internal static class SeparatedValuesTypedValueReader
     public static T Read<T>(
         ReadOnlySpan<byte> recordBytes,
         in SeparatedValuesFieldLocation location,
-        int physicalSourceOrdinal,
-        IFormatProvider culture,
-        Structured.StructuredStringPool stringPool)
+        IFormatProvider culture)
     {
-        var field = location.CreateField(recordBytes);
         var parsed = location.Parsed;
+        if (typeof(T) == typeof(decimal) || typeof(T) == typeof(decimal?))
+        {
+            decimal value;
+            if (parsed.CanCompare(SeparatedValuesConversion.Decimal))
+                value = parsed.Decimal;
+            else if (!location.NeedsUnescaping && ReferenceEquals(culture, CultureInfo.InvariantCulture))
+            {
+                if (!SeparatedValuesDecimalParser.TryParse(location.GetEncodedValue(recordBytes), out value))
+                    throw new FormatException();
+            }
+            else
+                value = ParseLocalizedDecimal(location.CreateField(recordBytes), culture);
+            return CastValue<decimal, T>(value, typeof(T) == typeof(decimal?));
+        }
+
+        var field = location.CreateField(recordBytes);
 
         if (typeof(T) == typeof(bool) || typeof(T) == typeof(bool?))
         {
@@ -406,13 +441,6 @@ internal static class SeparatedValuesTypedValueReader
         {
             var value = parsed.CanCompare(SeparatedValuesConversion.UInt64) ? parsed.UInt64 : ParseUInt64(field);
             return CastValue<ulong, T>(value, typeof(T) == typeof(ulong?));
-        }
-        if (typeof(T) == typeof(decimal) || typeof(T) == typeof(decimal?))
-        {
-            var value = parsed.CanCompare(SeparatedValuesConversion.Decimal)
-                ? parsed.Decimal
-                : ParseDecimal(field, culture);
-            return CastValue<decimal, T>(value, typeof(T) == typeof(decimal?));
         }
         if (typeof(T) == typeof(float) || typeof(T) == typeof(float?))
         {
@@ -491,17 +519,9 @@ internal static class SeparatedValuesTypedValueReader
     private static ulong ParseUInt64(SeparatedValuesUtf8Field field) =>
         SeparatedValuesValueConverter.TryParse(field, out ulong value) ? value : throw new FormatException();
 
-    private static decimal ParseDecimal(SeparatedValuesUtf8Field field, IFormatProvider culture)
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static decimal ParseLocalizedDecimal(SeparatedValuesUtf8Field field, IFormatProvider culture)
     {
-        if (!field.NeedsUnescaping &&
-            culture is CultureInfo currentCulture &&
-            ReferenceEquals(currentCulture, CultureInfo.InvariantCulture))
-        {
-            return SeparatedValuesValueConverter.TryParse(field, out decimal invariantValue, culture)
-                ? invariantValue
-                : throw new FormatException();
-        }
-
         using var decoded = new SeparatedValuesDecodedCharBuffer(field);
         return decimal.TryParse(decoded.Chars, NumberStyles.Number, culture, out var value)
             ? value

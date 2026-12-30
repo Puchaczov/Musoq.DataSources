@@ -380,10 +380,23 @@ internal sealed class QuoteParitySeparatedValuesRecordBoundaryAnalyzer : ISepara
         SeparatedValuesFramingAnalysisOptions options)
     {
         var bytes = block.Span;
-        // Quoted and CRLF blocks retain the general conditional-boundary representation.
-        // Quote-free LF input can keep only counts and edge offsets, which avoids an int per row.
-        if (bytes.IndexOfAny((byte)'"', (byte)'\r') < 0)
-            return AnalyzeSimpleFraming(block, options);
+        if (options.ExpectedWidth == 2 && Avx2.IsSupported && Bmi2.IsSupported &&
+            bytes.Length >= Vector256<byte>.Count && bytes.IndexOfAny((byte)'"', (byte)'\r') < 0)
+            return AnalyzeTwoColumnFraming(block, options);
+        if (bytes.IndexOf((byte)'"') >= 0)
+            return Analyze(block);
+        if (Vector256.IsHardwareAccelerated && bytes.Length >= Vector256<byte>.Count)
+            return AnalyzeVectorFraming(block, options);
+        return AnalyzeUnquotedScalar(block, options);
+    }
+
+    private static SeparatedValuesBlockAnalysis AnalyzeUnquotedScalar(
+        SeparatedValuesByteBlock block,
+        SeparatedValuesFramingAnalysisOptions options)
+    {
+        var bytes = block.Span;
+        if (bytes.IndexOf((byte)'\r') < 0)
+            return AnalyzeSimpleFramingScalar(block, options);
 
         var newlineCount = 0;
         var firstBoundary = -1;
@@ -402,8 +415,6 @@ internal sealed class QuoteParitySeparatedValuesRecordBoundaryAnalyzer : ISepara
         for (var offset = 0; offset < bytes.Length; offset++)
         {
             var value = bytes[offset];
-            if (value == (byte)'"')
-                return Analyze(block);
             if (value != (byte)'\n')
             {
                 if (newlineCount > 0)
@@ -472,16 +483,77 @@ internal sealed class QuoteParitySeparatedValuesRecordBoundaryAnalyzer : ISepara
             validationErrorTailRow);
     }
 
-    private static SeparatedValuesBlockAnalysis AnalyzeSimpleFraming(
+    private static SeparatedValuesBlockAnalysis AnalyzeVectorFraming(
         SeparatedValuesByteBlock block,
         SeparatedValuesFramingAnalysisOptions options)
     {
-        return options.ExpectedWidth == 2 &&
-               Avx2.IsSupported &&
-               Bmi2.IsSupported &&
-               block.Length >= Vector256<byte>.Count
-            ? AnalyzeTwoColumnFraming(block, options)
-            : AnalyzeSimpleFramingScalar(block, options);
+        var bytes = block.Span;
+
+        // Scan delimiters together for any declared width. Each lane needs one
+        // scalar iteration per newline, independent of the number of fields.
+        var separator = Vector256.Create(options.Separator);
+        var newline = Vector256.Create((byte)'\n');
+        var carriageReturn = Vector256.Create((byte)'\r');
+        var highBits = Vector256<byte>.Zero;
+        var firstBoundary = -1;
+        var lastBoundary = -1;
+        var newlineCount = 0;
+        var tailRows = 0L;
+        var firstTail = 0;
+        var lastTail = 0;
+        var separators = 0;
+        ref var first = ref MemoryMarshal.GetReference(bytes);
+        var cursor = 0;
+        while (cursor < bytes.Length)
+        {
+            // The final load can overlap its predecessor. Discard its processed prefix.
+            var start = Math.Min(cursor, bytes.Length - Vector256<byte>.Count);
+            var skip = cursor - start;
+            var lane = Vector256.LoadUnsafe(ref first, (nuint)start);
+            highBits |= lane;
+            var fields = Vector256.Equals(lane, separator).ExtractMostSignificantBits() >> skip;
+            var endings = Vector256.Equals(lane, newline).ExtractMostSignificantBits() >> skip;
+
+            // Bare CR diagnostics must respect the split prefix and row order.
+            var returns = Vector256.Equals(lane, carriageReturn).ExtractMostSignificantBits() >> skip;
+            var unmatched = returns & ~(endings >> 1);
+            if (unmatched != 0 && (unmatched != 0x80000000u || start + Vector256<byte>.Count == bytes.Length
+                || bytes[start + Vector256<byte>.Count] != (byte)'\n'))
+                return AnalyzeUnquotedScalar(block, options);
+
+            while (endings != 0)
+            {
+                var boundary = cursor + BitOperations.TrailingZeroCount(endings);
+                var through = endings ^ (endings - 1);
+                if (lastBoundary < 0)
+                {
+                    // The coordinator validates the prefix together with the preceding block.
+                    firstBoundary = boundary;
+                }
+                else if (boundary > lastBoundary + 1 &&
+                         (boundary != lastBoundary + 2 || bytes[boundary - 1] != (byte)'\r'))
+                {
+                    if (separators + BitOperations.PopCount(fields & through) >= options.ExpectedWidth)
+                        return AnalyzeUnquotedScalar(block, options);
+                    if (tailRows++ == 0)
+                        firstTail = lastBoundary + 1;
+                    lastTail = boundary + 1;
+                }
+
+                lastBoundary = boundary;
+                newlineCount++;
+                fields &= ~through;
+                endings &= endings - 1;
+                separators = 0;
+            }
+
+            separators += BitOperations.PopCount(fields);
+            cursor = start + Vector256<byte>.Count;
+        }
+
+        return SeparatedValuesBlockAnalysis.CompactUnquoted(
+            block, newlineCount, firstBoundary, lastBoundary, tailRows, firstTail, lastTail,
+            highBits.ExtractMostSignificantBits() == 0, SeparatedValuesCompactValidationError.None, -1, 0);
     }
 
     private static SeparatedValuesBlockAnalysis AnalyzeTwoColumnFraming(
@@ -509,8 +581,7 @@ internal sealed class QuoteParitySeparatedValuesRecordBoundaryAnalyzer : ISepara
 
         for (var offset = 0; offset < vectorEnd; offset += vectorWidth)
         {
-            // Two-column count workloads dominate the large TABLE-contract path. Masks count
-            // separators/newlines without revisiting every byte or allocating boundary arrays.
+            // Adjacent compressed separator events are sufficient to detect excess fields here.
             var vector = Vector256.LoadUnsafe(ref first, (nuint)offset);
             var separatorMask = (uint)Avx2.MoveMask(Avx2.CompareEqual(vector, separator).AsSByte());
             var newlineMask = (uint)Avx2.MoveMask(Avx2.CompareEqual(vector, newline).AsSByte());

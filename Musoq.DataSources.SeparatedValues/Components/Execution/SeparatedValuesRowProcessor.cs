@@ -23,11 +23,7 @@ namespace Musoq.DataSources.SeparatedValues.Components.Execution;
 
 internal interface ISeparatedValuesRowProjector<TRow>
 {
-    bool CanRepeatRow { get; }
-
-    TRow RepeatedRow { get; }
-
-    TRow Materialize(SeparatedValuesUtf8Record record, long rowNumber);
+    TRow Materialize(ReadOnlySpan<byte> bytes, long rowNumber);
 }
 
 internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
@@ -49,7 +45,6 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
     private List<TRow>? _chunk;
     private long _emittedRows;
     private long _skipRemaining;
-    private int _zeroColumnRows;
 
     public SeparatedValuesProjectedRowProcessor(
         SeparatedValuesSourceContract contract,
@@ -67,7 +62,6 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         bool widthValidated = false)
     {
         ArgumentNullException.ThrowIfNull(contract);
-        var snapshot = contract.Snapshot;
         _writer = writer;
         _progress = progress;
         _chunkSize = chunkSize;
@@ -76,6 +70,7 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         _projector = projector;
         _kernel = kernel ?? throw new ArgumentNullException(nameof(kernel));
         _partition = partition;
+        CanProjectTail = sliceAlreadyApplied && progress is null && kernel.ProjectionOnly && !kernel.HasDecodedReuse;
         _denseTail = widthValidated && _kernel.HasDenseProjection;
         if (partition is IStringKeyPartition<TRow> { AcceptsStringKeyHints: true } strings && _kernel.HasSingleString)
             _stringPartition = strings;
@@ -93,6 +88,18 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
     public long RowsEmitted => _emittedRows;
 
     public bool HasWork => _take is null || _take.Value > 0;
+
+    internal bool CanProjectTail { get; }
+
+    // Framing has already selected this complete, unquoted tail. No predicate,
+    // decoded reuse or skip/take logic needs a full record descriptor here.
+    internal void ProjectTail(ReadOnlySpan<byte> bytes, byte separator)
+    {
+        _cancellationToken.ThrowIfCancellationRequested();
+        var rowNumber = _rowNumberOffset + ++RowsRead;
+        _kernel.CaptureProjection(bytes, separator, rowNumber, _denseTail);
+        Emit(bytes, rowNumber);
+    }
 
     public bool Process(SeparatedValuesUtf8Record record)
     {
@@ -142,48 +149,40 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         if (_take is not null && _emittedRows >= _take.Value)
             return false;
 
-        if (_partition is not null)
-        {
-            // Complete validation in source order even when this block must be replayed.
-            var row = _projector.CanRepeatRow ? _projector.RepeatedRow : _projector.Materialize(record, rowNumber);
-            if (!_rejected)
-            {
-                _rejected = _stringPartition is not null
-                    ? !_stringPartition.TryAdd(in row, _kernel.StringKeyHint)
-                    : !_partition.TryAdd(in row);
-            }
-        }
-        else if (!_projector.CanRepeatRow)
-        {
-            _chunk ??= new List<TRow>(_chunkSize);
-            _chunk.Add(_projector.Materialize(record, rowNumber));
-        }
-        else
-        {
-            _zeroColumnRows++;
-        }
-
-        _emittedRows++;
-
-        if (_zeroColumnRows == _chunkSize || _chunk?.Count == _chunkSize)
-            Flush();
-
+        Emit(record.Bytes, rowNumber);
         return _take is null || _emittedRows < _take.Value;
     }
 
-    public void Complete()
+    private void Emit(ReadOnlySpan<byte> bytes, long rowNumber)
     {
-        Flush();
+        // Validate every selected value, even after this block has been rejected for replay.
+        var row = _projector.Materialize(bytes, rowNumber);
+        if (_partition is null)
+        {
+            AppendToChunk(in row);
+        }
+        else if (!_rejected)
+        {
+            _rejected = _stringPartition is not null
+                ? !_stringPartition.TryAdd(in row, _kernel.StringKeyHint)
+                : !_partition.TryAdd(in row);
+        }
+
+        _emittedRows++;
     }
+
+    private void AppendToChunk(in TRow row)
+    {
+        _chunk ??= new List<TRow>(_chunkSize);
+        _chunk.Add(row);
+        if (_chunk.Count == _chunkSize)
+            Flush();
+    }
+
+    public void Complete() => Flush();
 
     private void Flush()
     {
-        if (_zeroColumnRows > 0)
-        {
-            _writer.Write(new RepeatedValueChunk<TRow>(_projector.RepeatedRow, _zeroColumnRows));
-            _zeroColumnRows = 0;
-        }
-
         if (_chunk is null || _chunk.Count == 0)
             return;
 
@@ -369,20 +368,26 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
     public bool PrepareUnquoted(
         SeparatedValuesUtf8Record record, byte separator, long rowNumber, bool denseTail = false)
     {
-        if (denseTail)
-        {
-            FieldsVisited += _fields.CaptureValidatedProjection(record.Bytes, separator);
-            return true;
-        }
-
         if (!_projectionOnly)
             return PrepareRecord(record, rowNumber, true, separator);
+        CaptureProjection(record.Bytes, separator, rowNumber, denseTail);
+        return true;
+    }
 
-        var width = _fields.CaptureUnquotedProjection(record.Bytes, separator);
+    internal bool ProjectionOnly => _projectionOnly;
+
+    internal void CaptureProjection(ReadOnlySpan<byte> bytes, byte separator, long rowNumber, bool denseTail)
+    {
+        if (denseTail)
+        {
+            FieldsVisited += _fields.CaptureValidatedProjection(bytes, separator);
+            return;
+        }
+
+        var width = _fields.CaptureUnquotedProjection(bytes, separator);
         FieldsVisited += width;
         if (width > _actions.Length)
             _schemaValidator.ThrowWidthDrift(rowNumber);
-        return true;
     }
 
     private bool PrepareRecord(SeparatedValuesUtf8Record record, long rowNumber, bool unquoted, byte separator)

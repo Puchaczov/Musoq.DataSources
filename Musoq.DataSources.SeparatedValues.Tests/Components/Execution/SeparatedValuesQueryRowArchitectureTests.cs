@@ -8,7 +8,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Musoq.DataSources.Structured;
 using Musoq.Schema;
 using Musoq.DataSources.SeparatedValues.Components.Execution;
 using Musoq.DataSources.SeparatedValues.Components.Parsing;
@@ -223,19 +222,36 @@ public sealed class SeparatedValuesQueryRowArchitectureTests
     }
 
     [TestMethod]
+    public void TypedDecimalRead_RespectsFieldOffsetsCultureAndScale()
+    {
+        var location = SeparatedValuesFieldLocation.Unquoted(2, 7);
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        var localized = (System.Globalization.NumberFormatInfo)invariant.NumberFormat.Clone();
+        localized.NumberDecimalSeparator = ",";
+        localized.NumberGroupSeparator = ".";
+
+        var direct = SeparatedValuesTypedValueReader.Read<decimal?>("x|-12.340|y"u8, in location, invariant);
+        var decoded = SeparatedValuesTypedValueReader.Read<decimal>("x|-12,340|y"u8, in location, localized);
+
+        Assert.AreEqual(-12.340m, direct);
+        Assert.AreEqual(3, direct.GetValueOrDefault().Scale);
+        Assert.AreEqual(direct.GetValueOrDefault(), decoded);
+        Assert.AreEqual(3, decoded.Scale);
+    }
+
+    [TestMethod]
     [DoNotParallelize]
     public void TypedNumericRead_AfterWarmup_AllocatesNothingPerField()
     {
         foreach (var fieldCount in new[] { 2, 8, 32, 64 })
         {
-            var pool = new StructuredStringPool(fieldCount);
-            _ = ReadNullableIntegers(fieldCount, 32, pool);
+            _ = ReadNullableIntegers(fieldCount, 32);
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
 
             var before = GC.GetAllocatedBytesForCurrentThread();
-            var checksum = ReadNullableIntegers(fieldCount, 2048, pool);
+            var checksum = ReadNullableIntegers(fieldCount, 2048);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
             Assert.AreEqual(0L, allocated, $"{fieldCount} fields allocated on the typed numeric loop.");
@@ -244,7 +260,7 @@ public sealed class SeparatedValuesQueryRowArchitectureTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static long ReadNullableIntegers(int fieldCount, int rows, StructuredStringPool pool)
+    private static long ReadNullableIntegers(int fieldCount, int rows)
     {
         var checksum = 0L;
         for (var row = 0; row < rows; row++)
@@ -265,9 +281,7 @@ public sealed class SeparatedValuesQueryRowArchitectureTests
                 checksum += SeparatedValuesTypedValueReader.Read<int?>(
                     recordBytes,
                     in location,
-                    column,
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    pool).GetValueOrDefault();
+                    System.Globalization.CultureInfo.InvariantCulture).GetValueOrDefault();
             }
         }
 

@@ -65,3 +65,17 @@ Use `--filter '*ZeroColumnCeiling*' --job short --inProcess` for a file-read con
 both sides of the parallel scan threshold. Compare allocated bytes per scan alongside
 elapsed time. Check that the generated file crosses the threshold before interpreting a
 difference as parallel execution.
+
+## Comparing partition scans
+
+Run the Release benchmark with `dotnet run -c Release --project Musoq.DataSources.SeparatedValues.Benchmark -- partition-probe 1000000 wide 4 8`.
+The arguments select row count, shape (repeated, distinct, wide or quoted), I/O depth and repetitions.
+Each process creates its own input and checks the row count and typed checksum during setup.
+The timed passes use a counting consumer. Scan skips field reads while typed delivery reads every selected slot.
+Seconds, process CPU seconds, allocated bytes and committed blocks are totals across repetitions.
+Empty seconds count gaps between the last outstanding commit and the next partition creation.
+They exclude startup and final drain and do not measure individual worker waits.
+
+Use the same inputs and processor budget on each revision, reverse process order on a second pass,
+and compare elapsed and CPU time separately. Run the SeparatedValuesPartitionBenchmarks class
+through BenchmarkDotNet for allocation and timing distributions.

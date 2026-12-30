@@ -123,7 +123,7 @@ public class StructuredScanFieldBenchmarks
         {
             _fields.CaptureUnquotedProjection(row, (byte)',');
             total += SeparatedValuesTypedValueReader.Read<decimal>(
-                row, in _fields.GetLocation(1), 1, CultureInfo.InvariantCulture, _pool);
+                row, in _fields.GetLocation(1), CultureInfo.InvariantCulture);
         }
 
         return total;

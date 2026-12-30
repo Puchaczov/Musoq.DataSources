@@ -994,7 +994,11 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
 
             var boundary = recordStart + relativeNewline;
             var recordEnd = TrimCarriageReturn(bytes, recordStart, boundary);
-            if (recordEnd > recordStart)
+            if (recordEnd > recordStart && processor.CanProjectTail)
+            {
+                processor.ProjectTail(bytes[recordStart..recordEnd], separator);
+            }
+            else if (recordEnd > recordStart)
             {
                 var record = new SeparatedValuesUtf8Record(
                     bytes[recordStart..recordEnd],
