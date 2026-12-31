@@ -38,6 +38,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
     private bool _initialized;
     private bool _disposed;
     private bool _budgetExhausted;
+    private bool _checkedPlainRange;
     private bool _useStrictFramingFastPath = true;
     private int _skippedLineCount;
     private long _bytesRead;
@@ -280,6 +281,30 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
                        _state == ScanState.FieldStart && _scanOffset == _recordStart &&
                        _bufferedLength <= _dialect.MaximumRecordBytes &&
                        !remaining.Contains((byte)'"') && System.Text.Unicode.Utf8.IsValid(remaining);
+    }
+
+    // Only borrow complete LF-terminated records, starting at a known record boundary.
+    // A refill can split a code point, quoted field or CRLF. On any uncertainty leave
+    // the cursor untouched so TryRead reports errors at the original record and offset.
+    internal ReadOnlySpan<byte> ReadPlainRange(out long offset)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _cancellationToken.ThrowIfCancellationRequested();
+        offset = _bufferStartOffset + _recordStart;
+        if (_checkedPlainRange || !_initialized || !_useStrictFramingFastPath || !_dialect.IsStrict ||
+            _state != ScanState.FieldStart || _scanOffset != _recordStart)
+            return default;
+
+        _checkedPlainRange = true;
+        var remaining = _buffer.AsSpan(_recordStart, _bufferedLength - _recordStart);
+        var bytes = remaining[..(remaining.LastIndexOf((byte)'\n') + 1)];
+        if (bytes.IsEmpty || bytes.IndexOfAny((byte)'"', (byte)'\r') >= 0 ||
+            !System.Text.Unicode.Utf8.IsValid(bytes))
+            return default;
+
+        _recordStart += bytes.Length;
+        _scanOffset = _recordStart;
+        return bytes;
     }
 
     internal bool TryReadPlain(out SeparatedValuesUtf8Record record)
@@ -766,6 +791,7 @@ internal sealed class SeparatedValuesUtf8Reader : IDisposable
         if (_endOfFile)
             return;
 
+        _checkedPlainRange = false;
         _cancellationToken.ThrowIfCancellationRequested();
 
         if (_bytesRead >= _maximumBytesRead || DeadlineElapsed)

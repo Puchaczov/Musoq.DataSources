@@ -13,6 +13,57 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Parsing;
 public sealed class SeparatedValuesBufferedFingerprintTests
 {
     [TestMethod]
+    public void PlainRange_StopsBeforeSplitUtf8AndPreservesAbsoluteOffsets()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"musoq-plain-range-{Guid.NewGuid():N}.csv");
+        try
+        {
+            var first = new string('a', 4094) + "\n";
+            File.WriteAllText(path, first + "Łódź\nb\nlast", new UTF8Encoding(false));
+            using var reader = new SeparatedValuesUtf8Reader(path, (byte)';', 0, 4096, CancellationToken.None);
+            reader.Prepare();
+            Assert.AreEqual(first, Encoding.UTF8.GetString(reader.ReadPlainRange(out var offset)));
+            Assert.AreEqual(0L, offset);
+            Assert.IsTrue(reader.TryRead(out var split));
+            Assert.AreEqual(4095L, split.StartOffset);
+            Assert.AreEqual("Łódź", Encoding.UTF8.GetString(split.Bytes));
+            Assert.IsTrue(reader.ReadPlainRange(out offset).SequenceEqual("b\n"u8));
+            Assert.AreEqual(split.EndOffset, offset);
+            Assert.IsTrue(reader.TryRead(out var last));
+            Assert.AreEqual(offset + 2, last.StartOffset);
+            Assert.IsTrue(last.Bytes.SequenceEqual("last"u8));
+            Assert.IsFalse(reader.TryRead(out _));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void PlainRange_MalformedTailLeavesCursorAtFirstRecord(bool invalidUtf8)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"musoq-plain-invalid-{Guid.NewGuid():N}.csv");
+        try
+        {
+            File.WriteAllBytes(path, invalidUtf8 ? [65, 10, 0xff, 10] : [65, 10, 66, 13, 67, 10]);
+            using var reader = new SeparatedValuesUtf8Reader(path, (byte)';');
+            reader.Prepare();
+            Assert.IsTrue(reader.ReadPlainRange(out _).IsEmpty);
+            Assert.AreEqual(0L, reader.NextRecordOffset);
+            Assert.IsTrue(reader.TryRead(out var first));
+            Assert.IsTrue(first.Bytes.SequenceEqual("A"u8));
+            Assert.ThrowsExactly<InvalidDataException>(() => reader.TryRead(out _));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     [DataRow("a;Łódź\r\n\nb;台北\nc;9")]
     [DataRow("a;Łódź\n\r\nb;台北\r\nc;9\r\n")]
     [DataRow("a;Łódź\nb;\"two\nlines\"\nc;9\n")]

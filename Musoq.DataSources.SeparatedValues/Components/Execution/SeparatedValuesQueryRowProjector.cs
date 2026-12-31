@@ -220,6 +220,21 @@ internal readonly struct SeparatedValuesQueryRowProjector<TRow, TMaterializer>
                 return Unsafe.As<string, T>(ref value);
             }
 
+            if (fields.IndexedValues is { } values && values[ordinal].CanCompare(binding.Conversion))
+            {
+                if (typeof(T) == typeof(decimal) || typeof(T) == typeof(decimal?))
+                    return SeparatedValuesTypedValueReader.CastValue<decimal, T>(values[ordinal].Decimal, binding.IsNullable);
+                if (typeof(T) == typeof(double) || typeof(T) == typeof(double?))
+                    return SeparatedValuesTypedValueReader.CastValue<double, T>(values[ordinal].Double, binding.IsNullable);
+                if (typeof(T) == typeof(int) || typeof(T) == typeof(int?))
+                    return SeparatedValuesTypedValueReader.CastValue<int, T>(values[ordinal].Int32, binding.IsNullable);
+                if (typeof(T) == typeof(long) || typeof(T) == typeof(long?))
+                    return SeparatedValuesTypedValueReader.CastValue<long, T>(values[ordinal].Int64, binding.IsNullable);
+                var location = SeparatedValuesFieldLocation.Unquoted(start, encoded.Length);
+                location.Parsed = values[ordinal];
+                return SeparatedValuesTypedValueReader.Read<T>(_bytes, in location, fields.Culture);
+            }
+
             if (SeparatedValuesTypedValueReader.TryReadNumber<T>(encoded, out var number))
                 return number;
             return ReadFallback<T>(slot, start, encoded.Length);
@@ -601,7 +616,7 @@ internal static class SeparatedValuesTypedValueReader
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static T CastValue<TValue, T>(TValue value, bool nullable)
+    internal static T CastValue<TValue, T>(TValue value, bool nullable)
         where TValue : struct
     {
         if (!nullable)

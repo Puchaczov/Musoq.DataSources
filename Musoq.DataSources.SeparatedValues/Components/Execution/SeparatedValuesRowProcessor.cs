@@ -4,6 +4,7 @@ using System;
 using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -41,6 +42,7 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
     private readonly long _rowNumberOffset;
     private readonly bool _skipBeforeEvaluation;
     private readonly bool _denseTail;
+    private readonly int[]? _sequentialStarts;
     private readonly bool _countOnly;
     private readonly long? _take;
     private readonly IChunkWriter<TRow> _writer;
@@ -82,14 +84,18 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         _partition = partition;
         var plainTail = sliceAlreadyApplied && progress is null;
         CanProjectTail = plainTail && kernel.ProjectionOnly;
-        CanIndexFields = plainTail && kernel.Width <= SeparatedValuesRecordKernel.MaximumIndexedWidth &&
-                         projector.SupportsPlainFields &&
+        var canIndex = kernel.Width is > 0 and <= SeparatedValuesRecordKernel.MaximumIndexedWidth &&
+                       projector.SupportsPlainFields;
+        CanIndexFields = plainTail && canIndex &&
                          (kernel.ProjectionOnly ? kernel.HasOutputColumns : kernel.CanFilterIndexed);
         _denseTail = widthValidated && _kernel.HasDenseProjection;
         if (partition is IStringKeyPartition<TRow> { AcceptsStringKeyHints: true } strings && _kernel.HasSingleString)
             _stringPartition = strings;
         _skipRemaining = sliceAlreadyApplied ? 0 : skipOverride ?? executionContext.Plan.AcceptedSkip ?? 0;
         _take = sliceAlreadyApplied ? null : executionContext.Plan.AcceptedTake;
+        if (progress is not null && canIndex && kernel.ProjectionOnly && kernel.HasOutputColumns &&
+            !countOnly && _take is null && _skipRemaining == 0)
+            _sequentialStarts = new int[kernel.Width];
         var readPlan = SeparatedValuesReadPlan.From(executionContext.Plan);
         _skipBeforeEvaluation = !sliceAlreadyApplied &&
                                 executionContext.Plan.AcceptedPredicate is null &&
@@ -107,6 +113,40 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
 
     internal bool CanIndexFields { get; }
 
+    internal bool CanProjectRange => _sequentialStarts is not null;
+
+    internal void ProjectRange(
+        ReadOnlySpan<byte> bytes,
+        long offset,
+        byte separator,
+        SeparatedValuesStructuralSummaryBuilder? summary)
+    {
+        while (!bytes.IsEmpty)
+        {
+            var length = bytes.IndexOf((byte)'\n');
+            if (length < 0)
+                throw new InvalidDataException("A plain record range must end with a line feed.");
+            if (length > 0)
+            {
+                summary?.ObserveRecord(offset, offset + length + 1);
+                ProjectSequential(bytes[..length], separator);
+            }
+
+            bytes = bytes[(length + 1)..];
+            offset += length + 1;
+        }
+    }
+
+    private void ProjectSequential(ReadOnlySpan<byte> bytes, byte separator)
+    {
+        _cancellationToken.ThrowIfCancellationRequested();
+        var rowNumber = _rowNumberOffset + ++RowsRead;
+        _progress!.RowRead();
+        var starts = _sequentialStarts!;
+        var width = _kernel.IndexFields(bytes, separator, starts, rowNumber);
+        EmitIndexed(bytes, starts.AsSpan(0, width), rowNumber);
+    }
+
     internal void ProjectIndexed(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts)
     {
         _cancellationToken.ThrowIfCancellationRequested();
@@ -118,21 +158,30 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
             return;
         }
 
+        if (!_kernel.HasDecodedReuse)
+        {
+            FilterIndexed(bytes, starts, rowNumber);
+            return;
+        }
+
         try
         {
-            if (!_kernel.MatchesIndexed(bytes, starts))
-                return;
-            if (_countOnly)
-            {
-                _emittedRows++;
-                return;
-            }
-            EmitIndexed(bytes, starts, rowNumber);
+            FilterIndexed(bytes, starts, rowNumber);
         }
         finally
         {
             _kernel.ClearRecord();
         }
+    }
+
+    private void FilterIndexed(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts, long rowNumber)
+    {
+        if (!_kernel.MatchesIndexed(bytes, starts, rowNumber))
+            return;
+        if (_countOnly)
+            _emittedRows++;
+        else
+            EmitIndexed(bytes, starts, rowNumber);
     }
 
     private void EmitIndexed(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts, long rowNumber)
@@ -169,6 +218,12 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
 
     public bool ProcessUnquoted(SeparatedValuesUtf8Record record, byte separator)
     {
+        if (_sequentialStarts is not null)
+        {
+            ProjectSequential(record.Bytes, separator);
+            return true;
+        }
+
         return ProcessCore(record, true, separator);
     }
 
@@ -409,6 +464,13 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
         _queryProjection = queryProjection;
         _predicate = predicate;
         _schemaValidator = schemaValidator;
+        if (actions.Length <= MaximumIndexedWidth && predicate.HasTerms &&
+            ReferenceEquals(fields.Culture, CultureInfo.InvariantCulture) &&
+            Array.TrueForAll(actions, static a => !a.ValidatesSampledType && a.Probe is null &&
+                a.EnumPlan is null && (!a.HasPredicate || a.ParseConversion.HasValue)))
+        {
+            fields.IndexedValues = new SeparatedValuesParsedValue[actions.Length];
+        }
     }
 
     public bool HasSingleString => _queryProjection.HasSingleString;
@@ -432,11 +494,18 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
 
     // Width and framing were checked for the block. Sampled type validation and
     // probes still need the regular field traversal, even on rejected rows.
-    internal bool CanFilterIndexed => _predicate.OnlyPatterns &&
+    internal bool CanFilterIndexed => _fields.IndexedValues is not null || _predicate.OnlyPatterns &&
         Array.TrueForAll(_actions, static action => action.ParseConversion is null && action.Probe is null);
 
-    internal bool MatchesIndexed(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts) =>
-        _predicate.MatchesIndexed(bytes, starts, _actions, _fields.DecodedStrings);
+    internal bool MatchesIndexed(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts, long rowNumber = 0)
+    {
+        if (_fields.IndexedValues is not { } values)
+            return _predicate.MatchesIndexed(bytes, starts, _actions, _fields.DecodedStrings);
+
+        var matches = _predicate.MatchesNumbers(bytes, starts, rowNumber, values, out var parsed);
+        ParsedFields += parsed;
+        return matches;
+    }
 
     public long FieldsVisited { get; private set; }
 
@@ -462,6 +531,31 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
     }
 
     internal bool ProjectionOnly => _projectionOnly;
+
+    // Sequential records have no block-level width proof. Check even unprojected
+    // fields and expose only the current row's offsets when a suffix is missing.
+    internal int IndexFields(ReadOnlySpan<byte> bytes, byte separator, Span<int> starts, long rowNumber)
+    {
+        starts[0] = 0;
+        var width = 1;
+        var start = 0;
+        while (true)
+        {
+            var length = bytes[start..].IndexOf(separator);
+            if (length < 0)
+                break;
+            start += length + 1;
+            if (width == starts.Length)
+            {
+                FieldsVisited += width + 1 + bytes[start..].Count(separator);
+                _schemaValidator.ThrowWidthDrift(rowNumber);
+            }
+            starts[width++] = start;
+        }
+
+        FieldsVisited += width;
+        return width;
+    }
 
     internal void CaptureProjection(ReadOnlySpan<byte> bytes, byte separator, long rowNumber, bool denseTail)
     {
@@ -754,6 +848,7 @@ internal sealed class SeparatedValuesPhysicalFieldTraversal
     private bool _hasPlainLocations;
     private readonly int[] _reuseOrdinals;
     internal RecordStringCache? DecodedStrings { get; }
+    internal SeparatedValuesParsedValue[]? IndexedValues { get; set; }
 
     public SeparatedValuesPhysicalFieldTraversal(
         int[] sourceOrdinals,
@@ -1003,6 +1098,44 @@ internal sealed class SeparatedValuesPredicateEvaluator
     }
 
     public bool HasTerms => _terms.Length > 0;
+
+    // Terms are sorted by physical column. Keep one parsed value per predicate
+    // column for both range comparisons and the subsequent projection.
+    internal bool MatchesNumbers(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts, long rowNumber,
+        SeparatedValuesParsedValue[] values, out int parsedCount)
+    {
+        parsedCount = 0;
+        var previous = -1;
+        var matched = true;
+        foreach (var term in _terms)
+        {
+            var ordinal = term.SourceOrdinal;
+            if (ordinal >= starts.Length)
+                return false;
+            ref var parsed = ref values[ordinal];
+            if (ordinal != previous)
+            {
+                previous = ordinal;
+                var start = starts[ordinal];
+                var end = ordinal + 1 < starts.Length ? starts[ordinal + 1] - 1 : bytes.Length;
+                if (start == end)
+                {
+                    matched = false;
+                }
+                else
+                {
+                    // Preserve diagnostics for later columns even after rejection.
+                    var field = new SeparatedValuesUtf8Field(bytes[start..end], start, false, false);
+                    if (!SeparatedValuesParsedValue.TryParsePlain(field, term.Conversion, out parsed))
+                        throw term.InvalidPredicateValue(field, rowNumber, _path);
+                }
+                parsedCount++;
+            }
+            if (matched)
+                matched = term.EvaluateParsed(in parsed);
+        }
+        return matched;
+    }
 
     internal bool OnlyPatterns => HasTerms && Array.TrueForAll(_terms, static term => term.Pattern is not null);
 
@@ -1528,6 +1661,29 @@ internal sealed class SeparatedValuesPredicateEvaluator
                 flagsMatchMode: matchMode);
         }
 
+        public bool EvaluateParsed(in SeparatedValuesParsedValue parsed)
+        {
+            return _conversion switch
+            {
+                SeparatedValuesConversion.Byte => Matches(parsed.Byte.CompareTo((byte)_long), _operator),
+                SeparatedValuesConversion.SByte => Matches(parsed.SByte.CompareTo((sbyte)_long), _operator),
+                SeparatedValuesConversion.Int16 => Matches(parsed.Int16.CompareTo((short)_long), _operator),
+                SeparatedValuesConversion.Int32 => Matches(parsed.Int32.CompareTo((int)_long), _operator),
+                SeparatedValuesConversion.Int64 => Matches(parsed.Int64.CompareTo(_long), _operator),
+                SeparatedValuesConversion.UInt16 => Matches(parsed.UInt16.CompareTo((ushort)_ulong), _operator),
+                SeparatedValuesConversion.UInt32 => Matches(parsed.UInt32.CompareTo((uint)_ulong), _operator),
+                SeparatedValuesConversion.UInt64 => Matches(parsed.UInt64.CompareTo(_ulong), _operator),
+                SeparatedValuesConversion.Decimal => Matches(decimal.Compare(parsed.Decimal, _decimal), _operator),
+                SeparatedValuesConversion.Single => Matches(parsed.Single.CompareTo((float)_double), _operator),
+                SeparatedValuesConversion.Double => Matches(parsed.Double.CompareTo(_double), _operator),
+                SeparatedValuesConversion.Boolean =>
+                    _operator == SourcePredicateComparisonOperator.Equal
+                        ? parsed.Boolean == _boolean
+                        : parsed.Boolean != _boolean,
+                _ => throw new InvalidOperationException("Unsupported parsed predicate conversion.")
+            };
+        }
+
         public bool Evaluate(
             SeparatedValuesUtf8Field field,
             SeparatedValuesParsedValue parsed,
@@ -1547,27 +1703,7 @@ internal sealed class SeparatedValuesPredicateEvaluator
                 return false;
 
             if (parsed.CanCompare(_conversion))
-            {
-                return _conversion switch
-                {
-                    SeparatedValuesConversion.Byte => Matches(parsed.Byte.CompareTo((byte)_long), _operator),
-                    SeparatedValuesConversion.SByte => Matches(parsed.SByte.CompareTo((sbyte)_long), _operator),
-                    SeparatedValuesConversion.Int16 => Matches(parsed.Int16.CompareTo((short)_long), _operator),
-                    SeparatedValuesConversion.Int32 => Matches(parsed.Int32.CompareTo((int)_long), _operator),
-                    SeparatedValuesConversion.Int64 => Matches(parsed.Int64.CompareTo(_long), _operator),
-                    SeparatedValuesConversion.UInt16 => Matches(parsed.UInt16.CompareTo((ushort)_ulong), _operator),
-                    SeparatedValuesConversion.UInt32 => Matches(parsed.UInt32.CompareTo((uint)_ulong), _operator),
-                    SeparatedValuesConversion.UInt64 => Matches(parsed.UInt64.CompareTo(_ulong), _operator),
-                    SeparatedValuesConversion.Decimal => Matches(decimal.Compare(parsed.Decimal, _decimal), _operator),
-                    SeparatedValuesConversion.Single => Matches(parsed.Single.CompareTo((float)_double), _operator),
-                    SeparatedValuesConversion.Double => Matches(parsed.Double.CompareTo(_double), _operator),
-                    SeparatedValuesConversion.Boolean =>
-                        _operator == SourcePredicateComparisonOperator.Equal
-                            ? parsed.Boolean == _boolean
-                            : parsed.Boolean != _boolean,
-                    _ => throw new InvalidOperationException("Unsupported parsed predicate conversion.")
-                };
-            }
+                return EvaluateParsed(in parsed);
 
             return _conversion switch
             {
@@ -1797,40 +1933,12 @@ internal sealed class SeparatedValuesPredicateEvaluator
 internal readonly struct SeparatedValuesParsedValue
 {
     private SeparatedValuesParsedValue(
-        SeparatedValuesConversion conversion,
-        bool isNull,
-        bool boolean = default,
-        byte byteValue = default,
-        sbyte sbyteValue = default,
-        short int16 = default,
-        int int32 = default,
-        long int64 = default,
-        ushort uint16 = default,
-        uint uint32 = default,
-        ulong uint64 = default,
-        decimal decimalValue = default,
-        float single = default,
-        double doubleValue = default)
+        SeparatedValuesConversion conversion, ParsedValueStorage value, bool isNull = false)
     {
         IsAvailable = true;
         IsNull = isNull;
         Conversion = conversion;
-        _value = conversion switch
-        {
-            SeparatedValuesConversion.Boolean => new ParsedValueStorage(boolean),
-            SeparatedValuesConversion.Byte => new ParsedValueStorage(byteValue),
-            SeparatedValuesConversion.SByte => new ParsedValueStorage(sbyteValue),
-            SeparatedValuesConversion.Int16 => new ParsedValueStorage(int16),
-            SeparatedValuesConversion.Int32 => new ParsedValueStorage(int32),
-            SeparatedValuesConversion.Int64 => new ParsedValueStorage(int64),
-            SeparatedValuesConversion.UInt16 => new ParsedValueStorage(uint16),
-            SeparatedValuesConversion.UInt32 => new ParsedValueStorage(uint32),
-            SeparatedValuesConversion.UInt64 => new ParsedValueStorage(uint64),
-            SeparatedValuesConversion.Decimal => new ParsedValueStorage(decimalValue),
-            SeparatedValuesConversion.Single => new ParsedValueStorage(single),
-            SeparatedValuesConversion.Double => new ParsedValueStorage(doubleValue),
-            _ => default
-        };
+        _value = value;
     }
 
     public bool IsAvailable { get; }
@@ -1897,7 +2005,7 @@ internal readonly struct SeparatedValuesParsedValue
 
     public static SeparatedValuesParsedValue Null(SeparatedValuesConversion conversion)
     {
-        return new SeparatedValuesParsedValue(conversion, true);
+        return new SeparatedValuesParsedValue(conversion, default, isNull: true);
     }
 
     public static SeparatedValuesParsedValue FromEnum(
@@ -1907,24 +2015,37 @@ internal readonly struct SeparatedValuesParsedValue
         return conversion switch
         {
             SeparatedValuesConversion.Byte => new SeparatedValuesParsedValue(
-                conversion, false, byteValue: value.AsByte()),
+                conversion, new ParsedValueStorage(value.AsByte())),
             SeparatedValuesConversion.SByte => new SeparatedValuesParsedValue(
-                conversion, false, sbyteValue: value.AsSByte()),
+                conversion, new ParsedValueStorage(value.AsSByte())),
             SeparatedValuesConversion.Int16 => new SeparatedValuesParsedValue(
-                conversion, false, int16: value.AsInt16()),
+                conversion, new ParsedValueStorage(value.AsInt16())),
             SeparatedValuesConversion.UInt16 => new SeparatedValuesParsedValue(
-                conversion, false, uint16: value.AsUInt16()),
+                conversion, new ParsedValueStorage(value.AsUInt16())),
             SeparatedValuesConversion.Int32 => new SeparatedValuesParsedValue(
-                conversion, false, int32: value.AsInt32()),
+                conversion, new ParsedValueStorage(value.AsInt32())),
             SeparatedValuesConversion.UInt32 => new SeparatedValuesParsedValue(
-                conversion, false, uint32: value.AsUInt32()),
+                conversion, new ParsedValueStorage(value.AsUInt32())),
             SeparatedValuesConversion.Int64 => new SeparatedValuesParsedValue(
-                conversion, false, int64: value.AsInt64()),
+                conversion, new ParsedValueStorage(value.AsInt64())),
             SeparatedValuesConversion.UInt64 => new SeparatedValuesParsedValue(
-                conversion, false, uint64: value.AsUInt64()),
+                conversion, new ParsedValueStorage(value.AsUInt64())),
             _ => throw new ArgumentOutOfRangeException(nameof(conversion), conversion,
                 "Enum backing conversion must be integral.")
         };
+    }
+
+    internal static bool TryParsePlain(
+        SeparatedValuesUtf8Field field, SeparatedValuesConversion conversion, out SeparatedValuesParsedValue parsed)
+    {
+        if (conversion == SeparatedValuesConversion.Decimal)
+        {
+            var valid = SeparatedValuesDecimalParser.TryParse(field.EncodedValue, out var value);
+            parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
+            return valid;
+        }
+
+        return TryParse(field, conversion, CultureInfo.InvariantCulture, out parsed);
     }
 
     public static bool TryParse(
@@ -1936,40 +2057,40 @@ internal readonly struct SeparatedValuesParsedValue
         switch (conversion)
         {
             case SeparatedValuesConversion.Boolean when SeparatedValuesValueConverter.TryParse(field, out bool value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, boolean: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.Byte when SeparatedValuesValueConverter.TryParse(field, out byte value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, byteValue: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.SByte when SeparatedValuesValueConverter.TryParse(field, out sbyte value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, sbyteValue: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.Int16 when SeparatedValuesValueConverter.TryParse(field, out short value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, int16: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.Int32 when SeparatedValuesValueConverter.TryParse(field, out int value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, int32: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.Int64 when SeparatedValuesValueConverter.TryParse(field, out long value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, int64: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.UInt16 when SeparatedValuesValueConverter.TryParse(field, out ushort value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, uint16: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.UInt32 when SeparatedValuesValueConverter.TryParse(field, out uint value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, uint32: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.UInt64 when SeparatedValuesValueConverter.TryParse(field, out ulong value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, uint64: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.Decimal when SeparatedValuesValueConverter.TryParse(field, out decimal value, culture):
-                parsed = new SeparatedValuesParsedValue(conversion, false, decimalValue: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.Single when SeparatedValuesValueConverter.TryParse(field, out float value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, single: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             case SeparatedValuesConversion.Double when SeparatedValuesValueConverter.TryParse(field, out double value):
-                parsed = new SeparatedValuesParsedValue(conversion, false, doubleValue: value);
+                parsed = new SeparatedValuesParsedValue(conversion, new ParsedValueStorage(value));
                 return true;
             default:
                 parsed = default;

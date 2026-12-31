@@ -88,6 +88,60 @@ public sealed class SeparatedValuesQueryRowSemanticTests
     }
 
     [TestMethod]
+    [DataRow("\n")]
+    [DataRow("\r\n")]
+    public void SequentialProjection_UsesOnlyTheCurrentRecordsFields(string newline)
+    {
+        var records = new[] { "City,Other,Temp", "Łódź,x,-1.5", "", "Paris,x", "Lima,,", "東京,x,3.5", "Rome,x,7" };
+        WithCsv(string.Join(newline, records), path =>
+        {
+            var query =
+                "table CsvShape { City: string, Other: string, Temp: double? };" +
+                "couple separatedvalues.comma with table CsvShape as Rows;" +
+                $"select Temp, City from Rows('{QueryPath(path)}', true, 0)";
+
+            CollectionAssert.AreEqual(
+                new[] { "-1.5|Łódź", "<null>|Paris", "<null>|Lima", "3.5|東京", "7|Rome" },
+                Run(query));
+        });
+    }
+
+    [TestMethod]
+    public void SequentialProjection_MixesQuotedAndPlainRecordsAcrossRefills()
+    {
+        var filler = new string('x', 8191);
+        var contents = new StringBuilder("City,Other,Temp\n");
+        for (var index = 0; index < 280; index++)
+            contents.Append(index == 140 ? "\"A,B\"" : "C").Append(',').Append(filler).Append(',').Append(index).Append('\n');
+
+        WithCsv(contents.ToString(), path =>
+        {
+            var query =
+                "table CsvShape { City: string, Other: string, Temp: int };" +
+                "couple separatedvalues.comma with table CsvShape as Rows;" +
+                $"select City, Temp from Rows('{QueryPath(path)}', true, 0)";
+
+            CollectionAssert.AreEqual(Enumerable.Range(0, 280)
+                .Select(index => (index == 140 ? "A,B|" : "C|") + index).ToArray(), Run(query));
+        });
+    }
+
+    [TestMethod]
+    public void SequentialProjection_ReportsExtraUnselectedFieldsAfterBlankLines()
+    {
+        WithCsv("City,Other,Temp\nA,x,1\n\nB,y,2,\n", path =>
+        {
+            var query =
+                "table CsvShape { City: string, Other: string, Temp: int };" +
+                "couple separatedvalues.comma with table CsvShape as Rows;" +
+                $"select City from Rows('{QueryPath(path)}', true, 0)";
+
+            var error = Assert.Throws<QueryExecutionException>(() => Run(query));
+            StringAssert.Contains(error.ToString(), "row 2 contains more than the bound 3 columns");
+        });
+    }
+
+    [TestMethod]
     public void CompiledQuery_WhenCoupledProjectionStartsAfterColumnZero_MapsDescriptorOrdinalsByName()
     {
         WithCsv("Id,Quantity,Price,Category,Note\n1,2,12.5,A,first\n2,3,7.25,B,second\n", path =>

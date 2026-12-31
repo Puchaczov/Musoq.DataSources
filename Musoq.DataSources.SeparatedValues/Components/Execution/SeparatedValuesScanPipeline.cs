@@ -472,8 +472,16 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                 countOnly: request.CountOnly);
             var completedInput = true;
             var plain = reader.HasPlainBuffer;
+            var useRanges = dialect.IsStrict && processor.CanProjectRange;
             while (true)
             {
+                if (useRanges)
+                {
+                    var bytes = reader.ReadPlainRange(out var offset);
+                    if (!bytes.IsEmpty)
+                        processor.ProjectRange(bytes, offset, request.SeparatorByte, summaryBuilder);
+                }
+
                 SeparatedValuesUtf8Record record;
                 try
                 {

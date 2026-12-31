@@ -19,6 +19,51 @@ namespace Musoq.DataSources.SeparatedValues.Tests.Components.Execution;
 public partial class SeparatedValuesParallelExecutionTests
 {
     [TestMethod]
+    public void StringPool_DistinguishesDifferentKeysWithTheSameHashAndLength()
+    {
+        var pool = new StructuredStringPool(1);
+        var left = "36bb3d3f3bf2b399"u8;
+        var right = "e6ac38471510e6ec"u8;
+        Assert.AreEqual(StructuredStringPool.GetPoolHash(left), StructuredStringPool.GetPoolHash(right));
+
+        var first = pool.GetOrAddUtf8(0, left, null, out var firstHint);
+        var second = pool.GetOrAddUtf8(0, right, null, out var secondHint);
+
+        Assert.AreNotEqual(firstHint, secondHint);
+        Assert.AreEqual("36bb3d3f3bf2b399", first);
+        Assert.AreEqual("e6ac38471510e6ec", second);
+        Assert.AreSame(first, pool.GetOrAddUtf8(0, left));
+        Assert.AreSame(second, pool.GetOrAddUtf8(0, right));
+    }
+
+    [TestMethod]
+    public void StringPool_ChecksEveryByteAndLengthOfSlicedKeys()
+    {
+        var pool = new StructuredStringPool(1);
+        for (var length = 0; length <= 18; length++)
+        {
+            var buffer = new byte[length + 2];
+            var key = buffer.AsSpan(1, length);
+            var expected = new string('a', length);
+            key.Fill((byte)'a');
+            var original = pool.GetOrAddUtf8(0, key, null, out var hint);
+            Assert.AreEqual(expected, original);
+            for (var index = 0; index < key.Length; index++)
+            {
+                key[index] = (byte)'b';
+                var other = pool.GetOrAddUtf8(0, key, null, out var otherHint);
+                Assert.AreNotEqual(hint, otherHint);
+                Assert.AreEqual(Encoding.UTF8.GetString(key), other);
+                key[index] = (byte)'a';
+            }
+
+            buffer[0] = buffer[^1] = (byte)'z';
+            Assert.AreSame(original, pool.GetOrAddUtf8(0, key, null, out var repeated));
+            Assert.AreEqual(hint, repeated);
+        }
+    }
+
+    [TestMethod]
     public void StringPool_GrowthPreservesValuesAndReturnsValidHints()
     {
         var pool = new StructuredStringPool(1);

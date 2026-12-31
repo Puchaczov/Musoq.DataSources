@@ -743,7 +743,80 @@ public class SeparatedValuesParallelBlockPipelineTests
         };
     }
 
-    private static SourceExecutionPlan DeclaredProjectedPlan(string path, SchemaColumn? projectedColumn = null)
+    [TestMethod]
+    public void IndexedComparisons_ReuseValuesAndValidateLaterColumnsAfterRejection()
+    {
+        WithCsv("A,B\n1,2.4\n", path =>
+        {
+            var predicate = new SourcePredicateLogical(SourcePredicateLogicalOperator.And,
+                new SourcePredicateComparison(SourcePredicateComparisonOperator.GreaterThan,
+                    new SourcePredicateColumn(new SourceColumnRef("A")), new SourcePredicateLiteral(0L)),
+                new SourcePredicateLogical(SourcePredicateLogicalOperator.And,
+                    new SourcePredicateComparison(SourcePredicateComparisonOperator.GreaterOrEqual,
+                        new SourcePredicateColumn(new SourceColumnRef("B")), new SourcePredicateLiteral(1.5m)),
+                    new SourcePredicateComparison(SourcePredicateComparisonOperator.LessThan,
+                        new SourcePredicateColumn(new SourceColumnRef("B")), new SourcePredicateLiteral(3m))));
+            var plan = DeclaredProjectedPlan(path, new SchemaColumn("B", 1, typeof(decimal)), predicate, typeof(long));
+            Assert.IsNotNull(plan.AcceptedPredicate);
+            var context = RuntimeV2TestContexts.CreateExecutionContext(
+                allColumns: [new SchemaColumn("B", 0, typeof(decimal))], executionPlan: plan);
+            var shape = new QueryRowShape([new QueryRowField(0, 1, "B", typeof(decimal), false)]);
+            var contract = SeparatedValuesSourceContract.From(plan);
+            Assert.IsTrue(SeparatedValuesQueryShapeMapping.TryCreate(contract,
+                (StructuredExecutionLayout)plan.Properties[SeparatedValuesPlanning.LayoutPropertyName]!,
+                context.AllColumns, shape, out var mapping, out var reason), reason);
+            using var kernel = SeparatedValuesRecordProgram.CompileQuery(contract, context, mapping!).CreateExecutor();
+            Assert.IsTrue(kernel.CanFilterIndexed);
+            var projector = kernel.CreateQueryProjector<TestRow1<decimal>,
+                SeparatedValuesNativeTestSource.TestRow1Materializer<decimal>>();
+
+            Assert.IsTrue(kernel.MatchesIndexed("1,1.5"u8, [0, 2], 1));
+            Assert.AreEqual(2L, kernel.ParsedFields);
+            Assert.AreEqual(1.5m, projector.MaterializePlain("1,1.5"u8, [0, 2], 1).Item0);
+            Assert.IsFalse(kernel.MatchesIndexed("0,2"u8, [0, 2], 2));
+            Assert.IsFalse(kernel.MatchesIndexed("1,3"u8, [0, 2], 3));
+            Assert.IsFalse(kernel.MatchesIndexed("1,"u8, [0, 2], 4));
+            Assert.IsFalse(kernel.MatchesIndexed("1"u8, [0], 5));
+            Assert.IsTrue(kernel.MatchesIndexed("2,2.75"u8, [0, 2], 6));
+            Assert.AreEqual(2.75m, projector.MaterializePlain("2,2.75"u8, [0, 2], 6).Item0);
+            var error = Assert.Throws<FormatException>(() => kernel.MatchesIndexed("0,bad"u8, [0, 2], 7));
+            StringAssert.Contains(error.Message, "row 7");
+            StringAssert.Contains(error.Message, "column 'B'");
+        });
+    }
+
+    [TestMethod]
+    public void IndexedComparisons_ParallelDecimalRangeMatchesSequentialAcrossBlocks()
+    {
+        var csv = "A,B\n" + string.Concat(Enumerable.Repeat("x,-1\nx,0\nx,\nx\nx,1.5\nx,2\nx,\"3.125\"\n", 500));
+        WithCsv(csv, path =>
+        {
+            var predicate = new SourcePredicateComparison(SourcePredicateComparisonOperator.GreaterThan,
+                new SourcePredicateColumn(new SourceColumnRef("B")), new SourcePredicateLiteral(0m));
+            var plan = DeclaredProjectedPlan(path, new SchemaColumn("B", 1, typeof(decimal)), predicate);
+            Assert.IsNotNull(plan.AcceptedPredicate);
+            foreach (var parallel in new[] { false, true })
+            {
+                var scan = new SeparatedValuesScanPipeline(
+                    new SeparatedValuesParallelBlockScanPipeline(blockSize: 128), forceParallel: parallel);
+                var context = RuntimeV2TestContexts.CreateExecutionContext(
+                    allColumns: [new SchemaColumn("B", 0, typeof(decimal))],
+                    sourceRuntimeSettings: new Dictionary<string, string>
+                    {
+                        [SeparatedValuesParallelScanOptions.MaximumParallelismSettingName] = parallel ? "4" : "1"
+                    }, executionPlan: plan);
+                var shape = new QueryRowShape([new QueryRowField(0, 1, "B", typeof(decimal), false)]);
+                var source = new SeparatedValuesQueryRowSource<TestRow1<decimal>, SeparatedValuesNativeTestSource.TestRow1Materializer<decimal>>(
+                    path, ",", true, 0, new QueryScopedRowSourceRequest(context, shape), scan);
+                var actual = source.Chunks.SelectMany(chunk => chunk).Select(row => row.Item0).ToArray();
+                CollectionAssert.AreEqual(Enumerable.Range(0, 500).SelectMany(_ => new[] { 1.5m, 2m, 3.125m }).ToArray(), actual);
+            }
+        });
+    }
+
+    private static SourceExecutionPlan DeclaredProjectedPlan(
+        string path, SchemaColumn? projectedColumn = null, SourcePredicateExpression? predicate = null,
+        Type? firstType = null)
     {
         var settings = new Dictionary<string, string>
         {
@@ -754,7 +827,7 @@ public class SeparatedValuesParallelBlockPipelineTests
             "declared-projected-test",
             CancellationToken.None,
             [
-                new SchemaColumn("A", 0, typeof(string)),
+                new SchemaColumn("A", 0, firstType ?? typeof(string)),
                 projectedColumn ?? new SchemaColumn("B", 1, typeof(string))
             ],
             settings,
@@ -774,7 +847,7 @@ public class SeparatedValuesParallelBlockPipelineTests
                         ? [new SourceColumnRef("A"), new SourceColumnRef("B")]
                         : [new SourceColumnRef(projectedColumn.ColumnName)],
                     SourceRuntimeSettings = settings,
-                    Predicate = null,
+                    Predicate = predicate,
                     OrderBy = [],
                     Skip = null,
                     Take = null

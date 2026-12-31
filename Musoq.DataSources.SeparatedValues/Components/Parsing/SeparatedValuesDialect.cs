@@ -61,6 +61,7 @@ internal sealed class SeparatedValuesDialect
         RecordEndingMode = recordEndingMode;
         MaximumRecordBytes = maximumRecordBytes;
         MaximumBufferedBytes = maximumBufferedBytes;
+        IsStrict = IsStrictDialect();
         Fingerprint = CreateFingerprint();
     }
 
@@ -87,7 +88,9 @@ internal sealed class SeparatedValuesDialect
             : bytes.IndexOf(quote);
     }
 
-    public bool IsStrict =>
+    public bool IsStrict { get; }
+
+    private bool IsStrictDialect() =>
         Quote == (byte)'"' &&
         EscapeMode == SeparatedValuesEscapeMode.Double &&
         WhitespaceMode == SeparatedValuesWhitespaceMode.Preserve &&

@@ -79,6 +79,78 @@ public class EarlyPatternTests
     }
 
     [TestMethod]
+    public void ShortRegex_MatchesDotNetForAnchorsEscapesAndFallbacks()
+    {
+        string[] values =
+        [
+            "", "ab", "AB", "ab\n", "ab\r\n", "ab\n\n", "\nab", "a\nb", "ab$", "ab.", "a\"b", "a^b",
+            "ab東京", "café", "Łódź-ab", "ab-ab", "a", "^", "$", " ", "7", "a+b",
+            new string('x', 254) + "ab", new string('x', 255) + "ab"
+        ];
+        foreach (var pattern in new[]
+        {
+            "ab", "^ab", "ab$", "^ab$", "^", "$", "^$", "", "^a|b$", @"ab\$", @"\Aab\z", @"ab\Z",
+            @"ab\.", @"a\+b", @"a\^b", "ab\n$", "a.b", "a.*b", "(?m)^ab$", "(?i)^ab$", "[ab]+",
+            "a\"b", "^東京", "é$", "(?<=a)b$", "(?:ab){1,2}", @"\d", " "
+        })
+        foreach (var negated in new[] { false, true })
+        {
+            var regex = new Regex(pattern, RegexOptions.None, PatternMatchTimeout);
+            var matcher = new SeparatedValuesUtf8Pattern(new SourcePredicateRegexMatch(
+                new("Name"), pattern, PatternMatchTimeout, isNegated: negated));
+            Assert.AreEqual(negated, matcher.Matches(new SeparatedValuesUtf8Field([], 0, false, false), null, -1));
+            foreach (var value in values.Concat(values.Reverse()))
+            {
+                var encoded = System.Text.Encoding.UTF8.GetBytes(value.Replace("\"", "\"\""));
+                var field = new SeparatedValuesUtf8Field(encoded, 0, true, value.Contains('"'));
+                Assert.AreEqual(regex.IsMatch(value) != negated, matcher.Matches(field, null, -1, indexed: true),
+                    $"{pattern} on {value}");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void RepeatedRegex_RespectsCurrentCultureAcrossWorkers()
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            var matcher = new SeparatedValuesUtf8Pattern(new SourcePredicateRegexMatch(
+                new("Name"), "(?i)^i$", PatternMatchTimeout));
+            Assert.IsTrue(matcher.Matches(new SeparatedValuesUtf8Field("I"u8, 0, false, false), null, -1));
+            System.Threading.Tasks.Parallel.For(0, 64, i =>
+            {
+                var english = i % 2 == 0;
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(english ? "en-US" : "tr-TR");
+                var expected = new Regex("(?i)^i$", RegexOptions.NonBacktracking, PatternMatchTimeout);
+                foreach (var text in new[] { "I", "ı", "i", "İ" })
+                {
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+                    var field = new SeparatedValuesUtf8Field(bytes, 0, false, false);
+                    Assert.AreEqual(expected.IsMatch(text), matcher.Matches(field, null, -1));
+                }
+            });
+        }
+        finally { CultureInfo.CurrentCulture = original; }
+    }
+
+    [TestMethod]
+    public void RepeatedRegex_ChecksWholeValuesWhenBuffersAndBucketsAreReused()
+    {
+        var matcher = new SeparatedValuesUtf8Pattern(new SourcePredicateRegexMatch(
+            new("Name"), "[02468]$", PatternMatchTimeout));
+        var buffer = new byte[8];
+        foreach (var count in new[] { 400, 400, 4096, 400 })
+        for (var i = 0; i < count; ++i)
+        {
+            var length = System.Text.Encoding.ASCII.GetBytes(i.ToString(CultureInfo.InvariantCulture), buffer);
+            var field = new SeparatedValuesUtf8Field(buffer.AsSpan(0, length), 0, false, false);
+            Assert.AreEqual(i % 2 == 0, matcher.Matches(field, null, -1));
+        }
+    }
+
+    [TestMethod]
     public void IndexedRegex_UsesShortTextBeforeProjectionAndReusesLongDecodedValues()
     {
         var path = Path.GetTempFileName();
