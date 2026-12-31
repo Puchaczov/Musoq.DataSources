@@ -26,6 +26,8 @@ internal sealed class SeparatedValuesPartitionWriter<TRow>(
 
     public int MaximumParallelism => maximumParallelism;
 
+    internal bool HasPendingRowLimit => _window is not null;
+
     public async ValueTask<IRowPartition<TRow>?> BeginBlockAsync(long rows, CancellationToken token)
     {
         if (_serial)

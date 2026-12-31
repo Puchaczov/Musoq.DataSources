@@ -22,12 +22,16 @@ public partial class SeparatedValuesParallelExecutionTests
     public void StringPool_GrowthPreservesValuesAndReturnsValidHints()
     {
         var pool = new StructuredStringPool(1);
-        var original = pool.GetOrAddUtf8(0, "Å"u8, null, out _);
+        var original = pool.GetOrAddUtf8(0, "Å"u8, null, out var initial);
+        Assert.AreEqual(0, initial);
         for (var index = 0; index < 9000; index++)
-            pool.GetOrAddUtf8(0, Encoding.UTF8.GetBytes($"value-{index}"));
+        {
+            pool.GetOrAddUtf8(0, Encoding.UTF8.GetBytes($"value-{index}"), null, out var hintId);
+            Assert.AreEqual(index + 1, hintId);
+        }
 
         var found = pool.GetOrAddUtf8(0, "Å"u8, "Å", out var hint);
-        Assert.IsTrue(hint >= 0);
+        Assert.AreEqual(initial, hint);
         Assert.AreSame(original, found);
         Assert.AreSame(found, pool.GetOrAddUtf8(0, "Å"u8, null, out var repeated));
         Assert.AreEqual(hint, repeated);

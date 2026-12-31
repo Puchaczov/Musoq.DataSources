@@ -1121,8 +1121,11 @@ internal readonly ref struct SeparatedValuesUtf8Field
 
     public byte? Quote { get; }
 
-    public string Decode()
+    public string Decode() => Decode(null, -1, out _);
+
+    internal string Decode(StructuredStringPool? pool, int ordinal, out int hint)
     {
+        hint = -1;
         if (!NeedsUnescaping || EscapeMode == SeparatedValuesEscapeMode.None)
             return Encoding.UTF8.GetString(EncodedValue);
 
@@ -1132,28 +1135,36 @@ internal readonly ref struct SeparatedValuesUtf8Field
             : (rented = ArrayPool<byte>.Shared.Rent(EncodedValue.Length));
         try
         {
-            var remaining = EncodedValue;
-            var written = 0;
-            var doubled = EscapeMode == SeparatedValuesEscapeMode.Double;
-            var escape = doubled ? Quote : (byte)'\\';
-            while (escape.HasValue)
-            {
-                var index = remaining.IndexOf(escape.Value);
-                if (index < 0 || index + 1 == remaining.Length) break;
-                remaining[..index].CopyTo(destination[written..]);
-                written += index;
-                if (!doubled || remaining[index + 1] == escape.Value) index++;
-                destination[written++] = remaining[index];
-                remaining = remaining[(index + 1)..];
-            }
-
-            remaining.CopyTo(destination[written..]);
-            return Encoding.UTF8.GetString(destination[..(written + remaining.Length)]);
+            var bytes = destination[..Unescape(destination)];
+            return pool is null
+                ? Encoding.UTF8.GetString(bytes)
+                : pool.GetOrAddUtf8(ordinal, bytes, null, out hint);
         }
         finally
         {
             if (rented is not null) ArrayPool<byte>.Shared.Return(rented, clearArray: true);
         }
+    }
+
+    internal int Unescape(scoped Span<byte> destination)
+    {
+        var remaining = EncodedValue;
+        var written = 0;
+        var doubled = EscapeMode == SeparatedValuesEscapeMode.Double;
+        var escape = doubled ? Quote : (byte)'\\';
+        while (escape.HasValue)
+        {
+            var index = remaining.IndexOf(escape.Value);
+            if (index < 0 || index + 1 == remaining.Length) break;
+            remaining[..index].CopyTo(destination[written..]);
+            written += index;
+            if (!doubled || remaining[index + 1] == escape.Value) index++;
+            destination[written++] = remaining[index];
+            remaining = remaining[(index + 1)..];
+        }
+
+        remaining.CopyTo(destination[written..]);
+        return written + remaining.Length;
     }
 
     public bool ValueEquals(ReadOnlySpan<byte> expected)

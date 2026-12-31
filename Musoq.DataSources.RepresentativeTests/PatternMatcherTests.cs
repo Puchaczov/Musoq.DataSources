@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Musoq.DataSources.Common;
 using Musoq.DataSources.Tests.Common;
@@ -146,6 +147,50 @@ public sealed class PatternMatcherTests
             }
             finally { CultureInfo.CurrentCulture = original; }
         });
+    }
+
+    [TestMethod]
+    [DataRow("(?i)^i$")]
+    [DataRow("(?i)^(?=i)i$")]
+    public async Task PreparedRegex_ConcurrentExecutionsFollowCultureChanges(string pattern)
+    {
+        var predicate = new SourcePredicateRegexMatch(new("Text"), pattern, TimeSpan.FromSeconds(1));
+        var matcher = ProviderRegex.Prepare(predicate);
+        using var barrier = new Barrier(2);
+
+        Task CheckCultures(int offset) => Task.Run(() =>
+        {
+            for (var round = 0; round < 4; round++)
+            {
+                var turkish = (round + offset) % 2 == 0;
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(turkish ? "tr-TR" : "en-US");
+                Assert.IsTrue(barrier.SignalAndWait(TimeSpan.FromSeconds(15)));
+                for (var i = 0; i < 256; i++)
+                {
+                    Assert.AreEqual(!turkish, matcher.IsMatch("I"));
+                    Assert.IsTrue(matcher.IsMatch("i"));
+                    Assert.IsFalse(matcher.IsMatch("ii"));
+                }
+            }
+        });
+
+        await Task.WhenAll(CheckCultures(0), CheckCultures(1));
+        Assert.AreSame(matcher, ProviderRegex.Prepare(predicate));
+    }
+
+    [TestMethod]
+    public void PreparedRegex_AfterTimeoutCanMatchAgainWithTheSameBudget()
+    {
+        var budget = TimeSpan.FromMilliseconds(10);
+        var matcher = ProviderRegex.Prepare(new SourcePredicateRegexMatch(new("Text"), "^(?=(a+)+$)a+$", budget));
+        var input = new string('a', 50_000) + "!";
+        for (var i = 0; i < 2; i++)
+        {
+            var failure = Assert.ThrowsException<RegexMatchTimeoutException>(() => matcher.IsMatch(input));
+            Assert.AreEqual(budget, failure.MatchTimeout);
+            Assert.IsTrue(matcher.IsMatch("aaa"));
+            Assert.IsFalse(matcher.IsMatch("b"));
+        }
     }
 
     [TestMethod]

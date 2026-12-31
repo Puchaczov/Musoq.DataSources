@@ -97,31 +97,61 @@ internal static class ProviderRegex
 
     internal sealed class Matcher
     {
+        private const int MaxParallelEntries = 32;
         private sealed record Entry(string Culture, Regex Regex);
         private readonly string _pattern;
         private readonly TimeSpan _timeout;
         private readonly bool _like;
-        private Entry _entry;
+        private Entry?[] _entries;
+        private volatile bool _matching;
 
         internal Matcher(string pattern, TimeSpan timeout, bool like = false)
         {
             _pattern = pattern;
             _timeout = timeout;
             _like = like;
-            _entry = Create();
+            _entries = [Create()];
         }
 
-        // Keep one immutable front entry per plan. Concurrent executions can use
-        // different cultures without sharing rows or an unbounded culture cache.
-        internal bool IsMatch(string value)
+        internal bool IsMatch(ReadOnlySpan<char> value)
         {
-            var entry = Volatile.Read(ref _entry);
-            if (entry.Culture != CultureInfo.CurrentCulture.Name)
+            var entries = Volatile.Read(ref _entries);
+            if (entries.Length == 1)
+            {
+                // This flag is a hint. If two callers miss the overlap, both can
+                // safely use the same Regex and a later overlap can still expand it.
+                if (!_matching)
+                {
+                    _matching = true;
+                    try { return GetRegex(ref entries[0]).IsMatch(value); }
+                    finally { _matching = false; }
+                }
+
+                entries = Expand(entries);
+            }
+
+            // Spread calls across cached runners without retaining state on worker threads.
+            return GetRegex(ref entries[Thread.GetCurrentProcessorId() % entries.Length]).IsMatch(value);
+        }
+
+        private Entry?[] Expand(Entry?[] single)
+        {
+            // Keep the eagerly validated regex and create other entries only as needed.
+            var entries = new Entry?[Math.Clamp(Environment.ProcessorCount, 2, MaxParallelEntries)];
+            entries[0] = Volatile.Read(ref single[0]);
+            var previous = Interlocked.CompareExchange(ref _entries, entries, single);
+            return previous == single ? entries : previous;
+        }
+
+        private Regex GetRegex(ref Entry? slot)
+        {
+            var entry = Volatile.Read(ref slot);
+            if (entry is null || entry.Culture != CultureInfo.CurrentCulture.Name)
             {
                 entry = Create();
-                Volatile.Write(ref _entry, entry);
+                Volatile.Write(ref slot, entry);
             }
-            return entry.Regex.IsMatch(value);
+            return entry.Regex;
         }
 
         private Entry Create()

@@ -2,6 +2,7 @@
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
         <Version>12.0.0-alpha.3</Version>
         <Authors>Jakub Puchaa</Authors>
@@ -43,6 +44,10 @@
 
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
         <DefineConstants>TRACE;NETSTANDARD2_0;DEBUG</DefineConstants>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <DefineConstants>$(DefineConstants);STRUCTURED_PARTITION_HINTS</DefineConstants>
     </PropertyGroup>
 
     <ItemGroup>

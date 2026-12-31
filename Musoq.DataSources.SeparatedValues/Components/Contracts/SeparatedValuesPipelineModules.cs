@@ -252,7 +252,8 @@ internal readonly record struct SeparatedValuesScanRequest(
     int SkipLines,
     SourceExecutionContext ExecutionContext,
     SeparatedValuesDialect? Dialect = null,
-    Int32ProbeFilter? Probe = null);
+    Int32ProbeFilter? Probe = null,
+    bool CountOnly = false);
 
 internal interface ISeparatedValuesQueryScanPipeline
 {

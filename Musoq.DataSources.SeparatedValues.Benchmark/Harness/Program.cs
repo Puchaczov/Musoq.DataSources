@@ -12,6 +12,12 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
+        if (args is ["sales-probe" or "pattern-probe", var salesFolder, var salesRows, var salesRepetitions, var delimiter] &&
+            delimiter is "comma" or "tab")
+            return SalesProbe.Run(salesFolder, int.Parse(salesRows, System.Globalization.CultureInfo.InvariantCulture),
+                int.Parse(salesRepetitions, System.Globalization.CultureInfo.InvariantCulture), delimiter,
+                patternsOnly: args[0] == "pattern-probe");
+
         if (args is ["text-sequence", var root, var samples, var order])
             return TextEventProbe.RunSequence(root, int.Parse(samples, System.Globalization.CultureInfo.InvariantCulture), order);
 

@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -31,17 +33,7 @@ public class EarlyPatternTests
         File.WriteAllText(path, "Name,Other\n\"keep\"\"one\",other\nreject,other2\n");
         try
         {
-            var schema = new SeparatedValuesSchema();
-            var plan = schema.TryPlanSource("comma", new() { Identity = SourceIdentity.Empty,
-                SourceRuntimeSettings = new Dictionary<string, string> { [SeparatedValuesInferenceOptions.MaximumTimeMillisecondsSettingName] = "1000" },
-                Predicate = new SourcePredicateRegexMatch(new("Name"), "^keep", PatternMatchTimeout), RequiredColumns = [new("Name"), new("Other")] }, path, true, 0);
-            var context = RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan.ExecutionPlan,
-                allColumns: [new SchemaColumn("Name", 0, typeof(string)), new SchemaColumn("Other", 1, typeof(string))]);
-            var contract = SeparatedValuesSourceContract.From(plan.ExecutionPlan);
-            var shape = new QueryRowShape([new QueryRowField(0, 0, "Name", typeof(string), true), new QueryRowField(1, 1, "Other", typeof(string), true)]);
-            Assert.IsTrue(SeparatedValuesQueryShapeMapping.TryCreate(contract,
-                (StructuredExecutionLayout)plan.ExecutionPlan.Properties[SeparatedValuesPlanning.LayoutPropertyName]!, context.AllColumns, shape, out var mapping, out var reason), reason);
-            using var kernel = SeparatedValuesRecordProgram.CompileQuery(contract, context, mapping!).CreateExecutor();
+            using var kernel = CreateNameKernel(path);
             var projector = kernel.CreateQueryProjector<string, NameMaterializer>();
             using var reader = new SeparatedValuesUtf8Reader(path, (byte)',');
             reader.TryRead(out _);
@@ -71,6 +63,54 @@ public class EarlyPatternTests
         finally { File.Delete(path); }
     }
 
+    private static SeparatedValuesRecordKernel CreateNameKernel(string path)
+    {
+        var schema = new SeparatedValuesSchema();
+        var plan = schema.TryPlanSource("comma", new() { Identity = SourceIdentity.Empty,
+            SourceRuntimeSettings = new Dictionary<string, string> { [SeparatedValuesInferenceOptions.MaximumTimeMillisecondsSettingName] = "1000" },
+            Predicate = new SourcePredicateRegexMatch(new("Name"), "^keep", PatternMatchTimeout), RequiredColumns = [new("Name"), new("Other")] }, path, true, 0);
+        var context = RuntimeV2TestContexts.CreateExecutionContext(executionPlan: plan.ExecutionPlan,
+            allColumns: [new SchemaColumn("Name", 0, typeof(string)), new SchemaColumn("Other", 1, typeof(string))]);
+        var contract = SeparatedValuesSourceContract.From(plan.ExecutionPlan);
+        var shape = new QueryRowShape([new QueryRowField(0, 0, "Name", typeof(string), true), new QueryRowField(1, 1, "Other", typeof(string), true)]);
+        Assert.IsTrue(SeparatedValuesQueryShapeMapping.TryCreate(contract,
+            (StructuredExecutionLayout)plan.ExecutionPlan.Properties[SeparatedValuesPlanning.LayoutPropertyName]!, context.AllColumns, shape, out var mapping, out var reason), reason);
+        return SeparatedValuesRecordProgram.CompileQuery(contract, context, mapping!).CreateExecutor();
+    }
+
+    [TestMethod]
+    public void IndexedRegex_UsesShortTextBeforeProjectionAndReusesLongDecodedValues()
+    {
+        var path = Path.GetTempFileName();
+        File.WriteAllText(path, "Name,Other\nkeep,x\nskip,x\n");
+        try
+        {
+            using var kernel = CreateNameKernel(path);
+            var projector = kernel.CreateQueryProjector<string, NameMaterializer>();
+            Assert.IsTrue(kernel.CanFilterIndexed);
+            Assert.AreEqual(1, kernel.ReuseSlots);
+
+            void Check(string name, bool expectedMatch, int retained)
+            {
+                var bytes = System.Text.Encoding.UTF8.GetBytes(name + ",x");
+                ReadOnlySpan<int> starts = [0, bytes.Length - 1];
+                Assert.AreEqual(expectedMatch, kernel.MatchesIndexed(bytes, starts), name);
+                Assert.AreEqual(retained, kernel.RetainedDecodedStrings, name);
+                if (expectedMatch)
+                    Assert.AreEqual(name, projector.MaterializePlain(bytes, starts, 1));
+                kernel.ClearRecord();
+                Assert.AreEqual(0, kernel.RetainedDecodedStrings);
+            }
+
+            Check("skip-Łódź", false, 0);
+            Check("keep-東京", true, 0);
+            Check("keep" + new string('a', 252), true, 0);
+            Check("keep" + new string('b', 253), true, 1);
+            Check("keep-after-long", true, 0);
+        }
+        finally { File.Delete(path); }
+    }
+
     [TestMethod]
     public void EscapedPredicateAndOutput_ShareOnlyOverlappingDecodedValues()
     {
@@ -88,6 +128,98 @@ public class EarlyPatternTests
             Assert.AreEqual(2L, metrics["Pattern.ReusedStrings"]);
         }
         finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void LikeSuffix_RejectsOnEncodedBytesAndProjectsOriginalSpelling()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".csv");
+        File.WriteAllText(path, "Name,Age\nNorth.HQ,1\nSão.hQ,2\nsouth-branch,3\n\"East.Hq\",4\n\"West\"\"Tower.Hq\",5\n\"Remote\"\"Branch\",6\n");
+        try
+        {
+            var metrics = new PatternWorkMetrics();
+            var source = Open(path, metrics, new SourcePredicateStringMatch(
+                new("Name"), SourceStringMatchKind.Suffix, "%.hq", ".hq"));
+            CollectionAssert.AreEqual(new[] { "North.HQ", "São.hQ", "East.Hq", "West\"Tower.Hq" },
+                source.Chunks.SelectMany(chunk => chunk).ToArray());
+            Assert.AreEqual(1L, metrics["Pattern.ReuseSlots"]);
+            Assert.AreEqual(0L, metrics["Pattern.DecodedStrings"]);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void EscapedLike_UsesOnlyUnaffectedEdgesAndFallsBackAcrossEscapes()
+    {
+        foreach (var (encoded, escape, quote) in new[]
+        {
+            ("a||b||Cd", SeparatedValuesEscapeMode.Double, (byte)'|'),
+            ("a||bc||d", SeparatedValuesEscapeMode.Double, (byte)'|'),
+            ("a\\|b\\Cd", SeparatedValuesEscapeMode.Backslash, (byte)'|'),
+            ("a\\\\bc\\\\d", SeparatedValuesEscapeMode.Backslash, (byte)'|'),
+            ("Äß\"\"東京\\a", SeparatedValuesEscapeMode.Double, (byte)'"')
+        })
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(encoded);
+            var field = new SeparatedValuesUtf8Field(bytes, 0, true, true, escape, quote: quote);
+            var decoded = field.Decode();
+            foreach (var kind in new[] { SourceStringMatchKind.Prefix, SourceStringMatchKind.Suffix })
+            foreach (var needle in new[] { "a", "d", "cd", "a|", "a|b", "|cd", "|d", "\\d", "a\\", "a\\b", "AB", "abcde", "a||bc||d", "a|bc|d" })
+            {
+                var prefix = kind == SourceStringMatchKind.Prefix;
+                var pattern = new SourcePredicateStringMatch(new("Name"), kind, prefix ? needle + "%" : "%" + needle, needle);
+                var matcher = new SeparatedValuesUtf8Pattern(pattern);
+                var expected = new Regex((prefix ? @"\A" : "") + Regex.Escape(needle) + (prefix ? "" : @"\z"),
+                    RegexOptions.IgnoreCase | RegexOptions.Singleline, PatternMatchTimeout);
+                Assert.AreEqual(expected.IsMatch(decoded), matcher.Matches(field, null, -1), $"{kind} {encoded} {needle}");
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow("en-US")]
+    [DataRow("tr-TR")]
+    [DataRow("az-Latn-AZ")]
+    public void LiteralLike_MatchesTheCultureAwareRegexAcrossFieldBoundaries(string culture)
+    {
+        var original = CultureInfo.CurrentCulture;
+        var path = Path.GetTempFileName();
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            string[] values =
+            [
+                "i", "I", "İ", "ı", "İzmir", "IZMIR", "K", "K", "k", "a.K", "A.K", "東京.k",
+                "K.A", "AB", "ab", "cab", "ba", "é", "É", "e\u0301", "a\nb", "ab\n", "a\"b", "",
+                new string('x', 254) + "AB", new string('x', 255) + "AB"
+            ];
+            File.WriteAllLines(path, new[] { "Name,Age" }.Concat(values.Select(value =>
+                "\"" + value.Replace("\"", "\"\"") + "\",1")));
+            foreach (var (kind, needle) in new[]
+            {
+                (SourceStringMatchKind.Exact, "i"), (SourceStringMatchKind.Prefix, "I"),
+                (SourceStringMatchKind.Exact, "k"), (SourceStringMatchKind.Prefix, "K."),
+                (SourceStringMatchKind.Suffix, ".k"), (SourceStringMatchKind.Suffix, "ab"),
+                (SourceStringMatchKind.Contains, "i"), (SourceStringMatchKind.Contains, "AB"),
+                (SourceStringMatchKind.Contains, "\""), (SourceStringMatchKind.Exact, "é")
+            })
+            {
+                var prefix = kind is SourceStringMatchKind.Prefix or SourceStringMatchKind.Exact;
+                var suffix = kind is SourceStringMatchKind.Suffix or SourceStringMatchKind.Exact;
+                var pattern = (prefix ? "" : "%") + needle + (suffix ? "" : "%");
+                var regex = new Regex((prefix ? @"\A" : "") + Regex.Escape(needle) + (suffix ? @"\z" : ""),
+                    RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, PatternMatchTimeout);
+                var predicate = new SourcePredicateStringMatch(new("Name"), kind, pattern, needle);
+                var source = Open(path, new PatternWorkMetrics(), predicate);
+                CollectionAssert.AreEqual(values.Where(value => regex.IsMatch(value)).ToArray(),
+                    source.Chunks.SelectMany(chunk => chunk).ToArray(), pattern);
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+            File.Delete(path);
+        }
     }
 
     [TestMethod]

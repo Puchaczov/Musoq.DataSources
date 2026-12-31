@@ -480,6 +480,181 @@ public class SeparatedValuesParallelBlockPipelineTests
     }
 
     [TestMethod]
+    [DataRow(7)]
+    [DataRow(256)]
+    public void ExactCount_ValidatesLogicalRecordsWithoutMaterializingRows(int blockSize)
+    {
+        WithCsv("A,B\r\nα,1\r\n\"two\r\nlines\",2\r\n\r\nx,3\r\nlast,4", path =>
+        {
+            var source = CountSource(path, blockSize);
+            Assert.IsTrue(source.TryGetExactCount(CancellationToken.None, out var count));
+            Assert.AreEqual(4L, count);
+        });
+    }
+
+    [TestMethod]
+    [DataRow(31)]
+    [DataRow(4096)]
+    public void ExactCount_IndexedPatternsRespectNullMissingNegationAndMultipleColumns(int blockSize)
+    {
+        const string rows = "keep,x\r\nKEEP,xy\r\nkeep\r\nkeep,\r\nkeep,zX\r\nkeep,Z\r\nskip,b\r\n";
+        WithCsv("A,B\r\n" + string.Concat(Enumerable.Repeat(rows, 25)), path =>
+        {
+            var predicate = new SourcePredicateLogical(SourcePredicateLogicalOperator.And,
+                new SourcePredicateStringMatch(new("A"), SourceStringMatchKind.Prefix, "ke%", "ke"),
+                new SourcePredicateStringMatch(new("B"), SourceStringMatchKind.Suffix, "%x", "x", isNegated: true));
+            var plan = DeclaredZeroColumnPlan(path, predicate);
+            Assert.IsNotNull(plan.AcceptedPredicate);
+            var source = CountSource(path, blockSize, plan);
+            Assert.IsTrue(source.TryGetExactCount(CancellationToken.None, out var actual));
+            Assert.AreEqual(100L, actual);
+        });
+    }
+
+    [TestMethod]
+    [DataRow(true, false, 4L)]
+    [DataRow(true, true, 2L)]
+    [DataRow(false, true, 3L)]
+    public void ExactCount_AppliesAcceptedFiltersBeforeSlices(bool filtered, bool sliced, long expected)
+    {
+        WithCsv("A,B\nskip,x\nkeep,x\nskip,x\nkeep,x\nkeep,x\nkeep,x\nskip,x\n", path =>
+        {
+            var predicate = filtered
+                ? new SourcePredicateComparison(SourcePredicateComparisonOperator.Equal,
+                    new SourcePredicateColumn(new SourceColumnRef("A")), new SourcePredicateLiteral("keep"))
+                : null;
+            var plan = DeclaredZeroColumnPlan(path, predicate, sliced ? 2L : null, sliced ? 3L : null);
+            if (filtered)
+                Assert.IsNotNull(plan.AcceptedPredicate);
+            var source = CountSource(path, 19, plan);
+            Assert.IsTrue(source.TryGetExactCount(CancellationToken.None, out var actual));
+            Assert.AreEqual(expected, actual);
+        });
+    }
+
+    [TestMethod]
+    public void ExactCount_ReportsExcessWidthInsideAnOtherwiseValidBlock()
+    {
+        WithCsv("A,B\n1,2\n3,4\n5,6,7\n8,9\n", path =>
+        {
+            var source = CountSource(path, 256);
+            var error = Assert.ThrowsExactly<StructuredSchemaDriftException>(
+                () => source.TryGetExactCount(CancellationToken.None, out _));
+            StringAssert.Contains(error.Message, "row 3");
+        });
+    }
+
+    [TestMethod]
+    public void ExactCount_ValidatesUtf8AndCancellation()
+    {
+        WithBytes([.. "A,B\n1,2\n3,"u8, 0xff, (byte)'\n'], path =>
+        {
+            var source = CountSource(path, 128);
+            Assert.ThrowsExactly<OperationCanceledException>(
+                () => source.TryGetExactCount(new CancellationToken(true), out _));
+            Assert.ThrowsExactly<InvalidDataException>(
+                () => source.TryGetExactCount(CancellationToken.None, out _));
+        });
+    }
+
+    [TestMethod]
+    public async Task BlockRelease_KeepsSlotUntilDisposedAndDrainsDuringCancellation()
+    {
+        using var slots = new SemaphoreSlim(0, 2);
+        using var resume = new ManualResetEventSlim();
+        using var stop = new CancellationTokenSource();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelling = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = new Mock<IDisposable>();
+        first.Setup(value => value.Dispose()).Callback(() =>
+        {
+            entered.SetResult();
+            if (!resume.Wait(TimeSpan.FromSeconds(15)))
+                throw new TimeoutException();
+        });
+        var next = new Mock<IDisposable>();
+
+        async Task CancelDuringRelease()
+        {
+            await using var releases = new SeparatedValuesBlockReleaser(slots);
+            releases.Release(first.Object, true);
+            await entered.Task;
+            releases.Release(next.Object, true);
+            stop.Cancel();
+            cancelling.SetResult();
+            stop.Token.ThrowIfCancellationRequested();
+        }
+
+        var operation = CancelDuringRelease();
+        try
+        {
+            await cancelling.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            next.Verify(value => value.Dispose(), Times.Once);
+            Assert.AreEqual(1, slots.CurrentCount);
+            Assert.IsFalse(operation.IsCompleted);
+        }
+        finally
+        {
+            resume.Set();
+        }
+
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => operation.WaitAsync(TimeSpan.FromSeconds(5)));
+        first.Verify(value => value.Dispose(), Times.Once);
+        Assert.AreEqual(2, slots.CurrentCount);
+    }
+
+    [TestMethod]
+    public async Task BlockRelease_PropagatesDisposalFailureAndRestoresSlot()
+    {
+        using var slots = new SemaphoreSlim(0, 1);
+        var result = new Mock<IDisposable>();
+        result.Setup(value => value.Dispose()).Throws(new IOException("release failed"));
+        var releases = new SeparatedValuesBlockReleaser(slots);
+        releases.Release(result.Object, true);
+        await Assert.ThrowsExactlyAsync<IOException>(() => releases.DisposeAsync().AsTask());
+        Assert.AreEqual(1, slots.CurrentCount);
+        result.Verify(value => value.Dispose(), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task MappedView_UsesUnalignedOffsetAndStaysAliveUntilItsBlockIsDisposed()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(path, "header\n123456789"u8.ToArray());
+            using var source = new MappedSeparatedValuesByteBlockSource(path, 16);
+            using var block = await source.ReadAsync(0, 7, 9, CancellationToken.None);
+            source.Dispose();
+            Assert.IsTrue(block.Span.SequenceEqual("123456789"u8));
+            block.Dispose();
+            Assert.ThrowsExactly<ObjectDisposedException>(() => _ = block.Span.Length);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static SeparatedValuesQueryRowSource<TestRow0, NeverMaterialize> CountSource(
+        string path, int blockSize, SourceExecutionPlan? plan = null)
+    {
+        plan ??= DeclaredZeroColumnPlan(path);
+        var context = RuntimeV2TestContexts.CreateExecutionContext(allColumns: [], executionPlan: plan);
+        var scan = new SeparatedValuesScanPipeline(
+            new SeparatedValuesParallelBlockScanPipeline(blockSize: blockSize), forceParallel: true);
+        return new SeparatedValuesQueryRowSource<TestRow0, NeverMaterialize>(path, ",", true, 0,
+            new QueryScopedRowSourceRequest(context, new QueryRowShape([])), scan);
+    }
+
+    private readonly struct NeverMaterialize : IQueryRowMaterializer<TestRow0>
+    {
+        public static TestRow0 Materialize<TReader>(scoped ref TReader reader)
+            where TReader : IQuerySourceFieldReader, allows ref struct =>
+            throw new AssertFailedException("An exact count must not instantiate a row.");
+    }
+
+    [TestMethod]
     public void ParallelFailures_AreReportedInSourceOrder()
     {
         const int blockSize = 64 * 1024;
@@ -610,7 +785,8 @@ public class SeparatedValuesParallelBlockPipelineTests
             .ExecutionPlan;
     }
 
-    private static SourceExecutionPlan DeclaredZeroColumnPlan(string path)
+    private static SourceExecutionPlan DeclaredZeroColumnPlan(
+        string path, SourcePredicateExpression? predicate = null, long? skip = null, long? take = null)
     {
         var settings = new Dictionary<string, string>
         {
@@ -639,10 +815,10 @@ public class SeparatedValuesParallelBlockPipelineTests
                     Identity = SourceIdentity.Empty,
                     RequiredColumns = [],
                     SourceRuntimeSettings = settings,
-                    Predicate = null,
+                    Predicate = predicate,
                     OrderBy = [],
-                    Skip = null,
-                    Take = null
+                    Skip = skip,
+                    Take = take
                 },
                 path,
                 true,

@@ -291,7 +291,7 @@ public class SeparatedValuesSchema : SchemaBase, IQueryScopedRowSourceSchema
             Diagnostics = contract.Diagnostics,
             ContractDiagnostics = [],
             ComputedProjectionCapabilities = SourceComputedProjectionCapabilities.AllPortable,
-            ExecutionPermissions = SourceExecutionPermissions.OrderedPartitions,
+            ExecutionPermissions = SourceExecutionPermissions.OrderedPartitions | SourceExecutionPermissions.ExactCount,
             TransferCapabilities = SourceTransferCapabilities.QueryScopedRows |
                                     SourceTransferCapabilities.LogicalScalarReads
         };
@@ -605,7 +605,8 @@ public class SeparatedValuesSchema : SchemaBase, IQueryScopedRowSourceSchema
         var hasHeader = parameters.GetValue<bool>(1 + offset);
         var skipLines = parameters.GetValue<int>(2 + offset);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        ArgumentException.ThrowIfNullOrWhiteSpace(separator);
+        if (delimited)
+            ArgumentException.ThrowIfNullOrWhiteSpace(separator);
         _ = SeparatedValuesFormat.GetSeparatorByte(separator);
         ArgumentOutOfRangeException.ThrowIfNegative(skipLines);
         return new SourceParameters(path, separator, hasHeader, skipLines);

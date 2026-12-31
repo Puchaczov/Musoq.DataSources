@@ -3,7 +3,9 @@
 using System;
 using System.Buffers;
 using System.IO;
+using System.IO.MemoryMappedFiles;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -66,12 +68,72 @@ internal enum SeparatedValuesCompactValidationError : byte
     ExcessColumns
 }
 
-internal sealed class RandomAccessSeparatedValuesByteBlockSourceFactory : ISeparatedValuesByteBlockSourceFactory
+internal sealed class SeparatedValuesByteBlockSourceFactory : ISeparatedValuesByteBlockSourceFactory
 {
     public ISeparatedValuesByteBlockSource Open(string path, long expectedLength)
     {
+        // Windows file sharing prevents truncation while a view is alive. On platforms where
+        // another writer could truncate a mapping, keep using checked random-access reads.
+        if (OperatingSystem.IsWindows() && Environment.Is64BitProcess &&
+            expectedLength >= SeparatedValuesParallelScanOptions.AutomaticCrossoverBytes &&
+            path.Length >= 3 && Path.IsPathFullyQualified(path) && char.IsAsciiLetter(path[0]) && path[1] == ':')
+        {
+            try
+            {
+                if (new DriveInfo(path[..3]).DriveType == DriveType.Fixed)
+                    return new MappedSeparatedValuesByteBlockSource(path, expectedLength);
+            }
+            catch (Exception error) when (error is IOException or NotSupportedException or UnauthorizedAccessException)
+            {
+                // A volume can support ordinary reads but prohibit mapping.
+            }
+        }
+
         return new RandomAccessSeparatedValuesByteBlockSource(path, expectedLength);
     }
+}
+
+internal sealed class MappedSeparatedValuesByteBlockSource : ISeparatedValuesByteBlockSource
+{
+    private readonly MemoryMappedFile _file;
+
+    public MappedSeparatedValuesByteBlockSource(string path, long expectedLength)
+    {
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            if (stream.Length != expectedLength)
+                throw new IOException($"Separated-values source '{path}' changed length after planning.");
+            _file = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.Read,
+                HandleInheritability.None, leaveOpen: false);
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
+    }
+
+    public ValueTask<SeparatedValuesByteBlock> ReadAsync(
+        long sequence, long offset, int count, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegative(sequence);
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        var view = _file.CreateViewAccessor(offset, count, MemoryMappedFileAccess.Read);
+        try
+        {
+            return new ValueTask<SeparatedValuesByteBlock>(new SeparatedValuesByteBlock(sequence, offset, view, count));
+        }
+        catch
+        {
+            view.Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose() => _file.Dispose();
 }
 
 internal sealed class RandomAccessSeparatedValuesByteBlockSource : ISeparatedValuesByteBlockSource
@@ -138,6 +200,8 @@ internal sealed class RandomAccessSeparatedValuesByteBlockSource : ISeparatedVal
 internal sealed class SeparatedValuesByteBlock : IDisposable
 {
     private byte[]? _buffer;
+    private MemoryMappedViewAccessor? _view;
+    private readonly nint _address;
     private SeparatedValuesStructuralMemoryBudget.Lease? _memoryLease;
 
     public SeparatedValuesByteBlock(
@@ -163,9 +227,27 @@ internal sealed class SeparatedValuesByteBlock : IDisposable
 
     public int Length { get; }
 
-    public byte[] Buffer => _buffer ?? throw new ObjectDisposedException(nameof(SeparatedValuesByteBlock));
+    // The block owns the view through framing, materialization and any ordered replay.
+    // The accessor rounds its mapping down to the system allocation granularity.
+    internal unsafe SeparatedValuesByteBlock(long sequence, long offset, MemoryMappedViewAccessor view, int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((long)length, view.Capacity);
+        Sequence = sequence;
+        Offset = offset;
+        Length = length;
+        _view = view;
+        var adjustment = view.PointerOffset;
+        byte* address = null;
+        view.SafeMemoryMappedViewHandle.AcquirePointer(ref address);
+        _address = (nint)(address + adjustment);
+    }
 
-    public ReadOnlySpan<byte> Span => Buffer.AsSpan(0, Length);
+    internal bool IsMapped => _view is not null;
+
+    public unsafe ReadOnlySpan<byte> Span => _view is not null
+        ? new ReadOnlySpan<byte>((void*)_address, Length)
+        : (_buffer ?? throw new ObjectDisposedException(nameof(SeparatedValuesByteBlock))).AsSpan(0, Length);
 
     public void AttachMemoryLease(SeparatedValuesStructuralMemoryBudget.Lease lease)
     {
@@ -179,6 +261,13 @@ internal sealed class SeparatedValuesByteBlock : IDisposable
 
     public void Dispose()
     {
+        var view = Interlocked.Exchange(ref _view, null);
+        if (view is not null)
+        {
+            view.SafeMemoryMappedViewHandle.ReleasePointer();
+            view.Dispose();
+        }
+
         var buffer = Interlocked.Exchange(ref _buffer, null);
         if (buffer is not null)
             ArrayPool<byte>.Shared.Return(buffer);
@@ -483,6 +572,9 @@ internal sealed class QuoteParitySeparatedValuesRecordBoundaryAnalyzer : ISepara
             validationErrorTailRow);
     }
 
+    // A single call scans an entire block. Medium files can finish before tiered
+    // compilation reaches this loop, especially when several workers start together.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static SeparatedValuesBlockAnalysis AnalyzeVectorFraming(
         SeparatedValuesByteBlock block,
         SeparatedValuesFramingAnalysisOptions options)

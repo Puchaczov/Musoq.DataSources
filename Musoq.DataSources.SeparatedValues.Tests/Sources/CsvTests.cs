@@ -31,6 +31,28 @@ public class CsvTests
     }
 
     [TestMethod]
+    public void TabSourceOpensWithTheSeparatorAcceptedDuringPlanning()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "Product\tUnits\nTea\t42\n");
+            var file = path.Replace('\\', '/').Replace("'", "''");
+            using var vm = CreateAndRunVirtualMachine(
+                "table Items { Product: string, Units: int? }; " +
+                "couple separatedvalues.tab with table Items as Inventory; " +
+                $"select Product, Units from Inventory('{file}', true, 0)");
+            var row = vm.Run().Single();
+            Assert.AreEqual("Tea", row.GetValue<string>(0));
+            Assert.AreEqual(42, row.GetValue<int?>(1));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     public void SimpleSelectWithSkipLinesTest()
     {
         var query =

@@ -4,6 +4,9 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Channels;
@@ -45,7 +48,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockSize);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ioDepth);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(ioDepth, MaximumReadAhead);
-        _blockSourceFactory = blockSourceFactory ?? new RandomAccessSeparatedValuesByteBlockSourceFactory();
+        _blockSourceFactory = blockSourceFactory ?? new SeparatedValuesByteBlockSourceFactory();
         _boundaryAnalyzer = boundaryAnalyzer ?? new QuoteParitySeparatedValuesRecordBoundaryAnalyzer();
         _blockSize = blockSize;
         _outputMemoryBudget = outputMemoryBudget ?? SeparatedValuesOutputMemoryBudget.Shared;
@@ -124,11 +127,14 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             request.SeparatorByte,
             contract.Snapshot.Columns.Length);
         var partitions = writer as SeparatedValuesPartitionWriter<TRow>;
+        await using var releases = new SeparatedValuesBlockReleaser(reorderSlots);
+        var overlapUnmapping = partitions?.HasPendingRowLimit == true && workerCount > 1;
         var producer = ProduceAsync<TRow, TMaterialization>(
             contract,
             dialect,
             work.Writer,
             partitions,
+            request.CountOnly,
             workerCount,
             reorderSlots,
             useCompactAnalysis,
@@ -196,8 +202,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                     {
                         if (ready.RetainedBlock is { } retained)
                             partitions!.EndBlock(retained.SelectedRowCount);
-                        ready.Dispose();
-                        reorderSlots.Release();
+                        releases.Release(ready, overlapUnmapping && ready.RetainedBlock?.Block?.IsMapped == true);
                     }
                 }
             }
@@ -237,6 +242,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         SeparatedValuesDialect dialect,
         ChannelWriter<BlockJob<TRow>> writer,
         SeparatedValuesPartitionWriter<TRow>? partitions,
+        bool countOnly,
         int workerCount,
         SemaphoreSlim reorderSlots,
         bool useCompactAnalysis,
@@ -270,7 +276,13 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             snapshot.Identity.CanonicalPath,
             snapshot.Identity.Length);
         using var carry = new PooledRecordAccumulator(MaximumRecordSize);
-        var readAhead = _ioDepth;
+        // Opening a view is synchronous. Let workers fault in several independent windows
+        // concurrently, still subject to the same structural memory and CPU permits.
+        // Chunk readers retain materialized rows as well as input views.
+        var window = partitions is null && !countOnly ? 6 : 12;
+        var readAhead = source is MappedSeparatedValuesByteBlockSource
+            ? Math.Clamp(workerCount, _ioDepth, Math.Max(_ioDepth, window))
+            : _ioDepth;
         var nextOffset = contract.DataStartOffset;
         var blockSequence = 0L;
         var workSequence = 0L;
@@ -773,7 +785,8 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             partition: partition,
             widthValidated: item.CompactTailValidated &&
                             item.CompactValidationError == SeparatedValuesCompactValidationError.None,
-            rowLimit: item.SelectedRowCount);
+            rowLimit: item.SelectedRowCount,
+            countOnly: request.CountOnly);
 
         var selectedEnd = checked(item.SelectedRowOffset + item.SelectedRowCount);
         var prefixRows = item.Prefix.Length > 0 ? 1L : 0L;
@@ -819,6 +832,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                     tailSkip,
                     tailTake,
                     tailSkip == 0 && tailTake == item.RowCount - prefixRows,
+                    item.CompactValidationError == SeparatedValuesCompactValidationError.None,
                     contract.Snapshot.Identity.CanonicalPath,
                     item.StartRow + item.SelectedRowOffset + 1);
             }
@@ -958,6 +972,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
         long skipRecords,
         long takeRecords,
         bool completeTail,
+        bool widthValidated,
         string sourcePath,
         long firstRowNumber)
         where TProjector : struct, ISeparatedValuesRowProjector<TRow>
@@ -973,7 +988,7 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
             ? (start, end)
             : LocateSelectedRecords(bytes, start, end, skipRecords, takeRecords);
 
-        if (!recordsAreAscii)
+        if (!recordsAreAscii && !System.Text.Unicode.Utf8.IsValid(bytes[selectedStart..selectedEnd]))
         {
             try
             {
@@ -987,6 +1002,16 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
                     "column '<malformed UTF-8 field>' is not valid UTF-8.",
                     exception);
             }
+        }
+
+        // A framing error must still be reported at its original row, even with no projected fields.
+        if (completeTail && widthValidated && processor.TryCountValidatedTail(takeRecords))
+            return;
+
+        if (widthValidated && processor.CanIndexFields)
+        {
+            ProjectIndexedRecords(bytes[selectedStart..selectedEnd], separator, processor);
+            return;
         }
 
         var recordStart = selectedStart;
@@ -1015,6 +1040,67 @@ internal sealed class SeparatedValuesParallelBlockScanPipeline : ISeparatedValue
 
             recordStart = boundary + 1;
         }
+    }
+
+    // The framing pass proved the maximum width, UTF-8 and unquoted record boundaries.
+    // Reuse a single index for the block. Slots can be sparse or in any projection order.
+    private static void ProjectIndexedRecords<TRow, TProjector>(
+        ReadOnlySpan<byte> bytes,
+        byte separator,
+        SeparatedValuesProjectedRowProcessor<TRow, TProjector> processor)
+        where TProjector : struct, ISeparatedValuesRowProjector<TRow>
+    {
+        Span<int> starts = stackalloc int[SeparatedValuesRecordKernel.MaximumIndexedWidth];
+        starts[0] = 0;
+        var width = 1;
+        var start = 0;
+        var offset = 0;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            var separators = Vector256.Create(separator);
+            var newlines = Vector256.Create((byte)'\n');
+            ref var first = ref MemoryMarshal.GetReference(bytes);
+            for (; offset <= bytes.Length - Vector256<byte>.Count; offset += Vector256<byte>.Count)
+            {
+                var block = Vector256.LoadUnsafe(ref first, (nuint)offset);
+                var ends = Vector256.Equals(block, newlines).ExtractMostSignificantBits();
+                var events = ends | Vector256.Equals(block, separators).ExtractMostSignificantBits();
+                while (events != 0)
+                {
+                    var bit = BitOperations.TrailingZeroCount(events);
+                    events &= events - 1;
+                    var boundary = offset + bit;
+                    if ((ends & (1u << bit)) == 0)
+                    {
+                        starts[width++] = boundary + 1 - start;
+                        continue;
+                    }
+
+                    var end = TrimCarriageReturn(bytes, start, boundary);
+                    if (end > start)
+                        processor.ProjectIndexed(bytes[start..end], starts[..width]);
+                    start = boundary + 1;
+                    width = 1;
+                }
+            }
+        }
+
+        for (; offset < bytes.Length; offset++)
+        {
+            if (bytes[offset] == separator)
+                starts[width++] = offset + 1 - start;
+            else if (bytes[offset] == (byte)'\n')
+            {
+                var end = TrimCarriageReturn(bytes, start, offset);
+                if (end > start)
+                    processor.ProjectIndexed(bytes[start..end], starts[..width]);
+                start = offset + 1;
+                width = 1;
+            }
+        }
+
+        if (start != bytes.Length)
+            throw new InvalidDataException("A compact selected range ended without its expected record boundary.");
     }
 
     private static void ThrowCompactValidationError(
@@ -1300,6 +1386,38 @@ internal sealed record SeparatedValuesFinalizedBlock(
     int LastTailRecordEndOffset,
     int FirstBoundary,
     int LastBoundary);
+
+// Mapped views are retained for ordered replay. Once a block is committed or
+// replayed, overlap its unmap with the next merge. Keep its reorder slot until
+// disposal finishes, and drain the single outstanding task even on cancellation.
+internal sealed class SeparatedValuesBlockReleaser(SemaphoreSlim slots) : IAsyncDisposable
+{
+    private Task _pending = Task.CompletedTask;
+
+    public void Release(IDisposable result, bool defer)
+    {
+        if (defer && _pending.IsCompletedSuccessfully)
+            _pending = ReleaseAsync(result);
+        else
+            ReleaseNow(result);
+    }
+
+    private Task ReleaseAsync(IDisposable result) => Task.Run(() => ReleaseNow(result));
+
+    private void ReleaseNow(IDisposable result)
+    {
+        try
+        {
+            result.Dispose();
+        }
+        finally
+        {
+            slots.Release();
+        }
+    }
+
+    public ValueTask DisposeAsync() => new(_pending);
+}
 
 internal sealed class SeparatedValuesBlockWorkResult<TRow> : IDisposable
 {

@@ -8,6 +8,40 @@ dotnet run -c Release --project Musoq.DataSources.SeparatedValues.Benchmark -- -
 
 Setup generates signed amounts with one to four fractional digits and 512 repeated UTF-8 keys. It checks every result before measurement. Parsing includes addition. The average pair isolates the decimal merge guard. Merging measures one partial containing 128 contributions per operation. The other methods measure one input value per operation.
 
+## Comparing compiled sales queries
+
+Run each revision from the repository root with its own output directory. The arguments select the directory,
+row count, timed repetitions and delimiter. Replace `comma` with `tab` for TSV.
+
+```powershell
+dotnet run -c Release --project Musoq.DataSources.SeparatedValues.Benchmark -- sales-probe .artifacts/sales/control 3000000 5 comma
+```
+
+The probe generates orders with nullable amounts, mixed decimal scales, dates and Unicode regions.
+It checks counts, a selective filter, a join with duplicate keys, customer groups, day and region groups,
+and two concurrent scans. Timings include consuming the result. File generation, compilation and verification
+run outside the timer. The temporary input files are removed when the probe exits.
+
+Read each JSONL file by query `name`. Exclude the two warmups where `round` is negative.
+Use the median `ms` per process and divide the control median by the candidate median for speedup.
+Reverse process order for the next pair. Calculate input GB/s as `size * scans / (ms * 1000000)`,
+which counts both reads in the concurrent case. Compare `cpuMs` and allocated `bytes` separately.
+
+## Comparing pattern filters
+
+Use the same sales fixture to compare a case-insensitive suffix, a regular expression and a
+lookbehind assertion. All three must count the same London orders. The fourth case
+repeats the suffix query with one worker. Replace `comma` with `tab` for TSV.
+
+```powershell
+dotnet run -c Release --project Musoq.DataSources.SeparatedValues.Benchmark -- pattern-probe .artifacts/patterns/control 3000000 5 comma
+```
+
+Compare `like`, `rlike`, `rlike-lookbehind` and `like-serial` separately. Use the same input
+size and worker budget for each revision. Compare the first execution (`round = -2`) separately
+from the warm measurements (`round >= 0`). Check `bytes` as well as `ms` and `cpuMs` to see
+whether parallel workers avoid repeated allocations.
+
 ## Inspecting a recorded execution
 
 Use a local DotNetDiagnostics provider compatible with the host. Bind $capture to an offline trace or a matching profile index. Check event loss, available providers, stack coverage and process count before interpreting samples. These queries assume one workload process. Use a separate capture for each run.

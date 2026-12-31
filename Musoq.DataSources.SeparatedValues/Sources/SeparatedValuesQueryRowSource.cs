@@ -52,6 +52,13 @@ internal sealed class SeparatedValuesQueryRowSource<TRow, TMaterializer> : RowSo
 
     public Int32ProbeFilter? Probe { get; set; }
 
+    internal bool TryGetExactCount(CancellationToken token, out long count)
+    {
+        count = 0;
+        return Probe is null && _scanPipeline is SeparatedValuesScanPipeline pipeline &&
+               pipeline.TryGetExactCount<TRow, TMaterializer>(_request, _shape, token, out count);
+    }
+
     internal bool TryConsumePartitions(
         IOrderedPartitionConsumer<TRow> consumer, int maximumParallelism, CancellationToken token)
     {
@@ -67,10 +74,25 @@ internal sealed class SeparatedValuesQueryRowSource<TRow, TMaterializer> : RowSo
 
 internal class SeparatedValuesPartitionSource<TRow, TMaterializer>(
     SeparatedValuesQueryRowSource<TRow, TMaterializer> rows, CancellationToken token)
-    : ProviderRowSource<TRow>(rows, SeparatedValuesSchema.Reports, token), IPartitionedRowSource<TRow>
+    : ProviderRowSource<TRow>(rows, SeparatedValuesSchema.Reports, token), IPartitionedRowSource<TRow>, IExactCountSource
     where TMaterializer : struct, IQueryRowMaterializer<TRow>
 {
     protected SeparatedValuesQueryRowSource<TRow, TMaterializer> Rows { get; } = rows;
+
+    public bool TryGetExactCount(CancellationToken token, out long count)
+    {
+        // A probe can receive a runtime filter after the source has been created.
+        if (this is IInt32ProbeFilterSource)
+        {
+            count = 0;
+            return false;
+        }
+
+        long result = 0;
+        var accepted = Diagnostics.Run(() => Rows.TryGetExactCount(token, out result), QueryToken);
+        count = result;
+        return accepted;
+    }
 
     public virtual bool TryConsumePartitions(
         IOrderedPartitionConsumer<TRow> consumer, int maximumParallelism, CancellationToken cancellationToken)

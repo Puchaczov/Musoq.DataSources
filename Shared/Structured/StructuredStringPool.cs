@@ -1,9 +1,13 @@
 #nullable enable
 
 using System;
+using System.Buffers.Binary;
+using System.Numerics;
 using System.Text;
 using System.Threading;
 
+// This file is linked into multiple providers. Sources supplying key hints
+// to partitioned consumers store two 32-bit values in place of a 64-bit hash.
 namespace Musoq.DataSources.Structured;
 
 internal sealed class StructuredStringPool
@@ -61,8 +65,8 @@ internal sealed class StructuredStringPool
     internal string GetOrAddUtf8(int sourceOrdinal, ReadOnlySpan<byte> utf8, string? decodedValue)
         => GetOrAddUtf8(sourceOrdinal, utf8, decodedValue, out _);
 
-    // A hint is local to the current table. Rehashing can change it, but the canonical
-    // string remains the same and callers verify identity before using a hint.
+    // A hint is local to the current column. Grouping consumers must verify the
+    // actual string because hints are never equality keys.
     internal string GetOrAddUtf8(
         int sourceOrdinal,
         ReadOnlySpan<byte> utf8,
@@ -84,6 +88,15 @@ internal sealed class StructuredStringPool
         if (existingColumn?.TryGet(hash, utf8, out var existing, out slot) == true)
             return existing;
 
+#if STRUCTURED_PARTITION_HINTS
+        // Keep the lock and allocation path out of the partition worker's lookup.
+        return AddMissing(sourceOrdinal, hash, utf8, decodedValue, out slot);
+    }
+
+    private string AddMissing(int sourceOrdinal, uint hash, ReadOnlySpan<byte> utf8, string? decodedValue, out int slot)
+    {
+        slot = -1;
+#endif
         var decoded = decodedValue ?? Encoding.UTF8.GetString(utf8);
         var retainedSize = EstimateRetainedSize(utf8.Length, decoded.Length);
 
@@ -127,18 +140,44 @@ internal sealed class StructuredStringPool
                 column = replacement;
             }
 
+#if STRUCTURED_PARTITION_HINTS
+            // Dense IDs keep the partition cache compact and survive table growth.
+            slot = column.Count;
+            column.Add(new Entry(hash, slot, utf8.ToArray(), decoded), retainedSize);
+#else
             slot = column.Add(new Entry(hash, utf8.ToArray(), decoded), retainedSize);
+#endif
             _retainedBytes += retainedSize;
             _retainedValueCount++;
             return decoded;
         }
     }
 
+#if STRUCTURED_PARTITION_HINTS
+    private static uint GetPoolHash(ReadOnlySpan<byte> utf8)
+    {
+        // Overlapping loads cover every byte of short keys. Slots are hints only.
+        // Lookups always compare the complete input, including its length.
+        if (utf8.Length < 4)
+            return unchecked((uint)StructuredUtf8Hash.Hash(utf8));
+        if (utf8.Length < 8)
+        {
+            var first = BitOperations.Crc32C((uint)utf8.Length, BinaryPrimitives.ReadUInt32LittleEndian(utf8));
+            return BitOperations.Crc32C(first, BinaryPrimitives.ReadUInt32LittleEndian(utf8[^4..]));
+        }
+        if (utf8.Length < 16)
+        {
+            var first = BitOperations.Crc32C((uint)utf8.Length, BinaryPrimitives.ReadUInt64LittleEndian(utf8));
+            return BitOperations.Crc32C(first, BinaryPrimitives.ReadUInt64LittleEndian(utf8[^8..]));
+        }
+
+        var hash = new HashCode();
+        hash.AddBytes(utf8);
+        return unchecked((uint)hash.ToHashCode());
+    }
+#else
     private static ulong GetPoolHash(ReadOnlySpan<byte> utf8)
     {
-        // Keep short keys cheap. For longer values let the runtime mix blocks
-        // instead of depending on the result of every previous byte. Slots
-        // are process-local hints and a hit still requires full byte equality.
         if (utf8.Length < 16)
             return StructuredUtf8Hash.Hash(utf8);
 
@@ -146,6 +185,7 @@ internal sealed class StructuredStringPool
         hash.AddBytes(utf8);
         return unchecked((uint)hash.ToHashCode());
     }
+#endif
 
     private void DiscardColumn(int ordinal, ColumnPool column)
     {
@@ -195,6 +235,32 @@ internal sealed class StructuredStringPool
             RetainedBytes += previous.RetainedBytes - TableBytes(previous._entries.Length);
         }
 
+#if STRUCTURED_PARTITION_HINTS
+        public bool TryGet(uint hash, ReadOnlySpan<byte> utf8, out string value, out int slot)
+        {
+            var bucket = (int)hash & (_entries.Length - 1);
+            while (true)
+            {
+                var entry = Volatile.Read(ref _entries[bucket]);
+                if (entry is null)
+                    break;
+                if (entry.Hash == hash && utf8.SequenceEqual(entry.Utf8))
+                {
+                    slot = entry.Hint;
+                    value = entry.Value;
+                    return true;
+                }
+
+                bucket = (bucket + 1) & (_entries.Length - 1);
+            }
+
+            slot = -1;
+            value = null!;
+            return false;
+        }
+
+        public void Add(Entry entry, long retainedSize)
+#else
         public bool TryGet(ulong hash, ReadOnlySpan<byte> utf8, out string value, out int slot)
         {
             slot = (int)hash & (_entries.Length - 1);
@@ -218,6 +284,7 @@ internal sealed class StructuredStringPool
         }
 
         public int Add(Entry entry, long retainedSize)
+#endif
         {
             var slot = (int)entry.Hash & (_entries.Length - 1);
             while (Volatile.Read(ref _entries[slot]) is not null)
@@ -226,11 +293,17 @@ internal sealed class StructuredStringPool
             Volatile.Write(ref _entries[slot], entry);
             RetainedBytes += retainedSize;
             Count++;
+#if !STRUCTURED_PARTITION_HINTS
             return slot;
+#endif
         }
     }
 
+#if STRUCTURED_PARTITION_HINTS
+    private sealed record Entry(uint Hash, int Hint, byte[] Utf8, string Value);
+#else
     private sealed record Entry(ulong Hash, byte[] Utf8, string Value);
+#endif
 }
 
 internal static class StructuredUtf8Hash

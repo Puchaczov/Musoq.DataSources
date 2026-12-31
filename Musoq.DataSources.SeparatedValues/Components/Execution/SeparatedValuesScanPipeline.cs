@@ -85,7 +85,42 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
         return true;
     }
 
+    internal bool TryGetExactCount<TRow, TMaterializer>(
+        SeparatedValuesScanRequest request, QueryRowShape shape, CancellationToken token, out long count)
+        where TMaterializer : struct, IQueryRowMaterializer<TRow>
+    {
+        count = 0;
+        var context = request.ExecutionContext;
+        if (shape.Fields.Count != 0 || request.Probe is not null ||
+            !CanCountByScanning(SeparatedValuesReadPlan.From(context.Plan), context.Plan))
+            return false;
+
+        token.ThrowIfCancellationRequested();
+        context.EndWorkToken.ThrowIfCancellationRequested();
+        count = Scan<TRow, TMaterializer>(request with { CountOnly = true }, shape, new CountWriter<TRow>(token));
+        token.ThrowIfCancellationRequested();
+        context.EndWorkToken.ThrowIfCancellationRequested();
+        return true;
+    }
+
+    private sealed class CountWriter<TRow>(CancellationToken token) : IChunkWriter<TRow>
+    {
+        public CancellationToken CancellationToken => token;
+
+        public void Write(IReadOnlyList<TRow> rows) =>
+            throw new InvalidOperationException("A count-only scan cannot publish chunks.");
+    }
+
     public void Execute<TRow, TMaterializer>(
+        SeparatedValuesScanRequest request,
+        QueryRowShape shape,
+        IChunkWriter<TRow> writer)
+        where TMaterializer : struct, IQueryRowMaterializer<TRow>
+    {
+        Scan<TRow, TMaterializer>(request, shape, writer);
+    }
+
+    private long Scan<TRow, TMaterializer>(
         SeparatedValuesScanRequest request,
         QueryRowShape shape,
         IChunkWriter<TRow> writer)
@@ -105,7 +140,7 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                 request.ExecutionContext.Diagnostics.AddMetric(
                     SeparatedValuesDiagnostics.ExecutionCancellations,
                     1);
-                return;
+                return rowsEmitted;
             }
 
             var cancellationToken = writer.CancellationToken;
@@ -124,7 +159,7 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
             if (contract.HasExactCardinality)
                 progress.RowsKnown(snapshot.RowCount);
             if (request.ExecutionContext.Plan.AcceptedTake is 0)
-                return;
+                return rowsEmitted;
 
             if (request.ExecutionContext.Plan.Properties is null ||
                 !request.ExecutionContext.Plan.Properties.TryGetValue(
@@ -159,13 +194,15 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                 CanUseExactZeroFieldScan(readPlan, request.ExecutionContext))
             {
                 progress.RowsRead(snapshot.RowCount);
-                rowsEmitted = WriteExactZeroFieldRows<TRow, TMaterializer>(
-                    writer,
-                    snapshot.RowCount,
-                    request.ExecutionContext.Plan.Identity,
-                    shape.Fingerprint,
-                    cancellationToken);
-                return;
+                rowsEmitted = request.CountOnly
+                    ? snapshot.RowCount
+                    : WriteExactZeroFieldRows<TRow, TMaterializer>(
+                        writer,
+                        snapshot.RowCount,
+                        request.ExecutionContext.Plan.Identity,
+                        shape.Fingerprint,
+                        cancellationToken);
+                return rowsEmitted;
             }
 
             var strategy = SeparatedValuesReadStrategySelector.Select(new SeparatedValuesReadStrategyContext(
@@ -197,7 +234,7 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                     strategy.RowChunkSize,
                     maximumParallelism,
                     cancellationToken);
-                return;
+                return rowsEmitted;
             }
 
             rowsEmitted = ProcessSequentialQuery<TRow, TMaterializer>(
@@ -208,6 +245,7 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                 progress,
                 sequentialChunkSize,
                 cancellationToken);
+            return rowsEmitted;
         }
         catch (OperationCanceledException)
         {
@@ -230,14 +268,19 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
         }
     }
 
+    // A scan applies accepted filters and slices in the record processor. Only a
+    // complete, unfiltered scan can be replaced by a cached exact cardinality.
+    private static bool CanCountByScanning(SeparatedValuesReadPlan readPlan, SourceExecutionPlan plan) =>
+        readPlan.ProjectionAccepted && !readPlan.HasResidualWork &&
+        plan.AcceptedComputedProjections is not { Count: > 0 } && plan.AcceptedColumns.Count == 0;
+
     private static bool CanUseExactZeroFieldScan(
         SeparatedValuesReadPlan readPlan,
         SourceExecutionContext executionContext)
     {
         var plan = executionContext.Plan;
-        return readPlan.ProjectionAccepted &&
-               !readPlan.HasResidualWork &&
-               plan.AcceptedColumns.Count == 0 &&
+        return CanCountByScanning(readPlan, plan) &&
+               readPlan.AcceptedPredicate is null &&
                plan.AcceptedPredicate is null &&
                plan.AcceptedSkip is null &&
                plan.AcceptedTake is null;
@@ -425,7 +468,8 @@ internal sealed class SeparatedValuesScanPipeline : ISeparatedValuesQueryScanPip
                 recordExecutor,
                 recordExecutor.CreateQueryProjector<TRow, TMaterializer>(),
                 rowNumberOffset,
-                skipOverride);
+                skipOverride,
+                countOnly: request.CountOnly);
             var completedInput = true;
             var plain = reader.HasPlainBuffer;
             while (true)

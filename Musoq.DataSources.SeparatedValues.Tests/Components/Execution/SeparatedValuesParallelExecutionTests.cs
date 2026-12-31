@@ -49,6 +49,33 @@ public partial class SeparatedValuesParallelExecutionTests
     }
 
     [TestMethod]
+    public void ParallelPatternProjection_DecodedValuesStayWithTheirOwnRow()
+    {
+        var csv = new StringBuilder("Text,Other\n");
+        var expected = new List<string>();
+        for (var index = 0; index < 2048; index++)
+        {
+            var text = index % 3 == 0 ? $"keep-Łódź-{index}" : $"skip-{index}";
+            csv.Append(text).Append(",x\n");
+            if (index % 3 == 0)
+                expected.Add(text);
+        }
+
+        WithCsv(csv.ToString(), path =>
+        {
+            var predicate = new SourcePredicateRegexMatch(new("Text"), "^keep-", TimeSpan.FromSeconds(2));
+            var plan = Plan(path, predicate, [new("Text")]);
+            Assert.IsNotNull(plan.AcceptedPredicate);
+            var context = Context(plan, MaximumParallelism("4"));
+            var pipeline = new SeparatedValuesScanPipeline(
+                new SeparatedValuesParallelBlockScanPipeline(blockSize: 1024), forceParallel: true);
+            var source = SeparatedValuesNativeTestSource.Create<string>(path, ",", true, 0, context, pipeline);
+            var actual = source.Chunks.SelectMany(chunk => chunk).Select(row => row.Item0).ToArray();
+            CollectionAssert.AreEqual(expected, actual);
+        });
+    }
+
+    [TestMethod]
     public void FileRowsSource_WhenParallelismIsForced_MatchesSequentialRowsAndOrder()
     {
         WithGeneratedCsv(20_000, path =>

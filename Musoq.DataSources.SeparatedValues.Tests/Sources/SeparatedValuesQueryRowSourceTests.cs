@@ -149,7 +149,9 @@ public sealed class SeparatedValuesQueryRowSourceTests
     }
 
     [TestMethod]
-    public void QuerySource_WhenProjectionIsReordered_ReadsPhysicalFieldsIntoStructCarrier()
+    [DataRow("1")]
+    [DataRow("4")]
+    public void QuerySource_WhenProjectionIsReordered_ReadsPhysicalFieldsIntoStructCarrier(string workers)
     {
         WithCsv("Name,Age,Active\nAda,36,true\nGrace,41,false\n", path =>
         {
@@ -170,7 +172,7 @@ public sealed class SeparatedValuesQueryRowSourceTests
                     new QueryRowField(0, 0, "Active", typeof(bool), false),
                     new QueryRowField(1, 1, "Name", typeof(string), true),
                     new QueryRowField(2, 2, "Age", typeof(long), false)
-                ]));
+                ]), MaximumParallelism(workers));
 
             var rows = source.Chunks.SelectMany(static chunk => chunk).ToArray();
 
@@ -213,6 +215,128 @@ public sealed class SeparatedValuesQueryRowSourceTests
             Assert.IsNull(rows[1].Name);
             Assert.AreEqual(1L, rows[0].Age);
             Assert.AreEqual(2L, rows[1].Age);
+        });
+    }
+
+    [TestMethod]
+    [DataRow("1")]
+    [DataRow("4")]
+    public void QuerySource_PoolsDecodedEscapesWithoutMixingMissingAndQuotedEmpty(string workers)
+    {
+        WithCsv("Name,Age\n\"A\"\"B\",1\n\"A\"\"B\",2\n\"\",3\n,4\n", path =>
+        {
+            var source = CreateQuerySource<QueryClassRow, QueryClassMaterializer>(new SeparatedValuesSchema(), path,
+                [new SchemaColumn("Name", 0, typeof(string)), new SchemaColumn("Age", 1, typeof(long))],
+                ["Name", "Age"],
+                new QueryRowShape([
+                    new QueryRowField(0, 0, "Name", typeof(string), true),
+                    new QueryRowField(1, 1, "Age", typeof(long), false)
+                ]), MaximumParallelism(workers));
+            var rows = source.Chunks.SelectMany(chunk => chunk).ToArray();
+            Assert.AreEqual(4, rows.Length);
+            Assert.AreEqual("A\"B", rows[0].Name);
+            Assert.AreSame(rows[0].Name, rows[1].Name);
+            Assert.AreEqual("", rows[2].Name);
+            Assert.IsNull(rows[3].Name);
+        });
+    }
+
+    [TestMethod]
+    [DataRow("1")]
+    [DataRow("4")]
+    public void QuerySource_ReadsInvariantCalendarKeysAndFallsBackForOtherFormats(string workers)
+    {
+        const string data = "Day,Booked\n2024-01-01,2024-01-02\n2000-02-29,2000-02-29\n,\n" +
+                            "0001-01-01,9999-12-31\n12/31/2024,2024-12-31T12:34:56\n";
+        WithCsv(data, path =>
+        {
+            var source = CreateQuerySource<TestRow2<DateOnly?, DateTime?>,
+                SeparatedValuesNativeTestSource.TestRow2Materializer<DateOnly?, DateTime?>>(
+                new SeparatedValuesSchema(), path,
+                [new SchemaColumn("Day", 0, typeof(DateOnly?)), new SchemaColumn("Booked", 1, typeof(DateTime?))],
+                ["Day", "Booked"], new QueryRowShape([
+                    new QueryRowField(0, 0, "Day", typeof(DateOnly?), true),
+                    new QueryRowField(1, 1, "Booked", typeof(DateTime?), true)
+                ]), MaximumParallelism(workers));
+
+            TestRow2<DateOnly?, DateTime?>[] expected =
+            [
+                new(new DateOnly(2024, 1, 1), new DateTime(2024, 1, 2)),
+                new(new DateOnly(2000, 2, 29), new DateTime(2000, 2, 29)),
+                new(null, null),
+                new(DateOnly.MinValue, new DateTime(9999, 12, 31)),
+                new(new DateOnly(2024, 12, 31), new DateTime(2024, 12, 31, 12, 34, 56))
+            ];
+            CollectionAssert.AreEqual(expected, source.Chunks.SelectMany(chunk => chunk).ToArray());
+        });
+    }
+
+    [TestMethod]
+    [DataRow("1900-02-29")]
+    [DataRow("2024-13-01")]
+    [DataRow("2024-02-0z")]
+    [DataRow("0000-01-01")]
+    public void QuerySource_InvalidCalendarKeysKeepRowAndColumnDiagnostics(string invalid)
+    {
+        WithCsv($"Booked\n2024-01-01\n{invalid}\n", path =>
+        {
+            var source = CreateQuerySource<TestRow1<DateTime?>, SeparatedValuesNativeTestSource.TestRow1Materializer<DateTime?>>(
+                new SeparatedValuesSchema(), path, [new SchemaColumn("Booked", 0, typeof(DateTime?))], ["Booked"],
+                new QueryRowShape([new QueryRowField(0, 0, "Booked", typeof(DateTime?), true)]), MaximumParallelism("4"));
+
+            var error = Assert.ThrowsExactly<FormatException>(() =>
+                source.Chunks.SelectMany(chunk => chunk).ToArray());
+            StringAssert.Contains(FlattenMessages(error), "row 2 column 'Booked'");
+        });
+    }
+
+    [TestMethod]
+    [DataRow(64)]
+    [DataRow(65)]
+    public void QuerySource_MaterializesLastFieldAtAndBeyondIndexLimit(int width)
+    {
+        var header = string.Join(',', Enumerable.Range(1, width).Select(i => $"C{i}"));
+        var prefix = new string(',', width - 1);
+        WithCsv($"{header}\n{prefix}1\n\n{prefix}2\r\n{prefix}\nshort\n{prefix}5\n", path =>
+        {
+            var name = $"C{width}";
+            var source = CreateQuerySource<TestRow1<long?>, SeparatedValuesNativeTestSource.TestRow1Materializer<long?>>(
+                new SeparatedValuesSchema(), path, [new SchemaColumn(name, 0, typeof(long?))], [name],
+                new QueryRowShape([new QueryRowField(0, 0, name, typeof(long?), true)]), MaximumParallelism("4"));
+
+            TestRow1<long?>[] expected = [new(1), new(2), new(null), new(null), new(5)];
+            CollectionAssert.AreEqual(expected, source.Chunks.SelectMany(chunk => chunk).ToArray());
+        });
+    }
+
+    [TestMethod]
+    public void QuerySource_IndexesSparseNumericSlotsAcrossVectorBoundariesAndShortRows()
+    {
+        var prefix = new string('x', 67);
+        WithCsv($"Amount,Ignore,Units,Rate\r\n1,p,3,2\r\n-72.001,{prefix},5,8.25\r\n4.5\r\n,txt,,1e-2\r\n", path =>
+        {
+            var source = CreateQuerySource<TestRow3<double?, decimal?, int?>,
+                SeparatedValuesNativeTestSource.TestRow3Materializer<double?, decimal?, int?>>(
+                new SeparatedValuesSchema(), path,
+                [
+                    new SchemaColumn("Amount", 0, typeof(decimal?)),
+                    new SchemaColumn("Units", 1, typeof(int?)),
+                    new SchemaColumn("Rate", 2, typeof(double?))
+                ],
+                ["Rate", "Amount", "Units"],
+                new QueryRowShape([
+                    new QueryRowField(0, 2, "Rate", typeof(double?), true),
+                    new QueryRowField(1, 0, "Amount", typeof(decimal?), true),
+                    new QueryRowField(2, 1, "Units", typeof(int?), true)
+                ]), MaximumParallelism("4"));
+
+            Assert.IsFalse(((IExactCountSource)source).TryGetExactCount(CancellationToken.None, out _));
+            var actual = source.Chunks.SelectMany(chunk => chunk).ToArray();
+            TestRow3<double?, decimal?, int?>[] expected =
+            [
+                new(2, 1m, 3), new(8.25, -72.001m, 5), new(null, 4.5m, null), new(0.01, null, null)
+            ];
+            CollectionAssert.AreEqual(expected, actual);
         });
     }
 

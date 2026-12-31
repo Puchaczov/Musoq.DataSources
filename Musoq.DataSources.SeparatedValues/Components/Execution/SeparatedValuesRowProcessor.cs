@@ -24,6 +24,10 @@ namespace Musoq.DataSources.SeparatedValues.Components.Execution;
 internal interface ISeparatedValuesRowProjector<TRow>
 {
     TRow Materialize(ReadOnlySpan<byte> bytes, long rowNumber);
+
+    bool SupportsPlainFields { get; }
+
+    TRow MaterializePlain(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts, long rowNumber);
 }
 
 internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
@@ -37,6 +41,7 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
     private readonly long _rowNumberOffset;
     private readonly bool _skipBeforeEvaluation;
     private readonly bool _denseTail;
+    private readonly bool _countOnly;
     private readonly long? _take;
     private readonly IChunkWriter<TRow> _writer;
     private readonly IRowPartition<TRow>? _partition;
@@ -61,19 +66,25 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
         bool sliceAlreadyApplied = false,
         IRowPartition<TRow>? partition = null,
         bool widthValidated = false,
-        long rowLimit = long.MaxValue)
+        long rowLimit = long.MaxValue,
+        bool countOnly = false)
     {
         ArgumentNullException.ThrowIfNull(contract);
         _writer = writer;
         _progress = progress;
         _chunkSize = chunkSize;
         _rowLimit = rowLimit;
+        _countOnly = countOnly;
         _cancellationToken = cancellationToken;
         _rowNumberOffset = rowNumberOffset;
         _projector = projector;
         _kernel = kernel ?? throw new ArgumentNullException(nameof(kernel));
         _partition = partition;
-        CanProjectTail = sliceAlreadyApplied && progress is null && kernel.ProjectionOnly && !kernel.HasDecodedReuse;
+        var plainTail = sliceAlreadyApplied && progress is null;
+        CanProjectTail = plainTail && kernel.ProjectionOnly;
+        CanIndexFields = plainTail && kernel.Width <= SeparatedValuesRecordKernel.MaximumIndexedWidth &&
+                         projector.SupportsPlainFields &&
+                         (kernel.ProjectionOnly ? kernel.HasOutputColumns : kernel.CanFilterIndexed);
         _denseTail = widthValidated && _kernel.HasDenseProjection;
         if (partition is IStringKeyPartition<TRow> { AcceptsStringKeyHints: true } strings && _kernel.HasSingleString)
             _stringPartition = strings;
@@ -93,6 +104,53 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
     public bool HasWork => _take is null || _take.Value > 0;
 
     internal bool CanProjectTail { get; }
+
+    internal bool CanIndexFields { get; }
+
+    internal void ProjectIndexed(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts)
+    {
+        _cancellationToken.ThrowIfCancellationRequested();
+        var rowNumber = _rowNumberOffset + ++RowsRead;
+        _kernel.ObservePlainFields(starts.Length);
+        if (CanProjectTail)
+        {
+            EmitIndexed(bytes, starts, rowNumber);
+            return;
+        }
+
+        try
+        {
+            if (!_kernel.MatchesIndexed(bytes, starts))
+                return;
+            if (_countOnly)
+            {
+                _emittedRows++;
+                return;
+            }
+            EmitIndexed(bytes, starts, rowNumber);
+        }
+        finally
+        {
+            _kernel.ClearRecord();
+        }
+    }
+
+    private void EmitIndexed(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts, long rowNumber)
+    {
+        var row = _projector.MaterializePlain(bytes, starts, rowNumber);
+        Send(in row);
+    }
+
+    internal bool TryCountValidatedTail(long count)
+    {
+        if (!_countOnly || !CanProjectTail)
+            return false;
+
+        _cancellationToken.ThrowIfCancellationRequested();
+        RowsRead += count;
+        _emittedRows += count;
+        return true;
+    }
 
     // Framing has already selected this complete, unquoted tail. No predicate,
     // decoded reuse or skip/take logic needs a full record descriptor here.
@@ -158,8 +216,19 @@ internal sealed class SeparatedValuesProjectedRowProcessor<TRow, TProjector>
 
     private void Emit(ReadOnlySpan<byte> bytes, long rowNumber)
     {
+        if (_countOnly)
+        {
+            _emittedRows++;
+            return;
+        }
+
         // Validate every selected value, even after this block has been rejected for replay.
         var row = _projector.Materialize(bytes, rowNumber);
+        Send(in row);
+    }
+
+    private void Send(in TRow row)
+    {
         if (_partition is null)
         {
             AppendToChunk(in row);
@@ -312,6 +381,8 @@ internal readonly record struct SeparatedValuesFieldAction(
 
 internal sealed class SeparatedValuesRecordKernel : IDisposable
 {
+    internal const int MaximumIndexedWidth = 64;
+
     private readonly SourceDiagnostics? _diagnostics;
     private readonly SeparatedValuesFieldAction[] _actions;
     private readonly int _valueFieldCount;
@@ -354,6 +425,18 @@ internal sealed class SeparatedValuesRecordKernel : IDisposable
     public bool HasOutputColumns => _queryProjection.HasOutputColumns;
 
     public long MaterializedRowCount => _fields.MaterializedRowCount;
+
+    internal int Width => _actions.Length;
+
+    internal void ObservePlainFields(int width) => FieldsVisited += width;
+
+    // Width and framing were checked for the block. Sampled type validation and
+    // probes still need the regular field traversal, even on rejected rows.
+    internal bool CanFilterIndexed => _predicate.OnlyPatterns &&
+        Array.TrueForAll(_actions, static action => action.ParseConversion is null && action.Probe is null);
+
+    internal bool MatchesIndexed(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts) =>
+        _predicate.MatchesIndexed(bytes, starts, _actions, _fields.DecodedStrings);
 
     public long FieldsVisited { get; private set; }
 
@@ -921,7 +1004,28 @@ internal sealed class SeparatedValuesPredicateEvaluator
 
     public bool HasTerms => _terms.Length > 0;
 
-    public bool HasPatternAt(int sourceOrdinal) => Array.Exists(_terms, term => term.SourceOrdinal == sourceOrdinal && term.IsPattern);
+    internal bool OnlyPatterns => HasTerms && Array.TrueForAll(_terms, static term => term.Pattern is not null);
+
+    internal bool MatchesIndexed(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts,
+        SeparatedValuesFieldAction[] actions, RecordStringCache? reuse)
+    {
+        for (var i = 0; i < _terms.Length; i++)
+        {
+            var term = _terms[i];
+            var ordinal = term.SourceOrdinal;
+            if (ordinal >= starts.Length)
+                return IsComplete(i);
+
+            var start = starts[ordinal];
+            var end = ordinal + 1 < starts.Length ? starts[ordinal + 1] - 1 : bytes.Length;
+            var field = new SeparatedValuesUtf8Field(bytes[start..end], start, false, false);
+            if (!term.Pattern!.Matches(field, reuse, actions[ordinal].ReuseSlot, indexed: true))
+                return false;
+        }
+        return true;
+    }
+
+    public bool HasPatternAt(int sourceOrdinal) => Array.Exists(_terms, term => term.SourceOrdinal == sourceOrdinal && term.Pattern is not null);
 
     public bool HasTermsAt(int sourceOrdinal)
     {
@@ -1150,8 +1254,8 @@ internal sealed class SeparatedValuesPredicateEvaluator
             EnumFlags
         }
 
-        private ProviderRegex.Matcher? _regex;
-        private bool _regexNegated;
+        public SeparatedValuesUtf8Pattern? Pattern { get; private set; }
+
         private readonly bool _boolean;
         private readonly decimal _decimal;
         private readonly double _double;
@@ -1207,7 +1311,7 @@ internal sealed class SeparatedValuesPredicateEvaluator
             _flagsMatchMode = flagsMatchMode;
         }
 
-        public bool MatchesMissing => _regex is not null && _regexNegated;
+        public bool MatchesMissing => Pattern?.IsNegated == true;
 
         public int SourceOrdinal { get; }
 
@@ -1216,8 +1320,7 @@ internal sealed class SeparatedValuesPredicateEvaluator
         public static PredicateTerm CreatePattern(StructuredColumnSnapshot column, SourcePredicatePatternMatch pattern)
         {
             var term = Create(column, string.Empty, SourcePredicateComparisonOperator.Equal, typeof(string));
-            term._regex = ProviderRegex.Prepare(pattern);
-            term._regexNegated = pattern.IsNegated;
+            term.Pattern = new SeparatedValuesUtf8Pattern(pattern);
             return term;
         }
 
@@ -1425,7 +1528,6 @@ internal sealed class SeparatedValuesPredicateEvaluator
                 flagsMatchMode: matchMode);
         }
 
-        public bool IsPattern => _regex is not null;
         public bool Evaluate(
             SeparatedValuesUtf8Field field,
             SeparatedValuesParsedValue parsed,
@@ -1439,18 +1541,10 @@ internal sealed class SeparatedValuesPredicateEvaluator
                 PredicateTermKind.EnumFlags)
                 return EvaluateEnum(field, parsed, rowNumber, path);
 
+            if (Pattern is not null)
+                return Pattern.Matches(field, reuse, reuseSlot);
             if (SeparatedValuesValueConverter.IsNull(field))
-                return _regex is not null && _regexNegated;
-
-            if (_regex is not null)
-            {
-                if (reuse is null || !reuse.TryRead(reuseSlot, 0, out var value))
-                {
-                    value = field.Decode();
-                    if (reuseSlot >= 0) reuse!.StoreDecoded(reuseSlot, 0, value);
-                }
-                return ProviderRegex.Evaluate(_regex, _regexNegated, value) == true;
-            }
+                return false;
 
             if (parsed.CanCompare(_conversion))
             {
@@ -2211,11 +2305,8 @@ internal static class SeparatedValuesValueConverter
 
     public static bool TryParse(SeparatedValuesUtf8Field field, out double value)
     {
-        if (!field.NeedsUnescaping &&
-            Utf8Parser.TryParse(field.EncodedValue, out value, out var consumed) &&
-            consumed == field.EncodedValue.Length &&
-            double.IsFinite(value))
-            return true;
+        if (!field.NeedsUnescaping)
+            return SeparatedValuesDecimalParser.TryParseFiniteDouble(field.EncodedValue, out value);
         value = default;
         return false;
     }

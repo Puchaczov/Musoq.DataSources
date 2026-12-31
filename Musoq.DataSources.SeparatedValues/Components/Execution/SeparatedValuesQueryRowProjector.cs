@@ -2,6 +2,7 @@
 
 using System;
 using System.Buffers;
+using System.Buffers.Text;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -178,6 +179,61 @@ internal readonly struct SeparatedValuesQueryRowProjector<TRow, TMaterializer>
         _computed = projection.Computed is { } layout ? new StructuredComputedPlan<SeparatedValuesFieldReader>(layout) : null;
     }
 
+    public bool SupportsPlainFields => _computed is null &&
+                                       ReferenceEquals(_fields.Culture, CultureInfo.InvariantCulture);
+
+    public TRow MaterializePlain(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> starts, long rowNumber)
+    {
+        _fields.RecordMaterializedRow();
+        var reader = new PlainFieldReader(bytes, starts, _fields, _projection, rowNumber);
+        return TMaterializer.Materialize(ref reader);
+    }
+
+    private ref struct PlainFieldReader(
+        ReadOnlySpan<byte> record, ReadOnlySpan<int> offsets, SeparatedValuesPhysicalFieldTraversal fields,
+        SeparatedValuesQueryProjectionPlan projection, long rowNumber) : IQuerySourceFieldReader
+    {
+        private readonly ReadOnlySpan<byte> _bytes = record;
+        private readonly ReadOnlySpan<int> _starts = offsets;
+
+        public T Read<T>(int slot)
+        {
+            if ((uint)slot >= (uint)projection.SlotCount)
+                return ReadFallback<T>(slot);
+
+            ref readonly var binding = ref projection.GetSlotBinding(slot);
+            var ordinal = binding.PhysicalSourceOrdinal;
+            if ((uint)ordinal >= (uint)_starts.Length)
+                return ReadFallback<T>(slot);
+            var start = _starts[ordinal];
+            var end = ordinal + 1 < _starts.Length ? _starts[ordinal + 1] - 1 : _bytes.Length;
+            var encoded = _bytes[start..end];
+            if (encoded.IsEmpty || !SeparatedValuesTypedValueReader.IsExact<T>(binding.Conversion, binding.IsNullable))
+                return ReadFallback<T>(slot, start, encoded.Length);
+
+            if (typeof(T) == typeof(string))
+            {
+                var decoded = fields.DecodedStrings is not null && fields.TryReadDecoded(ordinal, out var reused)
+                    ? reused
+                    : null;
+                var value = fields.StringPool.GetOrAddUtf8(ordinal, encoded, decoded, out fields.StringKeyHint);
+                return Unsafe.As<string, T>(ref value);
+            }
+
+            if (SeparatedValuesTypedValueReader.TryReadNumber<T>(encoded, out var number))
+                return number;
+            return ReadFallback<T>(slot, start, encoded.Length);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private T ReadFallback<T>(int slot, int start = -1, int length = 0)
+        {
+            var location = start < 0 ? default : SeparatedValuesFieldLocation.Unquoted(start, length);
+            var reader = new SeparatedValuesFieldReader(_bytes, fields, projection, rowNumber);
+            return reader.ReadAt<T>(slot, location);
+        }
+    }
+
     internal TRow Materialize(SeparatedValuesUtf8Record record, long rowNumber) =>
         Materialize(record.Bytes, rowNumber);
 
@@ -228,14 +284,28 @@ internal readonly struct SeparatedValuesQueryRowProjector<TRow, TMaterializer>
 
         public T Read<T>(int slot)
         {
+            ref readonly var binding = ref GetBinding<T>(slot);
+            ref readonly var location = ref _fields.GetLocation(binding.CaptureIndex);
+            return ReadValue<T>(slot, binding, in location);
+        }
+
+        public T ReadAt<T>(int slot, SeparatedValuesFieldLocation location)
+        {
+            return ReadValue<T>(slot, GetBinding<T>(slot), in location);
+        }
+
+        private ref readonly SeparatedValuesQuerySlotBinding GetBinding<T>(int slot)
+        {
             if ((uint)slot >= (uint)_projection.SlotCount)
                 throw InvalidSlot(slot);
-
             ref readonly var binding = ref _projection.GetSlotBinding(slot);
             if (!SeparatedValuesTypedValueReader.IsExact<T>(binding.Conversion, binding.IsNullable))
                 throw WrongType<T>(slot);
+            return ref binding;
+        }
 
-            ref readonly var location = ref _fields.GetLocation(binding.CaptureIndex);
+        private T ReadValue<T>(int slot, in SeparatedValuesQuerySlotBinding binding, in SeparatedValuesFieldLocation location)
+        {
             if (!location.Present || location.IsNull)
                 return ReadMissing<T>(slot, binding, location.Present
                     ? "contains a null token"
@@ -268,7 +338,8 @@ internal readonly struct SeparatedValuesQueryRowProjector<TRow, TMaterializer>
             if (_fields.DecodedStrings is not null && _fields.TryReadDecoded(ordinal, out var reused))
                 decoded = reused;
             if (location.NeedsUnescaping)
-                return decoded ?? location.CreateField(_recordBytes).Decode();
+                return decoded ?? location.CreateField(_recordBytes).Decode(
+                    _fields.StringPool, ordinal, out _fields.StringKeyHint);
             var encoded = location.GetEncodedValue(_recordBytes);
             if (_fields.StringPool.IsDisabled)
             {
@@ -376,6 +447,48 @@ internal static class SeparatedValuesTypedValueReader
         if (typeof(T) == typeof(DateOnly?)) return conversion == SeparatedValuesConversion.DateOnly && isNullable;
         if (typeof(T) == typeof(TimeOnly)) return conversion == SeparatedValuesConversion.TimeOnly && !isNullable;
         return typeof(T) == typeof(TimeOnly?) && conversion == SeparatedValuesConversion.TimeOnly && isNullable;
+    }
+
+    // Only plain invariant fields enter here. The regular reader handles conversion errors,
+    // localized fields and types without a direct UTF-8 conversion.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool TryReadNumber<T>(ReadOnlySpan<byte> encoded, out T value)
+    {
+        value = default!;
+        if (typeof(T) == typeof(decimal) || typeof(T) == typeof(decimal?))
+        {
+            if (!SeparatedValuesDecimalParser.TryParse(encoded, out var number))
+                return false;
+            value = CastValue<decimal, T>(number, typeof(T) == typeof(decimal?));
+        }
+        else if (typeof(T) == typeof(int) || typeof(T) == typeof(int?))
+        {
+            if (!Utf8Parser.TryParse(encoded, out int number, out var consumed) || consumed != encoded.Length)
+                return false;
+            value = CastValue<int, T>(number, typeof(T) == typeof(int?));
+        }
+        else if (typeof(T) == typeof(long) || typeof(T) == typeof(long?))
+        {
+            if (!Utf8Parser.TryParse(encoded, out long number, out var consumed) || consumed != encoded.Length)
+                return false;
+            value = CastValue<long, T>(number, typeof(T) == typeof(long?));
+        }
+        else if (typeof(T) == typeof(double) || typeof(T) == typeof(double?))
+        {
+            if (!SeparatedValuesDecimalParser.TryParseFiniteDouble(encoded, out var number))
+                return false;
+            value = CastValue<double, T>(number, typeof(T) == typeof(double?));
+        }
+        else if (typeof(T) == typeof(float) || typeof(T) == typeof(float?))
+        {
+            if (!Utf8Parser.TryParse(encoded, out float number, out var consumed) ||
+                consumed != encoded.Length || !float.IsFinite(number))
+                return false;
+            value = CastValue<float, T>(number, typeof(T) == typeof(float?));
+        }
+        else
+            return false;
+        return true;
     }
 
     public static T Read<T>(
@@ -546,8 +659,40 @@ internal static class SeparatedValuesTypedValueReader
         return decoded.Chars.Length == 1 ? decoded.Chars[0] : throw new FormatException();
     }
 
+    // Date keys in the exact ISO calendar format need neither transcoding nor
+    // culture-specific tokenization. All other inputs use the usual parser.
+    private static bool TryReadCalendarDate(SeparatedValuesUtf8Field field, IFormatProvider culture, out DateTime date)
+    {
+        date = default;
+        var bytes = field.EncodedValue;
+        if (!ReferenceEquals(culture, CultureInfo.InvariantCulture) || field.NeedsUnescaping ||
+            bytes.Length != 10 || bytes[4] != '-' || bytes[7] != '-')
+            return false;
+
+        var century = ReadPair(bytes[0], bytes[1]);
+        var suffix = ReadPair(bytes[2], bytes[3]);
+        var month = ReadPair(bytes[5], bytes[6]);
+        var day = ReadPair(bytes[8], bytes[9]);
+        var year = century * 100 + suffix;
+        if (century < 0 || suffix < 0 || year == 0 || month is < 1 or > 12 ||
+            day < 1 || day > DateTime.DaysInMonth(year, month))
+            return false;
+
+        date = new DateTime(year, month, day);
+        return true;
+
+        static int ReadPair(byte high, byte low)
+        {
+            var tens = high - '0';
+            var ones = low - '0';
+            return (uint)tens <= 9 && (uint)ones <= 9 ? tens * 10 + ones : -1;
+        }
+    }
+
     private static DateTime ParseDateTime(SeparatedValuesUtf8Field field, IFormatProvider culture)
     {
+        if (TryReadCalendarDate(field, culture, out var date))
+            return date;
         using var decoded = new SeparatedValuesDecodedCharBuffer(field);
         return DateTime.TryParse(decoded.Chars, culture, DateTimeStyles.None, out var value)
             ? value
@@ -579,6 +724,8 @@ internal static class SeparatedValuesTypedValueReader
 
     private static DateOnly ParseDateOnly(SeparatedValuesUtf8Field field, IFormatProvider culture)
     {
+        if (TryReadCalendarDate(field, culture, out var date))
+            return DateOnly.FromDateTime(date);
         using var decoded = new SeparatedValuesDecodedCharBuffer(field);
         return DateOnly.TryParse(decoded.Chars, culture, DateTimeStyles.None, out var value)
             ? value
@@ -608,7 +755,7 @@ internal ref struct SeparatedValuesDecodedCharBuffer
         if (field.NeedsUnescaping)
         {
             _rentedBytes = ArrayPool<byte>.Shared.Rent(Math.Max(1, bytes.Length));
-            var written = Unescape(field, _rentedBytes);
+            var written = field.Unescape(_rentedBytes);
             bytes = _rentedBytes.AsSpan(0, written);
         }
 
@@ -636,33 +783,6 @@ internal ref struct SeparatedValuesDecodedCharBuffer
         }
     }
 
-    private static int Unescape(SeparatedValuesUtf8Field field, Span<byte> destination)
-    {
-        var source = field.EncodedValue;
-        var written = 0;
-        for (var offset = 0; offset < source.Length; offset++)
-        {
-            var value = source[offset];
-            if (field.EscapeMode == SeparatedValuesEscapeMode.Double &&
-                field.Quote.HasValue &&
-                value == field.Quote.Value &&
-                offset + 1 < source.Length &&
-                source[offset + 1] == field.Quote.Value)
-            {
-                offset++;
-            }
-            else if (field.EscapeMode == SeparatedValuesEscapeMode.Backslash &&
-                     value == (byte)'\\' &&
-                     offset + 1 < source.Length)
-            {
-                value = source[++offset];
-            }
-
-            destination[written++] = value;
-        }
-
-        return written;
-    }
 }
 
 internal readonly record struct SeparatedValuesQueryOutputMemoryEstimator(
